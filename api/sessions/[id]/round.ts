@@ -68,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       p_expected: body.expectedRevision,
       p_round: body.round,
       p_elapsed: Math.round(body.elapsedMs as number),
-      p_turns: JSON.stringify(body.appendTurns),
+      p_turns: body.appendTurns,
       p_code: typeof body.codeText === 'string' ? (body.codeText as string).slice(0, 50_000) : null,
       p_lang: typeof body.codeLanguage === 'string' ? (body.codeLanguage as string).slice(0, 40) : null,
     });

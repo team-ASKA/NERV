@@ -190,12 +190,30 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
             physics: {
               enabled: !reduced,
               stabilization: { enabled: true, iterations: 150 },
-              barnesHut: { gravitationalConstant: -8000, centralGravity: 0.3, springLength: 110, springConstant: 0.04, damping: 0.09 },
+              barnesHut: { gravitationalConstant: -3500, centralGravity: 0.9, springLength: 95, springConstant: 0.05, damping: 0.12, avoidOverlap: 0.2 },
             },
             interaction: { hover: false, dragNodes: true, dragView: true, zoomView: true, keyboard: false },
           },
         );
         networkRef.current = network;
+        // The first fit runs before physics settles, which leaves nodes off
+        // the canvas. Fit again once the layout is stable, unless the user
+        // has already panned or zoomed.
+        const settle = () => {
+          if (viewport.current) return;
+          try {
+            network?.fit({ animation: false });
+            // Never auto-zoom out so far that labels become unreadable.
+            const MIN_SCALE = 0.45;
+            if (network && network.getScale() < MIN_SCALE) {
+              network.moveTo({ scale: MIN_SCALE, position: network.getViewPosition(), animation: false });
+            }
+          } catch {
+            /* ignore */
+          }
+        };
+        network.on('stabilizationIterationsDone', settle);
+        network.once('stabilized', settle);
         network.on('click', (event: { nodes: string[] }) => {
           const id = event.nodes?.[0];
           if (!id) return;

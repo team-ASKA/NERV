@@ -26,6 +26,9 @@ let ingest: Queue<ResumeIngestJob> | null = null;
 export function hasQueue(): boolean {
   // The worker persists through Postgres; with the local data backend there is
   // nothing for it to write to, so ingestion runs in-process instead.
+  // INGEST_MODE=inline: Redis may be configured (e.g. only for rate limiting)
+  // on a deployment that has no worker; ingestion then runs in-process.
+  if ((process.env.INGEST_MODE ?? '').trim().toLowerCase() === 'inline') return false;
   return hasRedis() && !isLocalData();
 }
 

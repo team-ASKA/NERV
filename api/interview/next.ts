@@ -16,6 +16,18 @@ import { isUuid } from '../../shared/api';
 
 const VALID_ROUNDS: Round[] = ['technical', 'core', 'hr'];
 
+/**
+ * Normalise typography the model sometimes emits despite the prompt: em/en
+ * dashes become commas (the product copy rule, and smoother speech), and
+ * non-breaking hyphens become plain ones. Single code points, so it is safe
+ * to apply per streamed delta.
+ */
+function plainSpeech(text: string): string {
+  return text
+    .replace(/\s*[\u2014\u2013]\s*/g, ', ')
+    .replace(/[\u2010\u2011]/g, '-');
+}
+
 function parseRound(input: unknown): Round {
   return VALID_ROUNDS.includes(input as Round) ? (input as Round) : 'technical';
 }
@@ -158,8 +170,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       try {
         for await (const delta of streamReply(system, user, { signal: controller.signal, maxTokens: 320 })) {
           if (finished) break;
-          full += delta;
-          send(res, { type: 'delta', questionId, seq: seq++, text: delta });
+          const clean = plainSpeech(delta);
+          full += clean;
+          send(res, { type: 'delta', questionId, seq: seq++, text: clean });
         }
       } catch {
         failed = true;
@@ -209,7 +222,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // JSON mode.
     const { text } = await completeReply(system, user, { signal: controller.signal, maxTokens: 320 });
-    const message = text.trim() || fallbackReply(round, isOpening, interviewerTurnCount(transcript));
+    const message = plainSpeech(text.trim()) || fallbackReply(round, isOpening, interviewerTurnCount(transcript));
     if (text.trim()) await commitQuestion(message);
     finish();
     return ok(res, { message, round, isFollowUp, degraded: !text.trim(), questionId });

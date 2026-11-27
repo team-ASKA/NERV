@@ -12,7 +12,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!user) return;
   if (!(await enforce(req, res, 'reportRetry', user.uid))) return;
   if (!hasSupabase()) return fail(res, 'unavailable', 'Application data is not configured.');
-  const sessionId = Array.isArray(req.query.sessionId) ? req.query.sessionId[0] : req.query.sessionId;
+  const sessionId = Array.isArray(req.query.id) ? req.query.id[0] : req.query.id;
   if (typeof sessionId !== 'string') return fail(res, 'validation', 'Invalid report id.');
 
   const db = admin();

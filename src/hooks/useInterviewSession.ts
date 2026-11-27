@@ -33,6 +33,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type { EmotionAggregate, ResumeContext, Round, TranscriptTurn } from '../types/interview';
 import { createVad, type VadHandle } from '../lib/vad';
+import { vocabularyFromResume } from '../lib/vocabulary';
 import { PcmRecorder } from '../lib/recorder';
 import { voiceService, type Utterance } from '../services/voiceService';
 import { streamNextQuestion, type NextQuestionRequest } from '../services/interviewService';
@@ -119,6 +120,11 @@ export interface InterviewSessionApi extends SessionState {
 }
 
 export function useInterviewSession(options: UseInterviewSessionOptions): InterviewSessionApi {
+  // Bias transcription toward this candidate's own terms.
+  useEffect(() => {
+    voiceService.setVocabulary(vocabularyFromResume(options.resume));
+  }, [options.resume]);
+
   const [state, patch] = useReducer(
     (prev: SessionState, next: Partial<SessionState>) => ({ ...prev, ...next }),
     INITIAL,

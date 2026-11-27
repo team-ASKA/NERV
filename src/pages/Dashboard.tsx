@@ -163,7 +163,7 @@ export default function Dashboard() {
                   {showGraph ? 'Put the skill map away' : 'Look at the skill map'}
                 </button>
                 {showGraph && (
-                  <div className="mt-3 h-80 overflow-hidden rounded-[14px] border border-border bg-surface">
+                  <div className="mt-3 h-[440px] overflow-hidden rounded-[14px] border border-border bg-surface">
                     <KnowledgeGraph
                       nodes={graph.nodes}
                       edges={graph.edges}

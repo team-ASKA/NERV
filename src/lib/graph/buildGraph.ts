@@ -29,8 +29,8 @@ export interface DiscussionEvidence {
 }
 
 const SKILL_CATEGORIES: Array<{ name: string; tokens: string[] }> = [
-  { name: 'Frontend', tokens: ['react', 'vue', 'angular', 'typescript', 'javascript', 'html', 'css', 'tailwind', 'next.js', 'redux'] },
-  { name: 'Backend', tokens: ['node', 'express', 'python', 'django', 'fastapi', 'java', 'spring', 'go', 'rust', 'postgres', 'mysql', 'mongodb', 'redis'] },
+  { name: 'Frontend', tokens: ['react', 'vue', 'angular', 'typescript', 'javascript', 'html', 'css', 'tailwind', 'next.js', 'nextjs', 'redux', 'svelte', 'vite'] },
+  { name: 'Backend', tokens: ['node', 'node.js', 'nodejs', 'express', 'python', 'django', 'flask', 'fastapi', 'java', 'spring', 'spring boot', 'go', 'golang', 'rust', 'c++', 'c#', '.net', 'php', 'ruby', 'postgres', 'postgresql', 'mysql', 'sql', 'sqlite', 'mongodb', 'redis', 'kafka', 'rabbitmq', 'grpc', 'elasticsearch'] },
   { name: 'DevOps', tokens: ['docker', 'kubernetes', 'aws', 'gcp', 'azure', 'terraform', 'ci/cd', 'jenkins', 'github actions'] },
   { name: 'Mobile', tokens: ['flutter', 'react native', 'swift', 'kotlin', 'android', 'ios'] },
   { name: 'Data & AI', tokens: ['pytorch', 'tensorflow', 'scikit-learn', 'pandas', 'numpy', 'llm', 'rag', 'langchain', 'ml'] },

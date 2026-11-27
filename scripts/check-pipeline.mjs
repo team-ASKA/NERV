@@ -197,7 +197,7 @@ for (const [round, answer] of [
   if (audio) {
     ok('text-to-speech', `${ms(t0)}, ${Math.round((audio.length * 3) / 4 / 1024)} KB`);
     const t1 = Date.now();
-    const stt = await api('/api/stt', { method: 'POST', body: JSON.stringify({ audio, mimeType: 'audio/wav', languageCode: 'en-IN' }) });
+    const stt = await api('/api/stt', { method: 'POST', body: JSON.stringify({ audio, mimeType: 'audio/wav', languageCode: 'en-IN', keyterms: ['RateGuard', 'rate limiter', 'Redis', 'Kafka', 'Lua'] }) });
     const heard = stt.data?.transcript ?? '';
     if (/rate limit|redis/i.test(heard)) ok('speech-to-text (round trip)', `${ms(t1)}: "${heard.slice(0, 80)}"`);
     else bad('speech-to-text (round trip)', stt.data?.degraded ? 'server STT not configured (browser Whisper would be used)' : `heard "${heard}" (HTTP ${stt.status})`);

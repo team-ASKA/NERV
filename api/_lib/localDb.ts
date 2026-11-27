@@ -311,7 +311,8 @@ function rpc(fn: string, args: Record<string, unknown>): Result {
       if (!sess) return { data: null, error: { message: 'not_found' } };
       if (sess.revision !== args.p_expected) return { data: null, error: { message: 'revision_conflict' } };
       const turns = table('interview_turns');
-      const incoming = JSON.parse(String(args.p_turns ?? '[]')) as Array<{ turnId: string; role: string; text: string }>;
+      const raw = typeof args.p_turns === 'string' ? JSON.parse(args.p_turns) : args.p_turns;
+      const incoming = (Array.isArray(raw) ? raw : []) as Array<{ turnId: string; role: string; text: string }>;
       let seq = turns.filter((t) => t.session_id === sess.id && t.round === args.p_round).reduce((m, t) => Math.max(m, Number(t.seq ?? 0)), 0);
       for (const t of incoming) {
         if (turns.some((x) => x.session_id === sess.id && x.turn_uuid === t.turnId)) continue;

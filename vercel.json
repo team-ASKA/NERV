@@ -1,5 +1,23 @@
 {
   "version": 2,
+  "functions": {
+    "api/resume/ingest.ts": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/pdfjs-dist/legacy/build/**"
+    },
+    "api/resume/parse.ts": { "maxDuration": 60 },
+    "api/interview/next.ts": { "maxDuration": 60 },
+    "api/summary.ts": { "maxDuration": 60 },
+    "api/tutor.ts": { "maxDuration": 60 },
+    "api/stt.ts": { "maxDuration": 30 },
+    "api/tts.ts": { "maxDuration": 30 }
+  },
+  "headers": [
+    {
+      "source": "/(vad|mediapipe|models)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, immutable" }]
+    }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/(.*)", "destination": "/index.html" }

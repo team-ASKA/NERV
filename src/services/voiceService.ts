@@ -83,6 +83,8 @@ class VoiceService {
    * transcribed on-device by Whisper (WASM/WebGPU) instead.
    */
   private sttConfigured: boolean | null = null;
+  /** Candidate-specific terms (skills, project names) that bias transcription. */
+  private vocabulary: string[] = [];
 
   get speaking(): boolean {
     return this._speaking;
@@ -101,6 +103,24 @@ class VoiceService {
       void this.audioContext.resume().catch(() => undefined);
     }
     return this.audioContext;
+  }
+
+  /**
+   * Bias speech-to-text toward the candidate's own words ("rate limiter", not
+   * "regulator"). Taken from the resume: skills plus project names.
+   */
+  setVocabulary(terms: string[]): void {
+    const seen = new Set<string>();
+    this.vocabulary = terms
+      .map((t) => t.trim())
+      .filter((t) => t.length > 1 && t.length <= 64)
+      .filter((t) => {
+        const k = t.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 50);
   }
 
   /** Call from a user gesture (e.g. the Start button) to unlock audio. */
@@ -160,7 +180,12 @@ class VoiceService {
       const res = await authedFetch('/api/stt', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: base64, mimeType: 'audio/wav', languageCode: 'en-IN' }),
+        body: JSON.stringify({
+          audio: base64,
+          mimeType: 'audio/wav',
+          languageCode: 'en-IN',
+          ...(this.vocabulary.length ? { keyterms: this.vocabulary } : {}),
+        }),
       });
       const retryAfter = retryAfterSeconds(res);
       if (retryAfter !== null) {

@@ -8,7 +8,7 @@
  * against. With Firebase configured, none of this is used.
  */
 
-import { isFirebaseConfigured } from './firebase';
+import { auth, isFirebaseConfigured } from './firebase';
 import { demoAllowed } from './config';
 
 const STORAGE_KEY = 'nerv:localUser';
@@ -88,7 +88,6 @@ export function signOutLocal(): void {
 export async function currentAuthToken(forceRefresh = false): Promise<string | null> {
   const local = readLocalUser();
   if (local) return local.getIdToken();
-  const { auth } = await import('./firebase');
   const user = auth.currentUser;
   if (!user) return null;
   try {

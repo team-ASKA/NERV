@@ -14,13 +14,15 @@ const SARVAM_STT_URL = 'https://api.sarvam.ai/speech-to-text';
 const GROQ_STT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 
 /** Groq Whisper — used when no Sarvam key is set but a Groq key is. */
-async function groqTranscribe(buf: Buffer, mimeType: string, signal: AbortSignal): Promise<Response> {
+async function groqTranscribe(buf: Buffer, mimeType: string, signal: AbortSignal, keyterms: string[] = []): Promise<Response> {
   const form = new FormData();
   form.append('file', new Blob([new Uint8Array(buf)], { type: mimeType }), 'recording.wav');
   form.append('model', process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo');
   form.append('language', 'en');
   form.append('response_format', 'json');
   form.append('temperature', '0');
+  // Whisper's prompt biases spelling toward these words (kept well under its limit).
+  if (keyterms.length) form.append('prompt', `Interview answer mentioning: ${keyterms.join(', ')}.`.slice(0, 600));
   return fetch(GROQ_STT_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
@@ -47,11 +49,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!(await enforce(req, res, 'stt', authedUser.uid))) return;
 
   const cfg = serverConfig();
-  const { audio, mimeType, languageCode } = (req.body || {}) as {
+  const { audio, mimeType, languageCode, keyterms: rawTerms } = (req.body || {}) as {
     audio?: unknown;
     mimeType?: unknown;
     languageCode?: unknown;
+    keyterms?: unknown;
   };
+  const keyterms = Array.isArray(rawTerms)
+    ? rawTerms.filter((t): t is string => typeof t === 'string' && t.trim().length > 1 && t.length <= 64).slice(0, 50)
+    : [];
 
   const provider = sttProvider();
   if (!provider) {
@@ -78,12 +84,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const type = typeof mimeType === 'string' ? mimeType : 'audio/wav';
     let r: Response;
     if (provider === 'groq') {
-      r = await groqTranscribe(buf, type, ctrl.signal);
+      r = await groqTranscribe(buf, type, ctrl.signal, keyterms);
     } else {
       const form = new FormData();
       form.append('file', new Blob([new Uint8Array(buf)], { type }), 'recording.wav');
       form.append('model', cfg.sarvamSttModel);
       if (/^saaras/i.test(cfg.sarvamSttModel)) form.append('mode', 'transcribe');
+      if (keyterms.length && /^saaras:v4/i.test(cfg.sarvamSttModel)) form.append('keyterms', JSON.stringify(keyterms));
       form.append('language_code', typeof languageCode === 'string' ? languageCode : 'en-IN');
       r = await fetch(SARVAM_STT_URL, {
         method: 'POST',
@@ -94,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // A failing Sarvam account should not end the answer if Groq can take it.
       if (!r.ok) console.error(`[stt] Sarvam HTTP ${r.status}: ${(await r.clone().text().catch(() => '')).slice(0, 300)}`);
       if (!r.ok && r.status !== 429 && process.env.GROQ_API_KEY) {
-        r = await groqTranscribe(buf, type, ctrl.signal);
+        r = await groqTranscribe(buf, type, ctrl.signal, keyterms);
       }
     }
 

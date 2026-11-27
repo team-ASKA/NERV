@@ -121,9 +121,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!row?.id) throw new Error('The job ledger returned no row.');
 
     if (inline) {
-      if (row.is_new || row.requeued || row.status === 'queued') {
+      const runnable = row.is_new || row.requeued || row.status === 'queued';
+      const input = { jobId: row.id, userId: user.uid, contentHash, storagePath, filename };
+      if (runnable && process.env.VERCEL) {
+        // Serverless: the instance is frozen once the response is sent, so the
+        // parse (a few seconds) completes before responding.
+        await runInlineIngest(input);
+      } else if (runnable) {
         setImmediate(() => {
-          void runInlineIngest({ jobId: row.id, userId: user.uid, contentHash, storagePath, filename });
+          void runInlineIngest(input);
         });
       }
       const response: IngestResponse = { jobId: row.id, status: 'queued', created: Boolean(row.is_new) };

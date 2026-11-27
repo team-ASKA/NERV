@@ -79,13 +79,12 @@ const SignUp = () => {
         body: JSON.stringify({ displayName: data.fullName }),
       }).catch(() => undefined);
       if (uid && !localAccounts) {
-        try {
-          await setDoc(doc(db, 'users', uid), userProfileData);
-        } catch (profileErr) {
-          // Profile seeding is best-effort: Supabase owns profiles after
-          // cutover (D03); a Firestore failure must not block signup.
+        // Best-effort and never awaited: the app's profile lives in its own
+        // database, and a Firebase project without Firestore enabled would
+        // otherwise hold sign-up on a write that retries indefinitely.
+        void setDoc(doc(db, 'users', uid), userProfileData).catch((profileErr: unknown) => {
           console.warn('Profile seed failed:', (profileErr as Error)?.message);
-        }
+        });
       }
       
       navigate('/dashboard');

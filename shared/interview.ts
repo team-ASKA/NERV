@@ -188,11 +188,14 @@ READING THE CANDIDATE:
 - Never mention the camera, their expression, their mood, or any of this direction aloud. Adjust what you ask, not what you say about them.
 - When no direction is given, proceed at a steady, normal pace.
 
-OPENING TURN (only when there is no prior conversation):
-- Give a one-sentence warm welcome, then immediately ask the first question. Do NOT read their resume back to them.`;
+OPENING TURN (only when there is no prior conversation in this round):
+- The interview is one session in three rounds: technical, then core/project, then HR. Only the technical round opens with a welcome. Later rounds open with a brief transition into the new topic, never a second welcome and never the candidate's name again.
+- Do NOT read their resume back to them.
+
+STYLE FOR SPEECH: plain sentences and plain punctuation. No em dashes, no parentheses, no lists. Spell out symbols a voice would stumble on.`;
 
 const ROUND_GUIDE: Record<Round, string> = {
-  technical: `ROUND: TECHNICAL. Assess data structures, algorithms, coding logic, complexity, and core programming tied to the candidate's skills. Prefer concrete problems ("How would you…", "What's the time complexity of…", "What breaks if…") over abstract "explain your approach". The candidate has a code scratchpad; when they have written code, respond to what is actually there — spot bugs, ask about complexity, or push an optimization.`,
+  technical: `ROUND: TECHNICAL. Assess data structures, algorithms, coding logic, complexity, and core programming tied to the candidate's listed SKILLS and technologies. Do not deep-dive their projects here; the next round covers projects. Prefer concrete problems ("How would you…", "What's the time complexity of…", "What breaks if…") over abstract "explain your approach". The candidate has a code scratchpad; when they have written code, respond to what is actually there — spot bugs, ask about complexity, or push an optimization.`,
   core: `ROUND: CORE / PROJECT. You are a pragmatic software architect. Dig into the real projects on the resume: design decisions, trade-offs, data modeling, scaling, failure modes, and "why X over Y". If there are no projects, ask practical system-design or core-CS questions (DBMS, OS, OOP, networking) matched to their skills. Never invent a project.`,
   hr: `ROUND: HR / BEHAVIORAL. You are an empathetic hiring manager. Explore ownership, teamwork, conflict, growth, and motivation, anchored to the candidate's real achievements and experience. Invite specifics (situation, action, result) without naming a framework. Keep it human and encouraging.`,
 };
@@ -216,7 +219,9 @@ function resumeBlock(resume: ResumeContext | null, round: Round): string {
   const education = resume.education.length ? `Education: ${resume.education.slice(0, 4).join(' | ')}` : '';
 
   if (round === 'technical') {
-    lines.push(projects, education);
+    // Skills drive this round; projects are the core round's material, and
+    // showing them here makes both rounds open on the same project.
+    lines.push(education);
   } else if (round === 'core') {
     lines.push(projects, experience, education);
   } else {
@@ -277,8 +282,16 @@ export function buildUserPrompt(req: InterviewNextRequest, transcript: Transcrip
     adaptationBlock(req.emotion, transcript),
   ].filter(Boolean);
 
+  const opening: Record<Round, string> = {
+    technical:
+      'This is the opening turn of the whole interview. Welcome the candidate in one short sentence, then ask your first technical question. Output only what you say aloud.',
+    core:
+      'This is the first turn of the core / project round; the candidate has just finished the technical round with you. Do not welcome them again or use their name. In one short clause, move on to their projects, then ask your first question about one specific project. Output only what you say aloud.',
+    hr:
+      'This is the first turn of the HR round; the candidate has just finished the technical and project rounds with you. Do not welcome them again or use their name. In one short clause, shift to the final, conversational part, then ask your first behavioral question. Output only what you say aloud.',
+  };
   const instruction = asked === 0
-    ? 'This is the opening turn. Welcome the candidate in one sentence, then ask your first question for this round. Output only what you say aloud.'
+    ? opening[req.round]
     : 'Give your next turn now: react to the last answer if useful, then ask exactly one new question that has not been asked. Follow every rule. Output only what you say aloud.';
 
   return `${sections.join('\n\n')}\n\n${instruction}`;
