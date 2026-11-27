@@ -64,8 +64,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
+  const c = resume.candidate;
   const resumeSummary = [
     resume.name ? `Name: ${resume.name}` : '',
+    c?.experience ? `Stated experience: ${c.experience}` : '',
+    c?.targetRole ? `Target role: ${c.targetRole}` : '',
+    c?.targetCompanyType ? `Target company type: ${c.targetCompanyType}` : '',
+    c?.focusAreas?.length ? `Focus areas: ${c.focusAreas.join(', ')}` : '',
+    c ? 'Evaluate readiness against this stated target and say plainly where they stand relative to it.' : '',
     resume.skills.length ? `Skills: ${resume.skills.slice(0, 30).join(', ')}` : '',
     resume.projects.length ? `Projects: ${resume.projects.slice(0, 8).join(' | ')}` : '',
     resume.experience.length ? `Experience: ${resume.experience.slice(0, 8).join(' | ')}` : '',
@@ -88,7 +94,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   ].join('\n');
 
   try {
-    const { text } = await completeReply(SUMMARY_SYSTEM_PROMPT, user, { temperature: 0.4, maxTokens: 1800 });
+    // The longest generation in the product. Reasoning models spend part of
+    // the budget thinking, and an exhausted budget comes back as empty text,
+    // so the report gets generous room and one retry with more before it is
+    // reported as unavailable.
+    let { text } = await completeReply(SUMMARY_SYSTEM_PROMPT, user, { temperature: 0.4, maxTokens: 2600, timeoutMs: 40_000 });
+    if (!text.trim()) {
+      console.warn('[summary] empty report; retrying with a larger budget');
+      ({ text } = await completeReply(SUMMARY_SYSTEM_PROMPT, user, { temperature: 0.3, maxTokens: 4000, timeoutMs: 45_000 }));
+    }
     if (!text.trim()) {
       return res.status(200).json({
         summary: '# Interview Performance Report\n\n_The report could not be generated right now. Please try again._',

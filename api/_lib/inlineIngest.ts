@@ -122,6 +122,51 @@ async function readBytes(storagePath: string): Promise<Uint8Array> {
   return new Uint8Array(await (data as Blob).arrayBuffer());
 }
 
+/** How many parsed resumes to keep per user (older ones are pruned). */
+function resumesPerUser(): number {
+  const n = Number(process.env.RESUMES_PER_USER);
+  return Number.isInteger(n) && n > 0 ? n : 3;
+}
+
+/**
+ * After a successful parse, mirror the worker's storage policy:
+ *  - the source PDF is deleted unless RESUME_RETAIN_PDF=true. The structured
+ *    parse and raw text are what the product reads; the original is personal
+ *    data with no further reader. Re-uploading the same file re-uses the
+ *    parse (same content hash), so nothing is lost.
+ *  - only the newest RESUMES_PER_USER (default 3) resumes are kept, never
+ *    the one just written. Sessions keep their own snapshot, so pruning a
+ *    resume never changes an interview or a report.
+ * Best-effort: a cleanup failure never fails a completed ingestion.
+ */
+async function tidyStorage(userId: string, keepId: string, storagePath: string): Promise<void> {
+  const db = admin();
+  try {
+    if (process.env.RESUME_RETAIN_PDF !== 'true') {
+      await db.storage.from(RESUME_BUCKET).remove([storagePath]);
+    }
+  } catch (err) {
+    console.warn('[ingest] could not remove the source PDF:', (err as Error)?.message);
+  }
+  try {
+    const { data } = await db
+      .from('resumes')
+      .select('id,created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    const stale = ((data ?? []) as Array<{ id: string }>)
+      .slice(resumesPerUser())
+      .map((r) => r.id)
+      .filter((id) => id !== keepId);
+    if (stale.length) {
+      await db.from('resume_jobs').update({ resume_id: null }).in('resume_id', stale);
+      await db.from('resumes').delete().in('id', stale);
+    }
+  } catch (err) {
+    console.warn('[ingest] could not prune old resumes:', (err as Error)?.message);
+  }
+}
+
 export interface InlineIngestInput {
   jobId: string;
   userId: string;
@@ -185,6 +230,7 @@ export async function runInlineIngest(input: InlineIngestInput): Promise<void> {
       );
     await setJob(input.jobId, { status: 'done', resume_id: resumeId, finished_at: new Date().toISOString() });
     console.info(`[ingest] ${input.filename}: ${wordCount} words, ${parsed.skills.length} skills, source=${source}`);
+    await tidyStorage(input.userId, resumeId, input.storagePath);
   } catch (err) {
     const message = (err as Error)?.message || 'Ingestion failed.';
     console.error('[ingest] failed:', message);

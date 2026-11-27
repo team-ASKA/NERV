@@ -76,7 +76,16 @@ const SignUp = () => {
       // mode is active. Best-effort: a failure never blocks signup.
       void apiFetch('/api/profile', {
         method: 'PATCH',
-        body: JSON.stringify({ displayName: data.fullName }),
+        body: JSON.stringify({
+          displayName: data.fullName,
+          // Becomes the interview target: difficulty, topics and the report
+          // are calibrated to it. Editable later in Settings.
+          candidate: {
+            experience: data.experience || undefined,
+            targetCompanyType: data.targetCompanyType || undefined,
+            focusAreas: data.expertise ?? [],
+          },
+        }),
       }).catch(() => undefined);
       if (uid && !localAccounts) {
         // Best-effort and never awaited: the app's profile lives in its own

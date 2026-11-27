@@ -2,6 +2,7 @@
 import { admin } from './supabaseAdmin.js';
 import type { InterviewSession, RoundKind } from '../../shared/session.js';
 import { emptyRounds } from '../../shared/session.js';
+import { coerceCandidate, type CandidateProfile } from '../../shared/interview.js';
 
 interface DbSession {
   id: string;
@@ -16,6 +17,7 @@ interface DbSession {
   prompt_version: string;
   rubric_version: string;
   revision: number;
+  candidate_profile?: CandidateProfile | null;
   created_at: string;
   updated_at: string;
 }
@@ -26,6 +28,7 @@ export async function createSession(opts: {
   genericMode: boolean;
   durationMinutes: number;
   inputMode: InterviewSession['inputMode'];
+  candidate: CandidateProfile | null;
 }): Promise<InterviewSession> {
   const db = admin();
   const { data, error } = await db
@@ -42,6 +45,7 @@ export async function createSession(opts: {
       prompt_version: 'v2',
       rubric_version: 'v2',
       revision: 0,
+      candidate_profile: opts.candidate,
     })
     .select('*')
     .single();
@@ -108,6 +112,7 @@ function toSession(s: DbSession, turns: any[], rounds?: any[]): InterviewSession
     status: s.status,
     currentRound: s.current_round,
     resume: s.resume_snapshot,
+    candidate: coerceCandidate(s.candidate_profile),
     genericMode: !s.resume_snapshot,
     durationMinutes: s.duration_minutes,
     inputMode: s.input_mode,

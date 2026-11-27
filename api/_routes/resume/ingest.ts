@@ -131,6 +131,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         setImmediate(() => {
           void runInlineIngest(input);
         });
+      } else if (row.status === 'done' && process.env.RESUME_RETAIN_PDF !== 'true') {
+        // The same bytes were parsed before; the fresh upload adds nothing.
+        await supabase.storage.from(RESUME_BUCKET).remove([storagePath]).catch(() => undefined);
       }
       const response: IngestResponse = { jobId: row.id, status: 'queued', created: Boolean(row.is_new) };
       return res.status(row.is_new ? 202 : 200).json(response);

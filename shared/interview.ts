@@ -33,7 +33,43 @@ export type Round = 'technical' | 'core' | 'hr';
 export const ROUNDS: readonly Round[] = ['technical', 'core', 'hr'];
 
 /** Structured, resume-grounded context. All list fields are plain strings. */
+/**
+ * What the candidate told us about their target, set at sign-up or in
+ * Settings. Calibrates difficulty and emphasis; never read back to them.
+ */
+export interface CandidateProfile {
+  /** e.g. "0-1 years", "1-3 years", "3-5 years", "5-10 years", "10+ years". */
+  experience?: string;
+  /** Free text, e.g. "Backend engineer". */
+  targetRole?: string;
+  /** "Service-based" | "Product-based" | "Startup". */
+  targetCompanyType?: string;
+  /** Areas they want to be pushed on, e.g. "Backend Development". */
+  focusAreas?: string[];
+}
+
+const PROFILE_TEXT_MAX = 120;
+
+/** Validate untrusted profile input; returns null when nothing usable is set. */
+export function coerceCandidate(raw: unknown): CandidateProfile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, PROFILE_TEXT_MAX) : undefined);
+  const focus = Array.isArray(r.focusAreas)
+    ? r.focusAreas.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim().slice(0, 60)).slice(0, 12)
+    : [];
+  const out: CandidateProfile = {
+    experience: text(r.experience),
+    targetRole: text(r.targetRole),
+    targetCompanyType: text(r.targetCompanyType),
+    ...(focus.length ? { focusAreas: focus } : {}),
+  };
+  return out.experience || out.targetRole || out.targetCompanyType || out.focusAreas ? out : null;
+}
+
 export interface ResumeContext {
+  /** The candidate's stated target, when they gave one. */
+  candidate?: CandidateProfile | null;
   name?: string;
   title?: string;
   summary?: string;
@@ -125,6 +161,7 @@ export function coerceResume(raw: unknown): ResumeContext {
   if (!raw || typeof raw !== 'object') return { ...EMPTY_RESUME };
   const r = raw as Record<string, unknown>;
   return {
+    candidate: coerceCandidate(r.candidate),
     name: typeof r.name === 'string' ? r.name : undefined,
     title: typeof r.title === 'string' ? r.title : undefined,
     summary: typeof r.summary === 'string' ? r.summary : undefined,
@@ -204,8 +241,45 @@ export function buildSystemPrompt(round: Round): string {
   return `${BASE_PERSONA}\n\n${ROUND_GUIDE[round]}`;
 }
 
+/**
+ * The candidate's stated target, plus how to calibrate to it. Rendered for
+ * every round; omitted entirely when they set nothing.
+ */
+function candidateBlock(candidate: CandidateProfile | null | undefined, round: Round): string {
+  if (!candidate) return '';
+  const lines = ['CANDIDATE PROFILE (stated by the candidate; use it to calibrate, never read it back to them):'];
+  if (candidate.experience) lines.push(`Experience: ${candidate.experience}`);
+  if (candidate.targetRole) lines.push(`Target role: ${candidate.targetRole}`);
+  if (candidate.targetCompanyType) lines.push(`Target company type: ${candidate.targetCompanyType}`);
+  if (candidate.focusAreas?.length) lines.push(`Focus areas: ${candidate.focusAreas.join(', ')}`);
+  const rules: string[] = [];
+  if (candidate.experience) {
+    rules.push(
+      `DIFFICULTY IS SET BY THE STATED EXPERIENCE (${candidate.experience}), not by the resume; the resume only chooses the topics. 0-1 years: one concrete fundamentals question (a data structure, a core language feature, how something they built works). 1-3 years: practical depth, debugging and trade-offs. 3-5 years: design decisions, scale and ownership. 5+ years: architecture, ambiguity, cross-team trade-offs and leadership.`,
+    );
+  }
+  if (candidate.targetCompanyType) {
+    rules.push(
+      'Match the target company type: product-based weighs problem solving, data structures and system design depth; service-based weighs fundamentals, clarity and delivery; a startup weighs ownership, breadth and shipping under constraints.',
+    );
+  }
+  if (candidate.targetRole) rules.push('Frame questions toward the target role where the resume allows.');
+  if (candidate.focusAreas?.length && round === 'technical') {
+    rules.push('Prefer the focus areas when choosing technical topics.');
+  }
+  if (rules.length) lines.push(`CALIBRATION: ${rules.join(' ')}`);
+  return lines.join('\n');
+}
+
 function resumeBlock(resume: ResumeContext | null, round: Round): string {
-  if (!resume) return 'CANDIDATE RESUME: (none provided — ask fair, general questions for this round and do not invent specifics.)';
+  const hasContent =
+    !!resume &&
+    resume.skills.length + resume.projects.length + resume.experience.length + resume.achievements.length + resume.education.length > 0;
+  if (!resume || !hasContent) {
+    const none = 'CANDIDATE RESUME: (none provided — ask fair, general questions for this round and do not invent specifics.)';
+    const profile = candidateBlock(resume?.candidate, round);
+    return profile ? `${none}\n\n${profile}` : none;
+  }
   const lines: string[] = ['CANDIDATE RESUME:'];
   if (resume.name) lines.push(`Name: ${resume.name}`);
   if (resume.title) lines.push(`Headline: ${resume.title}`);
@@ -227,7 +301,8 @@ function resumeBlock(resume: ResumeContext | null, round: Round): string {
   } else {
     lines.push(experience, achievements, projects);
   }
-  return lines.filter(Boolean).join('\n');
+  const profile = candidateBlock(resume.candidate, round);
+  return [lines.filter(Boolean).join('\n'), profile].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -290,8 +365,9 @@ export function buildUserPrompt(req: InterviewNextRequest, transcript: Transcrip
     hr:
       'This is the first turn of the HR round; the candidate has just finished the technical and project rounds with you. Do not welcome them again or use their name. In one short clause, shift to the final, conversational part, then ask your first behavioral question. Output only what you say aloud.',
   };
+  const level = req.resume?.candidate?.experience;
   const instruction = asked === 0
-    ? opening[req.round]
+    ? `${opening[req.round]}${level ? ` Pitch it at the ${level} level.` : ''}`
     : 'Give your next turn now: react to the last answer if useful, then ask exactly one new question that has not been asked. Follow every rule. Output only what you say aloud.';
 
   return `${sections.join('\n\n')}\n\n${instruction}`;

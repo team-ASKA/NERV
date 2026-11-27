@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { AppShell } from '../components/AppShell';
 import { Button, Card, Input } from '../components/ui';
 import { ResumeReview } from '../components/ResumeReview';
+import { InterviewTarget } from '../components/InterviewTarget';
 
 export default function Settings() {
   const { logout } = useAuth();
@@ -67,6 +68,7 @@ export default function Settings() {
           {saved && <p className="text-sm text-green-300" role="status">{saved}</p>}
           <Button onClick={() => void save()}>Save</Button>
         </Card>
+        <InterviewTarget />
         <ResumeReview />
         <Card className="space-y-2 p-5">
           <h2 className="font-semibold">Privacy</h2>

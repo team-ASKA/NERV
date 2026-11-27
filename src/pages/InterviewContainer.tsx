@@ -75,8 +75,15 @@ function introFor(round: RoundKind, generic: boolean): InterviewRoomIntro {
 
 function toResumeContext(session: InterviewSession): ResumeContext | null {
   const r = session.resume;
-  if (!r) return null;
+  const candidate = session.candidate ?? null;
+  // A general interview still carries the candidate's stated target.
+  if (!r) {
+    return candidate
+      ? { candidate, skills: [], projects: [], experience: [], achievements: [], education: [] }
+      : null;
+  }
   return {
+    candidate,
     name: r.name || undefined,
     title: r.title || undefined,
     summary: r.summary || undefined,
@@ -288,7 +295,7 @@ export default function InterviewContainer() {
       durationMinutes={session.durationMinutes}
       maxQuestions={QUESTIONS[round]}
       enableCode={round === 'technical'}
-      intro={introFor(round, !resumeRef.current)}
+      intro={introFor(round, !session.resume)}
       completeLabel={isLast ? 'See my report' : `Continue to the ${round === 'technical' ? 'core' : 'HR'} round`}
       secondaryAction={
         isLast ? undefined : { label: 'Finish here and see my report', onClick: (a) => void onFinishEarly(a) }

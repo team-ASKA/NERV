@@ -6,10 +6,14 @@
  */
 
 import type { EmotionDimensions, EmotionSource } from '../../shared/emotion';
+import type { CandidateProfile } from '../../shared/interview';
+export type { CandidateProfile };
 
 export type Round = 'technical' | 'core' | 'hr';
 
 export interface ResumeContext {
+  /** The candidate's stated target (experience, role, company type, focus). */
+  candidate?: CandidateProfile | null;
   name?: string;
   title?: string;
   summary?: string;

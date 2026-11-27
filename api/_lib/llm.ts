@@ -44,8 +44,7 @@ function groqModel(): string {
  * answer and those tokens count against max_tokens, so reasoning is kept low
  * (latency matters in a spoken interview) and the budget gets headroom.
  */
-function groqBody(messages: LlmMessage[], opts: GenerateOptions, stream: boolean): string {
-  const model = groqModel();
+function groqBody(messages: LlmMessage[], opts: GenerateOptions, stream: boolean, model = groqModel()): string {
   const reasoning = /gpt-oss/i.test(model);
   const maxTokens = opts.maxTokens ?? 320;
   return JSON.stringify({
@@ -63,6 +62,16 @@ async function isModelRejection(res: Response): Promise<boolean> {
   if (res.status !== 400 && res.status !== 404 && res.status !== 403) return false;
   const text = await res.text().catch(() => '');
   return /model|decommission|deprecat|not found|does not exist/i.test(text);
+}
+
+/**
+ * Groq rate limits are per model (the free tier allows ~8k tokens/minute on
+ * gpt-oss-120b). When the primary model is rate limited, the same request is
+ * retried once on the fallback model, which has its own quota, so a busy
+ * minute degrades to a smaller model instead of failing the turn.
+ */
+function rateLimitedFallback(res: Response): string | null {
+  return res.status === 429 && groqModel() !== GROQ_FALLBACK_MODEL ? GROQ_FALLBACK_MODEL : null;
 }
 
 /** Switch to the fallback model for the rest of this process. */
@@ -121,15 +130,20 @@ async function groqComplete(messages: LlmMessage[], opts: GenerateOptions = {}):
   if (!apiKey) throw new UpstreamError('GROQ_API_KEY not configured', false);
   const { signal, cancel } = withTimeout(opts.signal, opts.timeoutMs ?? 25_000);
   try {
-    const send = () =>
+    const send = (model?: string) =>
       fetch(GROQ_URL, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: groqBody(messages, opts, false),
+        body: groqBody(messages, opts, false, model),
         signal,
       });
     let res = await send();
     if (!res.ok && (await isModelRejection(res.clone())) && useGroqFallback()) res = await send();
+    const busy = !res.ok ? rateLimitedFallback(res) : null;
+    if (busy) {
+      console.warn(`[llm] ${groqModel()} is rate limited; retrying on ${busy}`);
+      res = await send(busy);
+    }
     if (!res.ok) {
       await res.text().catch(() => '');
       const retryable = res.status === 429 || res.status >= 500;
@@ -148,15 +162,20 @@ async function* groqStream(messages: LlmMessage[], opts: GenerateOptions = {}): 
   if (!apiKey) throw new UpstreamError('GROQ_API_KEY not configured', false);
   const { signal, cancel } = withTimeout(opts.signal, opts.timeoutMs ?? 45_000);
   try {
-    const send = () =>
+    const send = (model?: string) =>
       fetch(GROQ_URL, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: groqBody(messages, opts, true),
+        body: groqBody(messages, opts, true, model),
         signal,
       });
     let res = await send();
     if (!res.ok && (await isModelRejection(res.clone())) && useGroqFallback()) res = await send();
+    const busy = !res.ok ? rateLimitedFallback(res) : null;
+    if (busy) {
+      console.warn(`[llm] ${groqModel()} is rate limited; retrying on ${busy}`);
+      res = await send(busy);
+    }
     if (!res.ok || !res.body) {
       await res.text().catch(() => '');
       const retryable = res.status === 429 || res.status >= 500;

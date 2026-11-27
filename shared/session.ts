@@ -1,3 +1,4 @@
+import type { CandidateProfile } from './interview.js';
 /**
  * Durable interview session contracts shared by browser + API + worker.
  */
@@ -55,6 +56,8 @@ export interface InterviewSession {
   status: SessionStatus;
   currentRound: RoundKind;
   resume: ResumeSnapshot | null;
+  /** The candidate's stated target when the session started. */
+  candidate?: CandidateProfile | null;
   genericMode: boolean;
   durationMinutes: number;
   inputMode: 'voice' | 'text' | 'both';

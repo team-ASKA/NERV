@@ -157,7 +157,7 @@ export function WingsLedger({ data }: { data: DashboardData }) {
   const rep = data.latestReport;
   const sessions = data.recentSessions.slice(0, 3);
   const practice = data.practiceSuggestion;
-  if (!r && !rep && sessions.length === 0 && !practice) return null;
+  // Always shown: the Target row matters most before the first interview.
   return (
     <section aria-label="Your ledger" className="settle settle-1 rounded-[14px] border border-border bg-surface px-4 sm:px-5">
       {r && (
@@ -170,6 +170,24 @@ export function WingsLedger({ data }: { data: DashboardData }) {
           {r.warnings.length > 0 && <p className="mt-1 text-[13px] text-warning">{r.warnings[0]}</p>}
         </WingRow>
       )}
+      <WingRow
+        label="Target"
+        action={<WingLink to="/settings#target">{data.profile?.candidate ? 'Edit' : 'Set'}</WingLink>}
+      >
+        {data.profile?.candidate ? (
+          <p className="truncate">
+            {[
+              data.profile.candidate.targetRole,
+              data.profile.candidate.experience,
+              data.profile.candidate.targetCompanyType,
+            ]
+              .filter(Boolean)
+              .join('  ·  ') || data.profile.candidate.focusAreas?.join(', ')}
+          </p>
+        ) : (
+          <p className="text-calm">Set your experience and target so questions are pitched at the right level.</p>
+        )}
+      </WingRow>
       <WingRow
         label="Report"
         action={rep ? <WingLink to={`/reports/${rep.sessionId}`}>View</WingLink> : undefined}

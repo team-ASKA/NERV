@@ -154,10 +154,29 @@ let resume = null;
     } else bad('resume ingestion', job ? `${job.status}: ${job.error}` : 'no job');
     const cur = await api('/api/resume/current');
     resume = cur.data?.resume ?? null;
+    const again = await api('/api/resume/upload-url', {
+      method: 'POST',
+      body: JSON.stringify({ contentHash, byteSize: pdf.length, mimeType: 'application/pdf' }),
+    });
+    if (again.status === 200 && again.body.alreadyUploaded === false) ok('source PDF removed after parsing');
+    else bad('source PDF removed after parsing', `still stored (HTTP ${again.status})`);
   }
 }
 
 // --- session + questions -----------------------------------------------------
+const TARGET = {
+  experience: '1-3 years',
+  targetRole: 'Backend engineer',
+  targetCompanyType: 'Product-based',
+  focusAreas: ['Backend Development', 'System Design'],
+};
+{
+  const saved = await api('/api/profile', { method: 'PATCH', body: JSON.stringify({ candidate: TARGET }) });
+  const back = await api('/api/profile');
+  if (saved.status === 200 && back.data?.candidate?.targetRole === TARGET.targetRole) ok('candidate profile saved', JSON.stringify(back.data.candidate));
+  else bad('candidate profile saved', `HTTP ${saved.status}`);
+}
+
 let sessionId = null;
 if (resume) {
   const s = await api('/api/sessions', {
@@ -167,6 +186,11 @@ if (resume) {
   sessionId = s.data?.session?.id ?? null;
   if (sessionId) ok('session created', sessionId);
   else bad('session created', `HTTP ${s.status}`);
+  const snap = sessionId ? (await api(`/api/sessions/${sessionId}`)).data?.session?.candidate : null;
+  if (snap?.experience === TARGET.experience) ok('session snapshots the profile', `${snap.experience}, ${snap.targetCompanyType}`);
+  else bad('session snapshots the profile', JSON.stringify(snap));
+  // The browser sends the resume with the snapshotted target attached.
+  if (resume) resume = { ...resume, candidate: snap ?? TARGET };
 }
 
 const transcript = [];
@@ -191,6 +215,17 @@ for (const [round, answer] of [
     turns.push({ role: 'interviewer', text: q2.text });
   } else bad(`${round}: follow-up`, q2.error ?? 'empty');
   transcript.push({ round, turns });
+}
+
+// --- calibration: same resume, two targets -----------------------------------
+if (resume) {
+  const junior = await streamQuestion('technical', { ...resume, candidate: { experience: '0-1 years', targetCompanyType: 'Service-based' } }, []);
+  const senior = await streamQuestion('technical', { ...resume, candidate: { experience: '10+ years', targetCompanyType: 'Product-based', targetRole: 'Staff engineer' } }, []);
+  if (junior.text && senior.text && junior.text !== senior.text) {
+    ok('questions follow the stated level');
+    console.log(`         0-1 yrs, service : "${junior.text.slice(0, 140)}"`);
+    console.log(`         10+ yrs, product : "${senior.text.slice(0, 140)}"`);
+  } else bad('questions follow the stated level', junior.error || senior.error || 'identical questions');
 }
 
 // --- voice -------------------------------------------------------------------

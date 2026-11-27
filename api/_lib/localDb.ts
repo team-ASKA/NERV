@@ -12,7 +12,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 type Row = Record<string, unknown>;
@@ -395,7 +395,15 @@ function storageBucket(bucket: string) {
       return { data: new Blob([new Uint8Array(buf)]), error: null };
     },
     async remove(paths: string[]) {
-      return { data: paths.map((name) => ({ name })), error: null };
+      const removed: Array<{ name: string }> = [];
+      for (const path of paths) {
+        const file = safeJoin(bucket, path);
+        if (existsSync(file)) {
+          unlinkSync(file);
+          removed.push({ name: path });
+        }
+      }
+      return { data: removed, error: null };
     },
   };
 }

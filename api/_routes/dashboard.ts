@@ -3,6 +3,7 @@ import { requireUser } from '../_lib/auth.js';
 import { enforce } from '../_lib/rateLimit.js';
 import { fail, ok, methodNotAllowed } from '../_lib/respond.js';
 import { hasSupabase, admin } from '../_lib/supabaseAdmin.js';
+import { coerceCandidate } from '../../shared/interview.js';
 
 /** Composed minimal current-user view. Independent reads run in parallel. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -16,7 +17,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const db = admin();
 
   const [profile, resume, active, latest, recent] = await Promise.all([
-    db.from('profiles').select('display_name,preferences,current_resume_id').eq('user_id', user.uid).maybeSingle(),
+    db.from('profiles').select('display_name,preferences,current_resume_id,profile').eq('user_id', user.uid).maybeSingle(),
     db.from('resumes').select('id,resume_data,content_hash,version,updated_at').eq('user_id', user.uid).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('interview_sessions').select('id,status,current_round').eq('user_id', user.uid).in('status', ['active', 'paused']).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('interviews').select('id,session_id,report_status,created_at').eq('user_id', user.uid).order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -40,7 +41,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const r = resume.data as { id: string; resume_data: ResumeData | null } | null;
   ok(res, {
     profile: profile.data
-      ? { displayName: (profile.data as { display_name?: string }).display_name ?? '', preferences: (profile.data as { preferences?: Record<string, unknown> }).preferences ?? {} }
+      ? {
+          displayName: (profile.data as { display_name?: string }).display_name ?? '',
+          preferences: (profile.data as { preferences?: Record<string, unknown> }).preferences ?? {},
+          candidate: coerceCandidate((profile.data as { profile?: unknown }).profile),
+        }
       : null,
     currentResume: r
       ? {

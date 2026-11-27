@@ -6,6 +6,7 @@ import { hasSupabase } from '../_lib/supabaseAdmin.js';
 import { createSession } from '../_lib/sessions.js';
 import { isUuid } from '../../shared/api.js';
 import type { InterviewSession } from '../../shared/session.js';
+import { coerceCandidate, type CandidateProfile } from '../../shared/interview.js';
 
 /** POST /api/sessions — create an owned session pinned to a resume snapshot. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -74,8 +75,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  // The candidate's stated target (experience, role, company type, focus
+  // areas) is snapshotted with the session, like the resume. Best-effort: a
+  // missing profile just means an uncalibrated interview.
+  let candidate: CandidateProfile | null = null;
   try {
-    const session = await createSession({ uid: user.uid, resume, genericMode, durationMinutes, inputMode });
+    const { admin } = await import('../_lib/supabaseAdmin.js');
+    const { data: prof } = await admin().from('profiles').select('profile').eq('user_id', user.uid).maybeSingle();
+    candidate = coerceCandidate((prof as { profile?: unknown } | null)?.profile);
+  } catch {
+    candidate = null;
+  }
+
+  try {
+    const session = await createSession({ uid: user.uid, resume, genericMode, durationMinutes, inputMode, candidate });
     return ok(res, { session }, 201);
   } catch {
     return fail(res, 'upstream', 'Could not start a session.', { retryable: true });

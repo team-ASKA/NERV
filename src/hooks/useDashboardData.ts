@@ -4,7 +4,11 @@ import { apiFetch } from '../lib/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 
 export interface DashboardData {
-  profile: { displayName: string; preferences: Record<string, unknown> } | null;
+  profile: {
+    displayName: string;
+    preferences: Record<string, unknown>;
+    candidate?: import('../../shared/interview').CandidateProfile | null;
+  } | null;
   currentResume: {
     id: string;
     name: string;
