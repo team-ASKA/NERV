@@ -175,6 +175,35 @@ export interface Decision {
 
 const ALLOW: Decision = { allowed: true, limit: 0, remaining: 0, retryAfter: 0 };
 
+/** Per-instance counters used when there is no Redis in production. */
+const memoryCounters = new Map<string, { count: number; resetAt: number }>();
+
+function checkInMemory(name: LimitName, uid: string): Decision {
+  const now = Date.now();
+  if (memoryCounters.size > 5_000) {
+    for (const [k, v] of memoryCounters) if (v.resetAt <= now) memoryCounters.delete(k);
+  }
+  let worst: Decision | null = null;
+  for (const w of LIMITS[name] as readonly Window[]) {
+    const key = `${name}:${uid}:${w.windowMs}`;
+    let entry = memoryCounters.get(key);
+    if (!entry || entry.resetAt <= now) {
+      entry = { count: 0, resetAt: now + w.windowMs };
+      memoryCounters.set(key, entry);
+    }
+    entry.count += 1;
+    if (entry.count <= w.limit) continue;
+    const decision: Decision = {
+      allowed: false,
+      limit: w.limit,
+      remaining: 0,
+      retryAfter: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+    };
+    if (!worst || decision.retryAfter > worst.retryAfter) worst = decision;
+  }
+  return worst ?? ALLOW;
+}
+
 /**
  * Count this request against every window for `name` and decide.
  *
@@ -184,17 +213,14 @@ const ALLOW: Decision = { allowed: true, limit: 0, remaining: 0, retryAfter: 0 }
  */
 export async function check(name: LimitName, uid: string): Promise<Decision> {
   if (!hasRedis()) {
-    // Explicit production failure policy (O01): without Redis there is no
-    // per-user accounting. Development fails open; production fails closed
-    // unless the operator explicitly opts into degraded mode, so an outage
-    // cannot become unlimited paid spend.
-    const failClosed =
-      (process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production') &&
-      process.env.RATE_LIMIT_FAIL_OPEN !== 'true';
-    if (failClosed) {
-      return { allowed: false, limit: 0, remaining: 0, retryAfter: 30 };
-    }
-    return ALLOW;
+    // No Redis configured. Development fails open. Production, unless the
+    // operator explicitly opts into RATE_LIMIT_FAIL_OPEN, enforces the same
+    // budgets in this instance's memory: weaker than a shared counter (each
+    // warm instance counts separately) but still bounded, which is the point
+    // of the policy, and far better than refusing every request.
+    const production = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
+    if (!production || process.env.RATE_LIMIT_FAIL_OPEN === 'true') return ALLOW;
+    return checkInMemory(name, uid);
   }
 
   const windows = LIMITS[name] as readonly Window[];
