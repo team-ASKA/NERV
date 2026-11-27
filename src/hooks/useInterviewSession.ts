@@ -103,11 +103,37 @@ const INITIAL: SessionState = {
 const FALLBACK_QUESTION = 'Tell me about a project from your resume that you are most proud of, and your specific role in it.';
 
 /**
- * How long after the interviewer starts talking before an interruption counts.
- * Covers the tail of the candidate's previous sentence and the onset of our own
- * audio; without it a throat-clear would cut the question off at word two.
+ * Full duplex: the interviewer always finishes speaking. What the candidate
+ * says meanwhile is captured on the mic channel, buffered, and submitted when
+ * the interviewer stops (joined with whatever they are still saying then).
+ * Clips shorter than this while the interviewer talks are treated as noise.
  */
-const BARGE_IN_GRACE_MS = 700;
+const OVERLAP_MIN_SAMPLES = 16_000 * 0.5;
+
+/** Join captured speech segments into one utterance. */
+function mergePcm(parts: Float32Array[]): Float32Array {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Float32Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.length;
+  }
+  return out;
+}
+
+/**
+ * True when a transcript is mostly the interviewer's own question: speaker
+ * echo the canceller let through, not an answer.
+ */
+function looksLikeEcho(answer: string, question: string): boolean {
+  const words = (t: string) => t.toLowerCase().match(/[a-z0-9']{3,}/g) ?? [];
+  const said = words(answer);
+  if (said.length < 3) return false;
+  const asked = new Set(words(question));
+  const overlap = said.filter((w) => asked.has(w)).length;
+  return overlap / said.length >= 0.6;
+}
 
 export interface InterviewSessionApi extends SessionState {
   maxQuestions: number;
@@ -190,7 +216,9 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
   let vadPromise: Promise<VadHandle> | null = null;
   /** Only true when the mic runs with echo cancellation — see `lib/vad.ts`. */
   let bargeIn = false;
-  let speakingSince = 0;
+  /** Speech captured while the interviewer was still talking. */
+  let earlySegments: Float32Array[] = [];
+  let userSpeakingNow = false;
   let utterance: Utterance | null = null;
   let micStream: MediaStream | null = null;
   let recorder: PcmRecorder | null = null;
@@ -269,6 +297,7 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
 
     // Speak while the model is still writing: the utterance takes text as it
     // arrives and synthesises each sentence the moment it is complete.
+    earlySegments = [];
     if (!bargeIn) vad?.pause();
     patch({ micActive: false, isUserSpeaking: false });
     const speech = voiceService.speakStreaming({ onStart: () => markSpeaking() });
@@ -384,19 +413,31 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
     await speech.done;
     submitting = false;
     if (utterance === speech) utterance = null;
-    // A barge-in (or an end) has already moved us on; only a clean finish hands
-    // the floor over.
-    if (!ended && gen === generation && phase === 'speaking') startListening();
+    // Only a clean finish hands the floor over.
+    if (!ended && gen === generation && phase === 'speaking') afterSpeaking();
+  };
+
+  /**
+   * The interviewer has finished. Anything the candidate said over the
+   * question is their answer: submit it now, or, if they are still talking,
+   * keep listening and join it with the rest when they stop.
+   */
+  const afterSpeaking = () => {
+    startListening();
+    if (!earlySegments.length || userSpeakingNow || submitting || phase !== 'listening') return;
+    vad?.pause();
+    patch({ micActive: false });
+    const merged = mergePcm(earlySegments);
+    earlySegments = [];
+    void processAnswer(merged, 16000, true);
   };
 
   /** Entering the speaking phase, from either speech path. */
   const markSpeaking = () => {
     if (ended) return;
-    speakingSince = Date.now();
     setPhase('speaking');
-    patch({ isUserSpeaking: false });
-    // With echo cancellation the detector can stay live through our own audio,
-    // which is what allows the candidate to cut in.
+    // With echo cancellation the detector stays live through our own audio, so
+    // the candidate can start answering while the question is still playing.
     if (bargeIn) {
       vad?.start();
       patch({ micActive: true });
@@ -414,13 +455,14 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
     // Move to the speaking phase now so the mic stops being treated as an
     // answer, and re-stamp the grace window when audio actually begins —
     // synthesis of the first sentence can take most of a second.
+    earlySegments = [];
     markSpeaking();
     try {
       await voiceService.speak(text, { onStart: () => markSpeaking() });
     } catch {
       /* ignore playback issues */
     }
-    if (!ended && phase === 'speaking') startListening();
+    if (!ended && phase === 'speaking') afterSpeaking();
   };
 
   const startListening = () => {
@@ -443,27 +485,34 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
   };
 
   const handleSpeechStart = () => {
-    // Cutting in mid-question: stop the interviewer and take the answer.
+    // Speaking over the question never stops it: the two channels run side by
+    // side and the answer is collected in parallel.
     if (phase === 'speaking') {
-      if (!bargeIn || Date.now() - speakingSince < BARGE_IN_GRACE_MS) return;
-      logger.info('[session] barge-in');
-      utterance?.cancel();
-      utterance = null;
-      voiceService.stopSpeaking();
-      setPhase('listening');
-      patch({ isUserSpeaking: true, micActive: true });
+      if (!bargeIn) return;
+      userSpeakingNow = true;
+      patch({ isUserSpeaking: true });
       return;
     }
     if (phase !== 'listening') return;
+    userSpeakingNow = true;
     patch({ isUserSpeaking: true });
   };
 
   const handleSpeechEnd = (pcm: Float32Array) => {
+    userSpeakingNow = false;
     patch({ isUserSpeaking: false });
+    if (phase === 'speaking') {
+      // Captured over the question: keep it for when the interviewer stops.
+      if (bargeIn && pcm.length >= OVERLAP_MIN_SAMPLES) earlySegments.push(pcm.slice());
+      return;
+    }
     if (phase !== 'listening' || submitting) return;
     vad?.pause();
     patch({ micActive: false });
-    void processAnswer(pcm, 16000);
+    const overlapped = earlySegments.length > 0;
+    const merged = overlapped ? mergePcm([...earlySegments, pcm]) : pcm;
+    earlySegments = [];
+    void processAnswer(merged, 16000, overlapped);
   };
 
   /**
@@ -493,7 +542,7 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
     return vadPromise;
   };
 
-  const processAnswer = async (pcm: Float32Array, sampleRate: number) => {
+  const processAnswer = async (pcm: Float32Array, sampleRate: number, overlapped = false) => {
     if (ended) return;
     if (submitting) return;
     submitting = true;
@@ -520,6 +569,14 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
       return;
     }
     submitting = false;
+
+    // Captured while the interviewer was talking and it is mostly the question
+    // itself: that is speaker echo, not an answer.
+    if (overlapped && looksLikeEcho(text, currentQuestion)) {
+      logger.info('[session] dropped echo of the question');
+      startListening();
+      return;
+    }
 
     finishAnswer(text);
   };
@@ -578,6 +635,8 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
     vad = null;
     vadPromise = null;
     bargeIn = false;
+    earlySegments = [];
+    userSpeakingNow = false;
     if (recorder?.isRecording) recorder.stop();
     recorder = null;
     micStream?.getTracks().forEach((t) => t.stop());

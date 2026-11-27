@@ -30,6 +30,31 @@ function StageShell({
   );
 }
 
+const ROUND_LENGTHS = [5, 10, 15] as const;
+
+/** Minutes per round, chosen right where the interview starts. */
+function RoundLength({ value, onChange }: { value: number; onChange: (m: number) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Round length" className="flex items-center gap-2">
+      <span className="eyebrow mr-1">Round length</span>
+      {ROUND_LENGTHS.map((m) => (
+        <button
+          key={m}
+          type="button"
+          role="radio"
+          aria-checked={value === m}
+          onClick={() => onChange(m)}
+          className={`tnum h-9 rounded-[10px] border px-3 text-[14px] font-medium transition-colors ${
+            value === m ? 'border-white bg-white text-black' : 'border-border text-white/80 hover:border-white/40'
+          }`}
+        >
+          {m} min
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function DashboardNextAction({
   data,
   onUpload,
@@ -37,6 +62,8 @@ export function DashboardNextAction({
   onResume,
   starting,
   uploading = false,
+  duration = 10,
+  onDuration,
 }: {
   data: DashboardData;
   onUpload: () => void;
@@ -44,7 +71,11 @@ export function DashboardNextAction({
   onResume: (id: string) => void;
   starting: boolean;
   uploading?: boolean;
+  /** Minutes per round for the next interview. */
+  duration?: number;
+  onDuration?: (minutes: number) => void;
 }) {
+  const picker = onDuration ? <RoundLength value={duration} onChange={onDuration} /> : null;
   if (data.activeSession) {
     return (
       <StageShell
@@ -53,10 +84,11 @@ export function DashboardNextAction({
         body={`Your ${data.activeSession.currentRound} round is waiting. Nothing was lost.`}
         status={
           <p className="text-[13px] text-calm-faint" aria-live="polite">
-            Paused interviews keep their transcript. Resume when ready.
+            Paused interviews keep their transcript. Resume when ready, or pick a round length and start a new one.
           </p>
         }
       >
+        <div className="w-full">{picker}</div>
         <Button size="lg" onClick={() => onResume(data.activeSession!.id)} rightIcon={<ArrowRight className="h-4 w-4" />}>
           Resume interview
         </Button>
@@ -74,8 +106,9 @@ export function DashboardNextAction({
       <StageShell
         eyebrow="Next step"
         title="Upload your resume to begin"
-        body="Every question is grounded in your experience. Up to 30 minutes. Rounds may finish earlier."
+        body="Every question is grounded in your experience. Or run a general interview now."
       >
+        <div className="w-full">{picker}</div>
         <Button size="lg" onClick={onUpload} loading={uploading} disabled={uploading} rightIcon={<ArrowRight className="h-4 w-4" />}>
           {uploading ? 'Reading resume' : 'Upload resume'}
         </Button>
@@ -102,7 +135,7 @@ export function DashboardNextAction({
     <StageShell
       eyebrow="Next step"
       title="Ready when you are"
-      body="Up to 30 minutes. Rounds may finish earlier, and you can pause any time."
+      body={`Three rounds, up to ${duration * 3} minutes in all. Rounds may finish earlier, and you can pause any time.`}
       status={
         <p className="text-[13px] text-calm-faint">
           {data.latestReport ? 'Your latest report is in the ledger below.' : 'Your first report will appear here after you finish.'}{' '}
@@ -110,6 +143,7 @@ export function DashboardNextAction({
         </p>
       }
     >
+      <div className="w-full">{picker}</div>
       <Button size="lg" onClick={onStart} loading={starting} rightIcon={<ArrowRight className="h-4 w-4" />}>
         {starting ? 'Starting' : 'Start interview'}
       </Button>

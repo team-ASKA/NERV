@@ -21,6 +21,18 @@ export default function Dashboard() {
   const [uploadBusy, setUploadBusy] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Round length: the saved preference until the candidate picks one here.
+  const savedLength = Number(data.profile?.preferences?.durationMinutes);
+  const [pickedLength, setPickedLength] = useState<number | null>(null);
+  const roundLength = pickedLength ?? ([5, 10, 15].includes(savedLength) ? savedLength : 10);
+  const chooseLength = (minutes: number) => {
+    setPickedLength(minutes);
+    // Remembered for next time. Best-effort.
+    void apiFetch('/api/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ preferences: { ...(data.profile?.preferences ?? {}), durationMinutes: minutes } }),
+    }).catch(() => undefined);
+  };
 
   const name = data.profile?.displayName?.split(' ')[0] || data.currentResume?.name?.split(' ')[0] || '';
 
@@ -29,9 +41,7 @@ export default function Dashboard() {
     try {
       const payload: Record<string, unknown> = {
         requestId: crypto.randomUUID(),
-        durationMinutes: [5, 10, 15].includes(Number(data.profile?.preferences?.durationMinutes))
-          ? Number(data.profile?.preferences?.durationMinutes)
-          : 10,
+        durationMinutes: roundLength,
         inputMode: 'both',
       };
       if (generic) payload.genericMode = true;
@@ -119,6 +129,8 @@ export default function Dashboard() {
               <DashboardNextAction
                 data={data}
                 starting={starting}
+                duration={roundLength}
+                onDuration={chooseLength}
                 onUpload={() => fileRef.current?.click()}
                 uploading={uploadBusy}
                 onStart={() => void startInterview(false)}

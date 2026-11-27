@@ -27,7 +27,14 @@ import { logger } from '../lib/logger';
 
 const ROUNDS: RoundKind[] = ['technical', 'core', 'hr'];
 
-const QUESTIONS: Record<RoundKind, number> = { technical: 6, core: 5, hr: 5 };
+/**
+ * Questions per round, scaled to the chosen round length (about 1.5 to 2
+ * minutes per question and answer), so the counter matches what fits.
+ */
+const QUESTIONS_AT_10_MIN: Record<RoundKind, number> = { technical: 6, core: 5, hr: 5 };
+function questionsFor(round: RoundKind, minutes: number): number {
+  return Math.max(3, Math.round((QUESTIONS_AT_10_MIN[round] * minutes) / 10));
+}
 
 function introFor(round: RoundKind, generic: boolean): InterviewRoomIntro {
   if (round === 'technical') {
@@ -293,7 +300,7 @@ export default function InterviewContainer() {
       round={round}
       resume={resumeRef.current}
       durationMinutes={session.durationMinutes}
-      maxQuestions={QUESTIONS[round]}
+      maxQuestions={questionsFor(round, session.durationMinutes)}
       enableCode={round === 'technical'}
       intro={introFor(round, !session.resume)}
       completeLabel={isLast ? 'See my report' : `Continue to the ${round === 'technical' ? 'core' : 'HR'} round`}
