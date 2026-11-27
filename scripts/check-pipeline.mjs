@@ -130,7 +130,7 @@ let resume = null;
   });
   if (up.status !== 200) bad('resume upload-url', `HTTP ${up.status}`);
   else {
-    if (up.body.signedUrl) await fetch(BASE + up.body.signedUrl, { method: 'PUT', body: pdf, headers: { 'content-type': 'application/pdf' } });
+    if (up.body.signedUrl) await fetch(new URL(up.body.signedUrl, BASE), { method: 'PUT', body: pdf, headers: { 'content-type': 'application/pdf' } });
     const ing = await api('/api/resume/ingest', {
       method: 'POST',
       body: JSON.stringify({ contentHash, storagePath: up.body.storagePath, filename: 'pipeline-check.pdf', byteSize: pdf.length, mimeType: 'application/pdf' }),
@@ -217,6 +217,31 @@ if (sessionId) {
   const md = sum.body?.summary ?? '';
   if (md && !sum.body.degraded) ok('AI report', `${ms(t0)}, ${md.length} chars`);
   else bad('AI report', sum.body?.summary?.slice(0, 120) ?? `HTTP ${sum.status}`);
+
+  // Checkpoint each round the way the interview page does: turns without a
+  // sequence number, then a pointer move to the next round.
+  {
+    let revision = (await api(`/api/sessions/${sessionId}`)).data?.session?.revision ?? 0;
+    let saved = 0;
+    for (const r of transcript) {
+      const cp = await api(`/api/sessions/${sessionId}/round`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          expectedRevision: revision,
+          round: r.round,
+          appendTurns: r.turns.slice(0, 10).map((t) => ({ turnId: crypto.randomUUID(), role: t.role, text: t.text })),
+          elapsedMs: 60_000,
+        }),
+      });
+      if (cp.status !== 200) break;
+      revision = cp.data.revision;
+      saved += r.turns.slice(0, 10).length;
+    }
+    const back = (await api(`/api/sessions/${sessionId}`)).data?.session;
+    const stored = back ? Object.values(back.rounds).reduce((n, r) => n + r.turns.length, 0) : 0;
+    if (saved > 0 && stored === saved) ok('round checkpoints', `${stored} turns saved and read back, revision ${revision}`);
+    else bad('round checkpoints', `saved ${saved}, read back ${stored}`);
+  }
 
   const fin = await api(`/api/sessions/${sessionId}/finalize`, {
     method: 'POST',

@@ -1,16 +1,10 @@
 {
   "version": 2,
   "functions": {
-    "api/resume/ingest.ts": {
+    "api/router.ts": {
       "maxDuration": 60,
       "includeFiles": "node_modules/pdfjs-dist/legacy/build/**"
-    },
-    "api/resume/parse.ts": { "maxDuration": 60 },
-    "api/interview/next.ts": { "maxDuration": 60 },
-    "api/summary.ts": { "maxDuration": 60 },
-    "api/tutor.ts": { "maxDuration": 60 },
-    "api/stt.ts": { "maxDuration": 30 },
-    "api/tts.ts": { "maxDuration": 30 }
+    }
   },
   "headers": [
     {
@@ -19,7 +13,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/api/:path*", "destination": "/api/router?__path=:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

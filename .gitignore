@@ -44,3 +44,6 @@ NERV-mirror/
 public/vad/
 public/mediapipe/
 public/models/
+
+# Ready-to-import Vercel env file (contains secrets) — never commit
+.env.vercel

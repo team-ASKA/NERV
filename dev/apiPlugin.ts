@@ -10,16 +10,10 @@
  * `res.json`, `res.send`).
  */
 
-import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin, ViteDevServer } from 'vite';
-
-interface Route {
-  file: string;
-  segments: string[];
-  dynamic: number;
-}
 
 const MAX_BODY = 12 * 1024 * 1024;
 
@@ -37,46 +31,6 @@ const MIME: Record<string, string> = {
   '.onnx': 'application/octet-stream',
   '.task': 'application/octet-stream',
 };
-
-function scan(apiDir: string): Route[] {
-  const out: Route[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name);
-      if (statSync(full).isDirectory()) {
-        if (name.startsWith('_')) continue;
-        walk(full);
-      } else if (/\.ts$/.test(name) && !/\.test\.ts$/.test(name) && !name.endsWith('.d.ts')) {
-        const rel = relative(apiDir, full).split(sep).join('/').replace(/\.ts$/, '');
-        const segments = rel.split('/');
-        if (segments[segments.length - 1] === 'index') segments.pop();
-        out.push({ file: full, segments, dynamic: segments.filter((s) => s.startsWith('[')).length });
-      }
-    }
-  };
-  walk(apiDir);
-  // Static routes win over dynamic ones; more specific (longer) first.
-  return out.sort((a, b) => a.dynamic - b.dynamic || b.segments.length - a.segments.length);
-}
-
-function match(routes: Route[], path: string): { route: Route; params: Record<string, string> } | null {
-  const parts = path.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
-  for (const route of routes) {
-    if (route.segments.length !== parts.length) continue;
-    const params: Record<string, string> = {};
-    let ok = true;
-    for (let i = 0; i < parts.length; i++) {
-      const seg = route.segments[i]!;
-      if (seg.startsWith('[') && seg.endsWith(']')) params[seg.slice(1, -1)] = parts[i]!;
-      else if (seg !== parts[i]) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok) return { route, params };
-  }
-  return null;
-}
 
 function readBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -186,20 +140,14 @@ function refreshServerEnv(root: string, mode: string): void {
 }
 
 export function apiPlugin(): Plugin {
-  let routes: Route[] = [];
-  let apiDir = '';
+  let routerFile = '';
 
   return {
     name: 'nerv-local-api',
     apply: 'serve',
     configureServer(server: ViteDevServer) {
-      apiDir = join(server.config.root, 'api');
-      routes = scan(apiDir);
-      const rescan = (file: string) => {
-        if (file.startsWith(apiDir)) routes = scan(apiDir);
-      };
-      server.watcher.on('add', rescan);
-      server.watcher.on('unlink', rescan);
+      // The same single dispatcher Vercel runs (api/router.ts → api/_routes/).
+      routerFile = join(server.config.root, 'api', 'router.ts');
 
       server.middlewares.use((req, res, next) => {
         const path = new URL(req.url ?? '/', 'http://localhost').pathname;
@@ -218,12 +166,7 @@ export function apiPlugin(): Plugin {
         if (!url.pathname.startsWith('/api/')) return next();
         refreshServerEnv(server.config.root, server.config.mode);
 
-        const found = match(routes, url.pathname.slice('/api'.length));
         const out = augment(res);
-        if (!found) {
-          out.status(404).json({ error: { code: 'not_found', message: `No API route for ${url.pathname}` } });
-          return;
-        }
 
         try {
           const raw = req.method === 'GET' || req.method === 'HEAD' ? Buffer.alloc(0) : await readBody(req);
@@ -232,14 +175,14 @@ export function apiPlugin(): Plugin {
             const prev = query[k];
             query[k] = prev === undefined ? v : Array.isArray(prev) ? [...prev, v] : [prev, v];
           }
-          Object.assign(query, found.params);
+          query.__path = url.pathname.replace(/^\/api\/?/, '');
           const vreq = req as IncomingMessage & { query: typeof query; body: unknown; cookies: Record<string, string> };
           vreq.query = query;
           vreq.body = parseBody(raw, String(req.headers['content-type'] ?? ''));
           vreq.cookies = {};
 
-          const mod = (await server.ssrLoadModule(found.route.file)) as { default?: (q: unknown, s: unknown) => unknown };
-          if (typeof mod.default !== 'function') throw new Error(`${found.route.file} has no default export`);
+          const mod = (await server.ssrLoadModule(routerFile)) as { default?: (q: unknown, s: unknown) => unknown };
+          if (typeof mod.default !== 'function') throw new Error('api/router.ts has no default export');
           await mod.default(vreq, out);
         } catch (err) {
           server.config.logger.error(`[api] ${req.method} ${url.pathname} failed: ${(err as Error)?.stack ?? err}`);
