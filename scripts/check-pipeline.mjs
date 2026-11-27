@@ -14,7 +14,11 @@
 import { createHash } from 'node:crypto';
 
 const BASE = process.argv[2] || 'http://localhost:5173';
-const token = `local.${Buffer.from(JSON.stringify({ uid: 'local_pipelinecheck01', email: 'pipeline-check@nerv.local' })).toString('base64url')}`;
+// A real Firebase ID token (PIPELINE_TOKEN) tests the deployed auth path;
+// otherwise a throwaway local account is used.
+const token =
+  process.env.PIPELINE_TOKEN ||
+  `local.${Buffer.from(JSON.stringify({ uid: 'local_pipelinecheck01', email: 'pipeline-check@nerv.local' })).toString('base64url')}`;
 const H = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
 let failures = 0;

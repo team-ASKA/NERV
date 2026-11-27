@@ -1,12 +1,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+// Static references only: Vite does not substitute `import.meta.env` read
+// through an alias (see src/lib/firebase.ts).
+const ENV: Record<string, string | undefined> = {
+  VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+  VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY,
+};
+
 function readEnv(key: string): string {
-  try {
-    const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
-    return meta.env?.[key] ?? '';
-  } catch {
-    return '';
-  }
+  return (ENV[key] ?? '').trim();
 }
 
 const supabaseUrl = readEnv('VITE_SUPABASE_URL');
