@@ -106,7 +106,7 @@ export function AppShell({ children, container = true, className }: AppShellProp
           </nav>
         )}
       </header>
-      <main className={cn(container && 'mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8', className)}>
+      <main className={cn(container && 'mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8', className)}>
         {children}
       </main>
     </div>

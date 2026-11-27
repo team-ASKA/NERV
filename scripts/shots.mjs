@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 
 const SHELL = 'C:\\Users\\techn\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe';
 const BASE = process.argv[2] ?? 'http://127.0.0.1:4400';
-const ROUTES = ['/', '/login', '/dashboard', '/training', '/history', '/settings', '/nope'];
+const ROUTES = ['/', '/login', '/dashboard', '/training', '/training-session', '/technical-round', '/history', '/settings', '/nope'];
 const OUT = '.shots/calm';
 
 mkdirSync(OUT, { recursive: true });

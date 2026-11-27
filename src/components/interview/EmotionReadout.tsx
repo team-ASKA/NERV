@@ -88,7 +88,7 @@ export function EmotionReadout({ aggregate, unavailableReason, className }: Emot
           ) : (
             <AlertTriangle size={14} className="text-warning" />
           )}
-          <span className="text-xs font-semibold uppercase tracking-widest text-muted">
+          <span className="eyebrow">
             Expression analysis
           </span>
         </div>
@@ -110,7 +110,7 @@ export function EmotionReadout({ aggregate, unavailableReason, className }: Emot
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Activity size={14} className="text-accent-soft" />
-          <span className="text-xs font-semibold uppercase tracking-widest text-muted">
+          <span className="eyebrow">
             Expression analysis
           </span>
         </div>

@@ -20,7 +20,7 @@ export async function mockFetch<T>(path: string, init: RequestInit = {}): Promis
       activeSession: { id: demoSession.id, status: 'active', currentRound: 'technical' },
       latestReport: null,
       recentSessions: [{ id: demoSession.id, status: 'active', currentRound: 'technical', updatedAt: new Date().toISOString() }],
-      practiceSuggestion: { topicId: 'skill:demo:react', label: 'React', reason: 'Discussed once — try the quiz.' },
+      practiceSuggestion: { topicId: 'skill:demo:react', label: 'React', reason: 'Discussed once. Try the quiz.' },
       errors: {},
     }) as unknown as T;
   }

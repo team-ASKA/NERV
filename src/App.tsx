@@ -14,7 +14,6 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const InterviewContainer = lazy(() => import('./pages/InterviewContainer'));
 const ReportPage = lazy(() => import('./pages/ReportPage'));
 const History = lazy(() => import('./pages/History'));
-const Training = lazy(() => import('./pages/Training'));
 const Settings = lazy(() => import('./pages/Settings'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 // Legacy adapters (guarded, preserved until links migrate).
@@ -54,7 +53,7 @@ function AppContent() {
           <Route path="/reports/:sessionId" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
           <Route path="/reports/legacy/:interviewId" element={<ProtectedRoute><ReportPage legacy /></ProtectedRoute>} />
           <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
-          <Route path="/training" element={<ProtectedRoute><Training /></ProtectedRoute>} />
+          <Route path="/training" element={<ProtectedRoute><TrainingSession /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
           {/* Legacy adapters */}
           <Route path="/multi-round-interview" element={<ProtectedRoute><MultiRoundInterview /></ProtectedRoute>} />

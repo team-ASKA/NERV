@@ -4,6 +4,7 @@ import { enforce } from '../_lib/rateLimit';
 import { enqueueResumeIngest, hasQueue, resumeJobState, retryResumeJob } from '../_lib/queue';
 import { bullJobId, resumeDbKey } from '../../shared/queueIds';
 import { RESUME_BUCKET, admin, hasSupabase, resumePath } from '../_lib/supabaseAdmin';
+import { runInlineIngest } from '../_lib/inlineIngest';
 import {
   isSha256Hex,
   validateUpload,
@@ -65,9 +66,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!hasSupabase()) {
     return res.status(503).json({ error: 'Resume storage is not configured on this deployment.' });
   }
-  if (!hasQueue()) {
-    return res.status(503).json({ error: 'The ingestion queue is not configured on this deployment.' });
-  }
+  // No queue deployed (local / single machine): the same job ledger is driven
+  // in-process instead of by the worker. The client polls identically.
+  const inline = !hasQueue();
 
   const body = (req.body || {}) as Record<string, unknown>;
   const contentHash = typeof body.contentHash === 'string' ? body.contentHash.toLowerCase() : '';
@@ -118,6 +119,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const row = (Array.isArray(claimed) ? claimed[0] : claimed) as ClaimRow | undefined;
     if (!row?.id) throw new Error('The job ledger returned no row.');
+
+    if (inline) {
+      if (row.is_new || row.requeued || row.status === 'queued') {
+        setImmediate(() => {
+          void runInlineIngest({ jobId: row.id, userId: user.uid, contentHash, storagePath, filename });
+        });
+      }
+      const response: IngestResponse = { jobId: row.id, status: 'queued', created: Boolean(row.is_new) };
+      return res.status(row.is_new ? 202 : 200).json(response);
+    }
 
     // Push only when there is something to push: a new job, a revived one, or a
     // queued row Redis has lost track of. A retained FAILED job is explicitly

@@ -42,7 +42,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .eq('user_id', user.uid)
         .single();
       if (!data) return fail(res, 'not_found', 'That resume was not found.');
-      const r = data as { id: string; content_hash: string; resume_data: { name?: string; skills?: string[]; projects?: string[]; experience?: string[] } };
+      const r = data as {
+        id: string;
+        content_hash: string;
+        resume_data: {
+          name?: string;
+          title?: string;
+          summary?: string;
+          skills?: string[];
+          projects?: string[];
+          experience?: string[];
+          achievements?: string[];
+          education?: string[];
+        };
+      };
       resume = {
         resumeId: r.id,
         contentHash: r.content_hash ?? '',
@@ -51,6 +64,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         skills: r.resume_data?.skills ?? [],
         projects: r.resume_data?.projects ?? [],
         experience: r.resume_data?.experience ?? [],
+        title: r.resume_data?.title ?? '',
+        summary: r.resume_data?.summary ?? '',
+        achievements: r.resume_data?.achievements ?? [],
+        education: r.resume_data?.education ?? [],
       };
     } catch {
       return fail(res, 'upstream', 'Could not load that resume.', { retryable: true });

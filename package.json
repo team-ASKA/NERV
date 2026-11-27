@@ -8,7 +8,9 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
+    "predev": "node scripts/copy-assets.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-assets.mjs",
     "build": "vite build",
     "typecheck": "npm run typecheck:app && npm run typecheck:api && npm run typecheck:node",
     "typecheck:app": "tsc -p tsconfig.app.json --noEmit",
@@ -21,11 +23,15 @@
     "test:e2e": "playwright test",
     "check:env": "node scripts/check-env.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "check:keys": "node scripts/check-keys.mjs",
+    "check:pipeline": "node scripts/check-pipeline.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",
+    "@mediapipe/tasks-vision": "^1.2.3",
     "@monaco-editor/react": "^4.7.0",
+    "@ricky0123/vad-web": "^0.0.31",
     "@splinetool/react-spline": "^4.0.0",
     "@splinetool/runtime": "^1.9.80",
     "@supabase/supabase-js": "^2.99.1",
@@ -36,6 +42,7 @@
     "framer-motion": "^11.0.8",
     "ioredis": "^5.4.1",
     "lucide-react": "^0.344.0",
+    "onnxruntime-web": "^1.22.0",
     "pdfjs-dist": "^4.10.38",
     "posthog-js": "^1.360.1",
     "react": "^18.3.1",

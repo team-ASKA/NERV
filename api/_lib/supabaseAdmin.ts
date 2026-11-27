@@ -14,6 +14,7 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { localClient } from './localDb';
 
 export const RESUME_BUCKET = process.env.RESUME_BUCKET ?? 'resumes';
 
@@ -30,11 +31,40 @@ function secretKey(): string {
   return canonical || legacy;
 }
 
-export function hasSupabase(): boolean {
+function remoteConfigured(): boolean {
   return Boolean(process.env.SUPABASE_URL && secretKey());
 }
 
+/**
+ * Which data backend serves application data.
+ *
+ * `supabase` only when explicitly selected (DATA_BACKEND=supabase) or when a
+ * project is configured and the backend is not forced local. Everything else —
+ * including a laptop with no Supabase project at all — uses the file-backed
+ * local store, so the product runs end to end with only a model key.
+ */
+export function dataBackend(): 'supabase' | 'local' {
+  const forced = (process.env.DATA_BACKEND ?? '').trim().toLowerCase();
+  if (forced === 'local') return 'local';
+  if (forced === 'supabase') return 'supabase';
+  return remoteConfigured() ? 'supabase' : 'local';
+}
+
+export function isLocalData(): boolean {
+  return dataBackend() === 'local';
+}
+
+/** True when application data can be read and written (remote or local). */
+export function hasSupabase(): boolean {
+  if (isLocalData()) {
+    // The local store is a single-machine backend; never in production builds.
+    return !(process.env.VERCEL_ENV === 'production');
+  }
+  return remoteConfigured();
+}
+
 export function admin(): SupabaseClient {
+  if (isLocalData()) return localClient() as unknown as SupabaseClient;
   if (client) return client;
   const url = process.env.SUPABASE_URL;
   const key = secretKey();

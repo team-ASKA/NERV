@@ -36,3 +36,11 @@ NERV-mirror/
 
 # Local QA screenshots - never commit these
 .shots/
+
+# Local data backend (resumes, sessions, reports) — never commit
+.nerv-data/
+
+# On-device ML assets copied/downloaded by scripts/copy-assets.mjs
+public/vad/
+public/mediapipe/
+public/models/

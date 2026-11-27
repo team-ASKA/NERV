@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, User, BriefcaseIcon, AlertCircle, Code, Server, Database, Cloud, Smartphone, Palette, Eye, EyeOff, DollarSign, Linkedin, Globe } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { apiFetch } from '../lib/apiClient';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
@@ -28,7 +29,7 @@ const expertise = [
 ];
 
 const SignUp = () => {
-  const { signup } = useAuth();
+  const { signup, localAccounts } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,7 +49,7 @@ const SignUp = () => {
       setLoading(true);
       
       // Create user account
-      const userCredential = (await signup(data.email, data.password)) as unknown as {
+      const userCredential = (await signup(data.email, data.password, data.fullName)) as unknown as {
         user?: { uid?: string };
       };
       
@@ -71,7 +72,13 @@ const SignUp = () => {
       
       
       const uid = userCredential?.user?.uid;
-      if (uid) {
+      // The display name lives in the app's own profile store, whichever auth
+      // mode is active. Best-effort: a failure never blocks signup.
+      void apiFetch('/api/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayName: data.fullName }),
+      }).catch(() => undefined);
+      if (uid && !localAccounts) {
         try {
           await setDoc(doc(db, 'users', uid), userProfileData);
         } catch (profileErr) {
@@ -119,10 +126,11 @@ const SignUp = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-black">
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:px-8 bg-primary">
+      <Link to="/" className="mb-6 font-montserrat text-[22px] font-bold tracking-[-0.02em] text-white">NERV</Link>
       <div className="max-w-4xl w-full">
-        <div className="bg-black/80 p-6 rounded-xl shadow-2xl border border-white/10">
-          <h2 className="text-2xl font-bold text-center mb-4">Create Account</h2>
+        <div className="stage p-6 sm:p-8 rounded-[14px] border border-border">
+          <h1 className="font-montserrat text-[28px] font-bold tracking-[-0.02em] text-center mb-6">Create your account</h1>
           {error && (
             <div className="mb-4 p-3 bg-red-500/10 border border-red-500/50 rounded-lg flex items-center gap-2 text-red-500">
               <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -142,7 +150,7 @@ const SignUp = () => {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1">Full Name</label>
+                    <label className="block text-sm font-medium mb-1">Full name</label>
                     <div className="relative">
                       <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                       <input
@@ -158,7 +166,7 @@ const SignUp = () => {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium mb-1">Email Address</label>
+                    <label className="block text-sm font-medium mb-1">Email</label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                       <input
@@ -209,7 +217,7 @@ const SignUp = () => {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium mb-1">Experience Level</label>
+                    <label className="block text-sm font-medium mb-1">Experience level</label>
                     <div className="relative">
                       <BriefcaseIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                       <select
@@ -229,7 +237,7 @@ const SignUp = () => {
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1">Target Company Type</label>
+                    <label className="block text-sm font-medium mb-1">Target company type</label>
                     <div className="relative">
                       <BriefcaseIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                       <select
@@ -243,7 +251,7 @@ const SignUp = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1">Expected Salary</label>
+                    <label className="block text-sm font-medium mb-1">Expected salary</label>
                     <div className="relative">
                       <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                       <input
@@ -260,7 +268,7 @@ const SignUp = () => {
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1">LinkedIn Profile</label>
+                    <label className="block text-sm font-medium mb-1">LinkedIn profile</label>
                     <div className="relative">
                       <Linkedin className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                       <input
@@ -273,7 +281,7 @@ const SignUp = () => {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium mb-1">Portfolio Website</label>
+                    <label className="block text-sm font-medium mb-1">Portfolio website</label>
                     <div className="relative">
                       <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                       <input
@@ -291,14 +299,14 @@ const SignUp = () => {
                   onClick={nextStep}
                   className="w-full py-2 bg-white text-black rounded-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all font-semibold"
                 >
-                  Next: Technical Expertise
+                  Next: technical expertise
                 </button>
               </>
             ) : (
               <>
                 {/* Technical Expertise */}
                 <div>
-                  <label className="block text-sm font-medium mb-2">Technical Expertise</label>
+                  <label className="block text-sm font-medium mb-2">Technical expertise</label>
                   <div className="bg-black/50 border border-white/20 p-4 rounded-lg">
                     <p className="text-sm text-gray-400 mb-3">Select all that apply to your skill set:</p>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -310,7 +318,7 @@ const SignUp = () => {
                             {...register('expertise', {
                               required: 'Select at least one expertise',
                             })}
-                            className="rounded-sm bg-transparent border-white/30 text-white focus:ring-white mr-2"
+                            className="mr-2 h-4 w-4 rounded-sm accent-white"
                           />
                           <div className="flex items-center">
                             <span className="text-white mr-1">{skill.icon}</span>
@@ -339,7 +347,7 @@ const SignUp = () => {
                     disabled={loading}
                     className="py-2 bg-white text-black rounded-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all font-semibold flex-1 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {loading ? 'Creating Account...' : 'Create Account'}
+                    {loading ? 'Creating account…' : 'Create account'}
                   </button>
                 </div>
               </>
@@ -349,19 +357,9 @@ const SignUp = () => {
               <p className="text-sm text-gray-400">
                 Already have an account?{' '}
                 <Link to="/login" className="text-white hover:text-gray-300 underline transition-colors">
-                  Login here
+                  Sign in
                 </Link>
               </p>
-            </div>
-
-            <div className="mt-4 text-xs text-gray-500">
-              <p className="font-medium mb-1">Having trouble signing up?</p>
-              <ul className="list-disc pl-4 space-y-1">
-                <li>Make sure you're using a unique email address</li>
-                <li>Try disabling ad blockers or privacy extensions</li>
-                <li>Check your internet connection</li>
-                <li>If problems persist, please contact support</li>
-              </ul>
             </div>
           </form>
         </div>

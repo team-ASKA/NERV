@@ -28,13 +28,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (active.error) errors.session = 'unavailable';
   if (latest.error) errors.report = 'unavailable';
 
-  const r = resume.data as { id: string; resume_data: { name?: string; skills?: string[] } | null } | null;
+  type ResumeData = {
+    name?: string;
+    title?: string;
+    skills?: string[];
+    projects?: string[];
+    experience?: string[];
+    education?: string[];
+    achievements?: string[];
+  };
+  const r = resume.data as { id: string; resume_data: ResumeData | null } | null;
   ok(res, {
     profile: profile.data
       ? { displayName: (profile.data as { display_name?: string }).display_name ?? '', preferences: (profile.data as { preferences?: Record<string, unknown> }).preferences ?? {} }
       : null,
     currentResume: r
-      ? { id: r.id, name: r.resume_data?.name ?? '', title: '', skills: r.resume_data?.skills ?? [], reviewState: 'ready', warnings: [] }
+      ? {
+          id: r.id,
+          name: r.resume_data?.name ?? '',
+          title: r.resume_data?.title ?? '',
+          skills: r.resume_data?.skills ?? [],
+          projects: r.resume_data?.projects ?? [],
+          experience: r.resume_data?.experience ?? [],
+          education: r.resume_data?.education ?? [],
+          achievements: r.resume_data?.achievements ?? [],
+          reviewState: 'ready',
+          warnings: [],
+        }
       : null,
     activeSession: active.data
       ? { id: (active.data as { id: string }).id, status: (active.data as { status: string }).status, currentRound: (active.data as { current_round: string }).current_round }

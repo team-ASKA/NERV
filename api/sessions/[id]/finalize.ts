@@ -25,6 +25,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const s = sess as { user_id: string; status: string } | null;
   if (!s || s.user_id !== user.uid) return fail(res, 'not_found', 'That session was not found.');
 
+  const body = (req.body ?? {}) as {
+    report?: {
+      summaryMarkdown?: unknown;
+      questionsData?: unknown;
+      metrics?: unknown;
+      totalDurationMinutes?: unknown;
+    };
+  };
+  const report = body.report && typeof body.report === 'object' ? body.report : null;
+
+  // The client already holds the whole interview (transcript, per-question
+  // expression, scratchpad) and has had the written evaluation generated via
+  // /api/summary. Persisting that as the report row makes the report durable
+  // without a worker; the queued-job path below remains for deployments that
+  // finalize without one.
+  if (report) {
+    const summary = typeof report.summaryMarkdown === 'string' ? report.summaryMarkdown.slice(0, 60_000) : '';
+    const questionsData = report.questionsData && typeof report.questionsData === 'object' ? report.questionsData : null;
+    const size = JSON.stringify(questionsData ?? {}).length;
+    if (size > 900_000) return fail(res, 'payload_too_large', 'That report is too large to save.');
+    const minutes = typeof report.totalDurationMinutes === 'number' ? Math.max(0, Math.round(report.totalDurationMinutes)) : null;
+    const { data: snap } = await db.from('interview_sessions').select('resume_snapshot').eq('id', id).single();
+    const { error: saveErr } = await db.from('interviews').upsert(
+      {
+        user_id: user.uid,
+        session_id: id,
+        report_status: 'ready',
+        report_schema_version: 2,
+        summary_markdown: summary,
+        questions_data: questionsData,
+        metrics: report.metrics && typeof report.metrics === 'object' ? report.metrics : {},
+        total_duration_minutes: minutes,
+        evaluation: { summary: summary.slice(0, 2000) },
+        resume_snapshot: (snap as { resume_snapshot?: unknown } | null)?.resume_snapshot ?? null,
+        provenance: { source: 'client-finalize', promptVersion: 'v2' },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'session_id' },
+    );
+    if (saveErr) return fail(res, 'upstream', 'Could not save the report.', { retryable: true });
+    await db
+      .from('interview_sessions')
+      .update({ status: 'complete', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq('id', id);
+    return ok(res, { reportUrl: `/reports/${id}`, status: 'ready' });
+  }
+
   if (s.status === 'complete') {
     return ok(res, { reportUrl: `/reports/${id}`, status: 'pending' });
   }

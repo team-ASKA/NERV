@@ -36,6 +36,8 @@ export interface InterviewFlowState {
   tabSwitches?: number;
   /** True only if facial analysis genuinely ran in at least one round. */
   emotionAvailable?: boolean;
+  /** Minutes actually spent per round (not the configured budget). */
+  roundMinutes?: Partial<Record<Round, number>>;
 }
 
 /** Fold a finished round's artifacts into the flow state for the next route. */
@@ -44,6 +46,7 @@ export function advanceFlow(prev: InterviewFlowState, artifacts: RoundArtifacts)
     ...prev,
     tabSwitches: (prev.tabSwitches ?? 0) + artifacts.tabSwitches,
     emotionAvailable: Boolean(prev.emotionAvailable) || artifacts.emotionAvailable,
+    roundMinutes: { ...(prev.roundMinutes ?? {}), [artifacts.round]: artifacts.durationMinutes },
   };
 
   if (artifacts.round === 'technical') {
@@ -86,6 +89,7 @@ export function buildSummaryState(
   const roundsPlayed = [flow.technicalMessages, flow.coreMessages, flow.hrMessages].filter(
     (m) => m && m.length > 0,
   ).length;
+  const measured = Object.values(flow.roundMinutes ?? {}).reduce((sum, m) => sum + (m ?? 0), 0);
 
   return {
     ...flow,
@@ -93,7 +97,7 @@ export function buildSummaryState(
     roundType: options.roundType,
     messages,
     questionExpressions: flow.technicalQuestionExpressions ?? [],
-    totalDurationMinutes: (flow.roundDuration ?? 0) * Math.max(1, roundsPlayed),
+    totalDurationMinutes: measured > 0 ? Math.max(1, Math.round(measured)) : (flow.roundDuration ?? 0) * Math.max(1, roundsPlayed),
   };
 }
 

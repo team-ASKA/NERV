@@ -13,13 +13,13 @@ const Navbar = () => {
             to="/login"
             className="rounded-lg px-4 py-2 text-sm font-medium text-muted transition-colors hover:text-white"
           >
-            Login
+            Sign in
           </Link>
           <Link
             to="/signup"
             className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition-colors hover:bg-white/85"
           >
-            Sign Up
+            Sign up
           </Link>
         </div>
       </div>

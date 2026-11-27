@@ -10,6 +10,10 @@ export interface DashboardData {
     name: string;
     title?: string;
     skills: string[];
+    projects?: string[];
+    experience?: string[];
+    education?: string[];
+    achievements?: string[];
     reviewState: string;
     warnings: string[];
   } | null;

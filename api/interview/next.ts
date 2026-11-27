@@ -135,7 +135,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (!hasAnyProvider()) {
-      const message = fallbackReply(round, isOpening);
+      const message = fallbackReply(round, isOpening, interviewerTurnCount(transcript));
       if (wantsStream) {
         startSse(res);
         send(res, { type: 'start', requestId: questionId, questionId, promptVersion });
@@ -173,6 +173,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       if (failed || !full.trim()) {
         if (!full.trim()) {
+          // Nothing reached the candidate yet: keep the interview moving with a
+          // clearly-flagged scripted question (same path as "no model key")
+          // rather than stalling the room on an error.
+          console.error('[interview/next] model call failed before any output; serving a backup question');
+          send(res, { type: 'delta', questionId, seq: 0, text: fallbackReply(round, isOpening, interviewerTurnCount(transcript)) });
           send(res, { type: 'error', questionId, code: 'upstream', retryable: true, partial: false });
         } else {
           // After-token failure: interrupted, never a second provider's question.
@@ -204,7 +209,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // JSON mode.
     const { text } = await completeReply(system, user, { signal: controller.signal, maxTokens: 320 });
-    const message = text.trim() || fallbackReply(round, isOpening);
+    const message = text.trim() || fallbackReply(round, isOpening, interviewerTurnCount(transcript));
     if (text.trim()) await commitQuestion(message);
     finish();
     return ok(res, { message, round, isFollowUp, degraded: !text.trim(), questionId });

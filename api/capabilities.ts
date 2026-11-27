@@ -1,23 +1,31 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ok, methodNotAllowed } from './_lib/respond';
 import { serverConfig } from './_lib/config';
+import { dataBackend, hasSupabase } from './_lib/supabaseAdmin';
+import { hasQueue } from './_lib/queue';
+import { localAuthAllowed } from './_lib/auth';
+import { providerInfo } from './_lib/llm';
 
 /** Nonsecret capability booleans + reason codes. No credential details. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
   const cfg = serverConfig();
   const reasons: Record<string, string> = {};
-  if (!cfg.supabaseUrl || !cfg.supabaseSecretKey) reasons.data = 'unconfigured-database';
+  if (!hasSupabase()) reasons.data = 'unconfigured-database';
   if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) reasons.interview = 'unconfigured-model';
-  if (!process.env.SARVAM_API_KEY) reasons.voice = 'unconfigured-speech';
-  if (!process.env.HUME_API_KEY) reasons.cloudExpression = 'unconfigured-or-no-consent';
-  if (!cfg.redisUrl) reasons.queue = 'unconfigured-redis';
+  if (!process.env.SARVAM_API_KEY) reasons.voice = 'browser-voice';
+  const sttProvider = process.env.SARVAM_API_KEY ? 'sarvam' : process.env.GROQ_API_KEY ? 'groq-whisper' : 'on-device-whisper';
   ok(res, {
     auth: true,
-    resume: !reasons.data && !reasons.queue ? true : Boolean(!reasons.data),
+    authMode: localAuthAllowed() ? 'local' : 'firebase',
+    dataBackend: dataBackend(),
+    ingestion: hasQueue() ? 'queue' : 'in-process',
+    resume: hasSupabase(),
     interview: !reasons.interview,
-    report: !reasons.data && !reasons.interview,
-    voice: !reasons.voice,
+    model: providerInfo(),
+    report: hasSupabase(),
+    voice: { tts: process.env.SARVAM_API_KEY ? 'sarvam' : 'browser', stt: sttProvider },
+    expression: 'mediapipe-on-device',
     cloudExpression: false,
     demo: cfg.demoMode,
     reasons,

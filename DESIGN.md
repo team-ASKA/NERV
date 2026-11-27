@@ -1,7 +1,10 @@
-# NERV app UI: the quiet rehearsal room (dashboard + training)
+# NERV app UI: the quiet rehearsal room (dashboard + chrome)
 
-Scope: everything past the landing hero. The hero is untouched. Stack: the
-project's own React 18 + Vite + Tailwind system (existing-project rule).
+Scope: dashboard and app chrome. The landing hero is the owner's original and
+is not touched. Training and interview rounds keep their full legacy
+experience: `/training` serves the 3-pane TrainingSession (graph, chat,
+tutor/quiz), round routes serve InterviewRoom. Stack: the project's own
+React 18 + Vite + Tailwind system (existing-project rule).
 
 ## Brief
 
@@ -9,7 +12,9 @@ project's own React 18 + Vite + Tailwind system (existing-project rule).
   three rounds, evidence-based report, topic tutoring.
 - Audience: candidates preparing for interviews, on desktop and phones.
 - Job of these screens: one calm next step. Dashboard answers "what now" in
-  under 3 seconds. Training answers "what are we working on" at a glance.
+  under 3 seconds. Training and rounds keep their dense working layout:
+  everything visible, minimal scrolling, compact type with a cursive voice
+  (Caveat) for personal annotations.
 - Complaint: visual fatigue. Every panel is the same weight card, indigo
   everywhere, small gray text competing in grids. Fix by hierarchy, not chrome.
 - Constraints: keep near-black/indigo tone, Inter/Montserrat, 1120px dashboard
@@ -60,10 +65,13 @@ Palette (roles, all AA on ground unless noted):
   is light gray. Visual language is carried by weight and spacing.
 
 Type: Montserrat 700 display (greeting, stage title, topic), tight tracking
--0.02em, leading 1.04 to 1.08. Inter for everything else, 15-16px body, 1.55
-leading, measure under 60ch. System mono (`font-mono`) speaks for the
-machine: 12px uppercase eyebrows, ledger labels, status hairlines. Tabular
-numerals for counts and timers. No new families: the tone stays the project's.
+-0.02em, leading 1.04 to 1.08. Inter for everything else, 14-15px body in
+app screens (compact post-sign-in scale), 1.5 leading, measure under 60ch.
+Caveat carries the personal voice: the greeted name, margin notes
+("pause anytime, no pressure", "signed in as …"). System mono
+(`font-mono`) speaks for the machine: 12px uppercase eyebrows, ledger
+labels, status hairlines. Tabular numerals for counts and timers. No new
+families beyond Caveat: the tone stays the project's.
 
 Type: Montserrat 600 display (greeting, stage title, topic), tight tracking
 -0.02em, leading 1.05. Inter for everything else, 15-16px body, 1.55 leading,
@@ -83,13 +91,15 @@ Motion: one ease `cubic-bezier(0.22, 0.61, 0.21, 1)`. Micro 180ms, panels
 else animates on load. Reduced motion: everything simply appears.
 
 Composition plan (ASCII, one family per block):
-- Dashboard: poster greeting (display line + one status sentence) / stage
-  (spotlit panel, title left, CTA bottom-left, status hairline under) /
-  ledger (ruled rows: resume, report, sessions, practice) / disclosure
-  (skill map, mounts on demand) / small print (signed-in line).
-- Training: marquee topic (large topic, mode tabs as quiet segmented row) /
-  dialogue (user right-plain, tutor left-ruled, no cards) / quiz as the stage
-  (single panel, radio rows ruled) / sticky composer (input + send, one row).
+- Dashboard: poster greeting (display line with cursive name + one status
+  sentence) / stage (spotlit panel, title left, CTA bottom-left, status
+  hairline + cursive margin note under) / ledger (ruled rows: resume,
+  report, sessions, practice) / disclosure (skill map, mounts on demand) /
+  cursive small print (signed-in line). Compact rhythm so the whole page
+  nearly fits one viewport.
+- Training: legacy 3-pane room (graph, chat, tutor/quiz), untouched layout.
+- Rounds: legacy InterviewRoom (chat/code, interviewer video, self video),
+  untouched layout.
 
 Genericness test: a generic model would ship a 2x2 SaaS card grid, indigo glow
 on every panel, eyebrow labels and gradient washes. Changed: wings are ruled

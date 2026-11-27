@@ -4,6 +4,7 @@ import { apiFetch } from '../lib/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { AppShell } from '../components/AppShell';
 import { Button, Card, Input } from '../components/ui';
+import { ResumeReview } from '../components/ResumeReview';
 
 export default function Settings() {
   const { logout } = useAuth();
@@ -66,10 +67,7 @@ export default function Settings() {
           {saved && <p className="text-sm text-green-300" role="status">{saved}</p>}
           <Button onClick={() => void save()}>Save</Button>
         </Card>
-        <Card className="space-y-2 p-5" id="resume">
-          <h2 className="font-semibold">Resume</h2>
-          <p className="text-sm text-white/60">Upload and review happen on the dashboard. Replacement only switches after extraction succeeds.</p>
-        </Card>
+        <ResumeReview />
         <Card className="space-y-2 p-5">
           <h2 className="font-semibold">Privacy</h2>
           <p className="text-sm text-white/60">Camera analysis is optional and local by default. Cloud analysis needs your explicit opt-in per session.</p>

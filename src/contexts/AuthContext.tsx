@@ -12,15 +12,18 @@ import {
 import { auth, isFirebaseConfigured } from '../lib/firebase';
 import { demoAllowed } from '../lib/config';
 import { clearAccountCaches } from '../lib/accountCache';
+import { localAuthEnabled, readLocalUser, signInLocal, signOutLocal } from '../lib/localAuth';
 
 interface AuthContextType {
   currentUser: User | null;
-  signup: (email: string, password: string) => Promise<unknown>;
+  signup: (email: string, password: string, displayName?: string) => Promise<unknown>;
   login: (email: string, password: string, remember?: boolean) => Promise<unknown>;
   logout: () => Promise<void>;
   loading: boolean;
   unconfigured: boolean;
   demo: boolean;
+  /** True when accounts are local to this machine (no Firebase project). */
+  localAccounts: boolean;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -31,6 +34,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   unconfigured: false,
   demo: false,
+  localAccounts: false,
 });
 
 export function useAuth() {
@@ -48,10 +52,18 @@ let lastUid: string | null = null;
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const unconfigured = !isFirebaseConfigured() && !demoAllowed();
+  // No Firebase project: local single-machine accounts instead of a dead end.
+  const local = localAuthEnabled();
+  const unconfigured = false;
 
-  function signup(email: string, password: string) {
-    if (demoAllowed()) return Promise.resolve({ user: DEMO_USER });
+  async function signup(email: string, password: string, displayName?: string) {
+    if (demoAllowed()) return { user: DEMO_USER };
+    if (local) {
+      const user = await signInLocal(email, displayName);
+      lastUid = user.uid;
+      setCurrentUser(user as unknown as User);
+      return { user };
+    }
     return createUserWithEmailAndPassword(auth, email, password);
   }
 
@@ -60,6 +72,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setCurrentUser(DEMO_USER);
       return { user: DEMO_USER };
     }
+    if (local) {
+      const user = await signInLocal(email);
+      if (lastUid && lastUid !== user.uid) clearAccountCaches(lastUid);
+      lastUid = user.uid;
+      setCurrentUser(user as unknown as User);
+      return { user };
+    }
     await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
     return signInWithEmailAndPassword(auth, email, password);
   }
@@ -67,7 +86,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function logout() {
     const uid = currentUser?.uid ?? lastUid;
     try {
-      if (!demoAllowed() && isFirebaseConfigured()) await signOut(auth);
+      if (local) signOutLocal();
+      else if (!demoAllowed() && isFirebaseConfigured()) await signOut(auth);
     } finally {
       if (uid) clearAccountCaches(uid);
       lastUid = null;
@@ -77,6 +97,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (demoAllowed()) {
+      setLoading(false);
+      return;
+    }
+    if (local) {
+      const user = readLocalUser();
+      lastUid = user?.uid ?? null;
+      setCurrentUser(user as unknown as User | null);
       setLoading(false);
       return;
     }
@@ -105,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     unconfigured,
     demo: demoAllowed(),
+    localAccounts: local,
   };
 
   return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;

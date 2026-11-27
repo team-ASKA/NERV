@@ -18,7 +18,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const db = admin();
   let q = db
     .from('interviews')
-    .select('id,session_id,report_status,total_duration_minutes,created_at')
+    .select('id,session_id,report_status,total_duration_minutes,created_at,summary_markdown,questions_data')
     .eq('user_id', user.uid)
     .order('created_at', { ascending: false })
     .limit(limit + 1);

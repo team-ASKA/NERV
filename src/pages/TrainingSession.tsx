@@ -44,6 +44,7 @@ import { PcmRecorder } from '../lib/recorder';
 import { logger } from '../lib/logger';
 import { cn } from '../lib/cn';
 import { Badge, Button, EmptyState, Markdown, Spinner } from '../components/ui';
+import { useResumeContext } from '../hooks/useResumeContext';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -459,14 +460,18 @@ export default function TrainingSession() {
 
   // ---- derived resume data -------------------------------------------------
 
+  // Opened from the nav with no interview context: fall back to the saved resume.
+  const needsSaved = !state.resumeData && !(state.resumeSkills?.length);
+  const saved = useResumeContext(null);
+
   const resume = useMemo((): ResumeGraphData => {
-    const base = state.resumeData ?? {};
+    const base = state.resumeData ?? (needsSaved && saved.resume ? (saved.resume as ResumeGraphData) : {});
     const merged = [...(base.skills ?? [])];
     for (const skill of state.resumeSkills ?? []) {
       if (!merged.includes(skill)) merged.push(skill);
     }
     return { ...base, skills: merged };
-  }, [state.resumeData, state.resumeSkills]);
+  }, [state.resumeData, state.resumeSkills, needsSaved, saved.resume]);
 
   const mentions = state.skillMentions;
   /** Did the interview produce coverage data at all? */
@@ -699,7 +704,7 @@ export default function TrainingSession() {
         // text, so without this the spoken question vanishes with no trace and
         // the obvious response — say it again — hits the same limit.
         if (retryAfter) {
-          push(`I couldn't send that — too many requests in a row. Wait about ${retryAfter}s and try again.`, 'ai');
+          push(`I couldn't send that: too many requests in a row. Wait about ${retryAfter}s and try again.`, 'ai');
           return;
         }
         submitVoiceRef.current(text);
@@ -937,7 +942,7 @@ export default function TrainingSession() {
                   <EmptyState
                     icon={<Brain size={22} />}
                     title="No resume data"
-                    description="Upload a resume and finish an interview — the map is built from what we extract."
+                    description="Upload a resume and finish an interview. The map is built from what we extract."
                     action={<Button size="sm" onClick={() => navigate('/dashboard')}>Go to dashboard</Button>}
                   />
                 </div>
@@ -1002,7 +1007,7 @@ export default function TrainingSession() {
                   description={
                     hasResumeData
                       ? 'Pick a topic from the map, or just start the session and ask anything.'
-                      : 'Ask a question to begin — this session has no resume data to work from.'
+                      : 'Ask a question to begin. This session has no resume data to work from.'
                   }
                   action={
                     <Button loading={thinking} leftIcon={<Brain size={15} />} onClick={startSession}>

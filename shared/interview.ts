@@ -285,19 +285,38 @@ export function buildUserPrompt(req: InterviewNextRequest, transcript: Transcrip
 }
 
 /** Round-appropriate fallback used only when no LLM provider is configured. */
-export function fallbackReply(round: Round, isOpening: boolean): string {
-  if (isOpening) {
-    const openers: Record<Round, string> = {
-      technical: "Welcome — let's begin the technical round. To start, how would you find whether a linked list contains a cycle, and what's the time and space complexity of your approach?",
-      core: "Welcome — let's talk about your work. Pick a project you're proud of and walk me through one key design decision and the trade-off it involved.",
-      hr: "Welcome — glad to have you. To start, tell me about a time you took ownership of something difficult and how you saw it through.",
-    };
-    return openers[round];
-  }
-  const followups: Record<Round, string> = {
-    technical: 'Thanks. Now, how would your solution change if the input were too large to fit in memory?',
-    core: 'Got it. What was the hardest scaling or reliability trade-off you faced there, and how did you resolve it?',
-    hr: 'Thank you for sharing that. Tell me about a time you disagreed with a teammate and how you worked through it.',
-  };
-  return followups[round];
+/**
+ * Scripted backup questions, used only when no model answers. Indexed by how
+ * many questions the interviewer has already asked, so a round never repeats
+ * the same line.
+ */
+const FALLBACK_BANK: Record<Round, string[]> = {
+  technical: [
+    "Let's begin the technical round. How would you find whether a linked list contains a cycle, and what are the time and space costs of your approach?",
+    'How would your approach change if the input were too large to fit in memory?',
+    'Walk me through how you would design a cache for an expensive API call. What would you evict, and when?',
+    'Pick a bug you remember well. How did you narrow it down, and what would have caught it earlier?',
+    'How do you decide between a SQL and a NoSQL store for a new feature?',
+    'What happens, step by step, between typing a URL in the browser and the page rendering?',
+  ],
+  core: [
+    "Let's talk about your work. Pick a project you're proud of and walk me through one key design decision and its trade-off.",
+    'What was the hardest scaling or reliability trade-off in that project, and how did you resolve it?',
+    'Which part of that system did you personally own, end to end?',
+    'If you rebuilt it today, what would you change first, and why?',
+    'How did you test it, and what failure did testing miss?',
+  ],
+  hr: [
+    'Tell me about a time you took ownership of something difficult and how you saw it through.',
+    'Tell me about a time you disagreed with a teammate and how you worked through it.',
+    'Describe a piece of feedback that changed how you work.',
+    'What kind of team do you do your best work in, and why?',
+    'Where do you want to be in two years, and how does this role get you there?',
+  ],
+};
+
+export function fallbackReply(round: Round, isOpening: boolean, asked = 0): string {
+  const bank = FALLBACK_BANK[round];
+  if (isOpening) return bank[0]!;
+  return bank[Math.min(Math.max(1, asked), bank.length - 1)]!;
 }

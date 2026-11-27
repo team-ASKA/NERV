@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { completeReply, hasAnyProvider } from '../_lib/llm';
+import { hasAnyProvider } from '../_lib/llm';
+import { parseResumeChunk as parseChunk } from '../_lib/resumeStructure';
 import { requireUser } from '../_lib/auth';
 import { enforce } from '../_lib/rateLimit';
 import {
@@ -24,44 +25,6 @@ import {
 
 /** Cap on stored raw text — enough for the evaluator, bounded for storage. */
 const MAX_RAW = 60000;
-
-const SYSTEM = `You extract structured data from one section of a resume. Output ONLY a single minified JSON object, no prose, no code fences. Use this exact shape:
-{"name":string,"title":string,"summary":string,"skills":string[],"projects":string[],"achievements":string[],"experience":string[],"education":string[]}
-
-Rules:
-- Use "" or [] when a field is absent from THIS text. Never invent data, never carry over examples.
-- Infer categories even without explicit headings: something built or shipped is a project; an internship, freelance or salaried role is experience; a quantified result, rank or award is an achievement.
-- skills: short tokens ("React", "PostgreSQL"), not sentences.
-- projects / experience / achievements: one concise line each, e.g. "Project Name — what it does and the stack".
-- education: "Degree in Field, Institution (Year)".
-- Output nothing outside the JSON object.`;
-
-/** Extract the first balanced JSON object from a possibly-decorated string. */
-function extractJson(raw: string): Partial<ParsedResume> | null {
-  const fenced = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
-  const start = fenced.indexOf('{');
-  const end = fenced.lastIndexOf('}');
-  if (start === -1 || end === -1 || end <= start) return null;
-  try {
-    const parsed = JSON.parse(fenced.slice(start, end + 1));
-    return parsed && typeof parsed === 'object' ? (parsed as Partial<ParsedResume>) : null;
-  } catch {
-    return null;
-  }
-}
-
-async function parseChunk(chunk: string, index: number, total: number): Promise<Partial<ParsedResume> | null> {
-  const position =
-    total > 1 ? `This is part ${index + 1} of ${total} of one resume. Extract only what appears here.\n\n` : '';
-  const user = `${position}Resume text:\n"""\n${chunk}\n"""\n\nReturn the JSON object now.`;
-  try {
-    const { text } = await completeReply(SYSTEM, user, { temperature: 0.1, maxTokens: 1200 });
-    return text ? extractJson(text) : null;
-  } catch (err) {
-    console.warn(`[resume/parse] chunk ${index + 1}/${total} failed:`, (err as Error)?.message);
-    return null;
-  }
-}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {

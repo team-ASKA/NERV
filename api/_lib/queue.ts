@@ -19,11 +19,14 @@ import {
   type ResumeIngestJob,
 } from '../../shared/ingestion';
 import { hasRedis, redis } from './redis';
+import { isLocalData } from './supabaseAdmin';
 
 let ingest: Queue<ResumeIngestJob> | null = null;
 
 export function hasQueue(): boolean {
-  return hasRedis();
+  // The worker persists through Postgres; with the local data backend there is
+  // nothing for it to write to, so ingestion runs in-process instead.
+  return hasRedis() && !isLocalData();
 }
 
 export function resumeQueue(): Queue<ResumeIngestJob> {

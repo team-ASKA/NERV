@@ -20,6 +20,7 @@
 
 import { logger } from '../lib/logger';
 import { authedFetch, retryAfterSeconds } from '../lib/authedFetch';
+import { transcribeLocally, warmLocalStt } from '../lib/localStt';
 
 export interface SpeakOptions {
   /** Called once audio actually begins. */
@@ -77,6 +78,11 @@ class VoiceService {
    * browser voice takes over for the duration, so the interview keeps talking.
    */
   private ttsCooldownUntil = 0;
+  /**
+   * Whether `/api/stt` has a provider behind it. When it does not, answers are
+   * transcribed on-device by Whisper (WASM/WebGPU) instead.
+   */
+  private sttConfigured: boolean | null = null;
 
   get speaking(): boolean {
     return this._speaking;
@@ -114,11 +120,21 @@ class VoiceService {
     void fetch('/api/tts', { method: 'GET' })
       .then(async (res) => {
         if (!res.ok) return;
-        const data = (await res.json()) as { configured?: boolean };
-        if (typeof data.configured === 'boolean') this.ttsConfigured = data.configured;
+        const body = (await res.json()) as { configured?: boolean; data?: { configured?: boolean } };
+        const configured = body.data?.configured ?? body.configured;
+        if (typeof configured === 'boolean') this.ttsConfigured = configured;
       })
       .catch(() => undefined);
-    void fetch('/api/stt', { method: 'GET' }).catch(() => undefined);
+    void fetch('/api/stt', { method: 'GET' })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = (await res.json()) as { configured?: boolean; data?: { configured?: boolean } };
+        const configured = body.data?.configured ?? body.configured;
+        if (typeof configured === 'boolean') this.sttConfigured = configured;
+        // No server STT: fetch the on-device model now, while the intro is read.
+        if (configured === false) void warmLocalStt().catch(() => undefined);
+      })
+      .catch(() => undefined);
   }
 
   // ---- speech-to-text ------------------------------------------------------
@@ -136,6 +152,7 @@ class VoiceService {
     input: Blob | Float32Array,
     sampleRate = 16000,
   ): Promise<{ text: string; retryAfter?: number }> {
+    if (this.sttConfigured === false) return this.transcribeOnDevice(input, sampleRate);
     try {
       const wav = input instanceof Float32Array ? float32ToWav(input, sampleRate) : input;
       if (wav.size < 1200) return { text: '' }; // too short to be speech
@@ -154,10 +171,30 @@ class VoiceService {
         logger.error('[voice] STT failed', res.status);
         return { text: '' };
       }
-      const data = (await res.json()) as { transcript?: string };
+      const body = (await res.json()) as {
+        transcript?: string;
+        degraded?: boolean;
+        code?: string;
+        data?: { transcript?: string; degraded?: boolean; code?: string };
+      };
+      const data = body.data ?? body;
+      if (data.degraded && data.code === 'unconfigured') {
+        this.sttConfigured = false;
+        return this.transcribeOnDevice(input, sampleRate);
+      }
       return { text: (data.transcript || '').trim() };
     } catch (err) {
       logger.error('[voice] transcribe error', (err as Error)?.message);
+      return { text: '' };
+    }
+  }
+
+  private async transcribeOnDevice(input: Blob | Float32Array, sampleRate: number): Promise<{ text: string }> {
+    try {
+      const text = await transcribeLocally(input, sampleRate);
+      return { text: text.replace(/\[(BLANK_AUDIO|MUSIC|NOISE)\]/gi, '').trim() };
+    } catch (err) {
+      logger.error('[voice] on-device transcription failed', (err as Error)?.message);
       return { text: '' };
     }
   }
@@ -345,7 +382,12 @@ class VoiceService {
         logger.warn('[voice] TTS status', res.status);
         return { kind: 'degraded', text: sentence };
       }
-      const data = (await res.json()) as { audio?: string | null; degraded?: boolean };
+      const body = (await res.json()) as {
+        audio?: string | null;
+        degraded?: boolean;
+        data?: { audio?: string | null; degraded?: boolean };
+      };
+      const data = body.data ?? body;
       if (data.degraded) this.ttsConfigured = false; // explicit "no key": stop asking
       if (data.degraded || !data.audio) return { kind: 'degraded', text: sentence };
       this.ttsConfigured = true;

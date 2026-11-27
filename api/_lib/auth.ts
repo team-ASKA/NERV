@@ -154,6 +154,26 @@ function unverifiedUser(req: VercelRequest): VerifiedUser | null {
 }
 
 /**
+ * Local accounts: used when Firebase is not configured (or AUTH_MODE=local) on
+ * a non-production deployment. The browser holds a `local.<base64url json>`
+ * token naming a stable uid derived from the email it signed in with. This is
+ * a single-machine convenience for demos and development, not authentication.
+ */
+export function localAuthAllowed(): boolean {
+  if (process.env.VERCEL_ENV === 'production') return false;
+  const mode = (process.env.AUTH_MODE ?? '').trim().toLowerCase();
+  if (mode === 'firebase') return false;
+  return mode === 'local' || !projectId();
+}
+
+function localUser(token: string): VerifiedUser | null {
+  if (!token.startsWith('local.') || !localAuthAllowed()) return null;
+  const payload = decodeSegment<{ uid?: unknown; email?: unknown }>(token.slice(6));
+  if (!payload || typeof payload.uid !== 'string' || !/^[A-Za-z0-9_-]{6,64}$/.test(payload.uid)) return null;
+  return { uid: payload.uid, email: typeof payload.email === 'string' ? payload.email : undefined };
+}
+
+/**
  * Resolve the caller, or respond 401 and return null.
  *
  * Handlers should `const user = await requireUser(req, res); if (!user) return;`
@@ -171,6 +191,9 @@ export async function requireUser(
     res.status(401).json({ error: 'Sign in to continue.' });
     return null;
   }
+
+  const local = localUser(token);
+  if (local) return local;
 
   try {
     return await verifyIdToken(token);
