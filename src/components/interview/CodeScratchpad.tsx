@@ -41,7 +41,7 @@ export function CodeScratchpad({
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted">
+        <div className="eyebrow flex items-center gap-2">
           <Code2 size={14} className="text-accent-soft" />
           Scratchpad
         </div>
@@ -87,7 +87,7 @@ export function CodeScratchpad({
       <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <Info size={12} />
-          Not executed — the interviewer reads it as context while you talk through it.
+          Not executed. The interviewer reads it as context while you talk through it.
         </span>
         <span className="tabular-nums">{value.length} chars</span>
       </div>

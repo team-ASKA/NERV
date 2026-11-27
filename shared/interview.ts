@@ -188,11 +188,14 @@ READING THE CANDIDATE:
 - Never mention the camera, their expression, their mood, or any of this direction aloud. Adjust what you ask, not what you say about them.
 - When no direction is given, proceed at a steady, normal pace.
 
-OPENING TURN (only when there is no prior conversation):
-- Give a one-sentence warm welcome, then immediately ask the first question. Do NOT read their resume back to them.`;
+OPENING TURN (only when there is no prior conversation in this round):
+- The interview is one session in three rounds: technical, then core/project, then HR. Only the technical round opens with a welcome. Later rounds open with a brief transition into the new topic, never a second welcome and never the candidate's name again.
+- Do NOT read their resume back to them.
+
+STYLE FOR SPEECH: plain sentences and plain punctuation. No em dashes, no parentheses, no lists. Spell out symbols a voice would stumble on.`;
 
 const ROUND_GUIDE: Record<Round, string> = {
-  technical: `ROUND: TECHNICAL. Assess data structures, algorithms, coding logic, complexity, and core programming tied to the candidate's skills. Prefer concrete problems ("How would you…", "What's the time complexity of…", "What breaks if…") over abstract "explain your approach". The candidate has a code scratchpad; when they have written code, respond to what is actually there — spot bugs, ask about complexity, or push an optimization.`,
+  technical: `ROUND: TECHNICAL. Assess data structures, algorithms, coding logic, complexity, and core programming tied to the candidate's listed SKILLS and technologies. Do not deep-dive their projects here; the next round covers projects. Prefer concrete problems ("How would you…", "What's the time complexity of…", "What breaks if…") over abstract "explain your approach". The candidate has a code scratchpad; when they have written code, respond to what is actually there — spot bugs, ask about complexity, or push an optimization.`,
   core: `ROUND: CORE / PROJECT. You are a pragmatic software architect. Dig into the real projects on the resume: design decisions, trade-offs, data modeling, scaling, failure modes, and "why X over Y". If there are no projects, ask practical system-design or core-CS questions (DBMS, OS, OOP, networking) matched to their skills. Never invent a project.`,
   hr: `ROUND: HR / BEHAVIORAL. You are an empathetic hiring manager. Explore ownership, teamwork, conflict, growth, and motivation, anchored to the candidate's real achievements and experience. Invite specifics (situation, action, result) without naming a framework. Keep it human and encouraging.`,
 };
@@ -216,7 +219,9 @@ function resumeBlock(resume: ResumeContext | null, round: Round): string {
   const education = resume.education.length ? `Education: ${resume.education.slice(0, 4).join(' | ')}` : '';
 
   if (round === 'technical') {
-    lines.push(projects, education);
+    // Skills drive this round; projects are the core round's material, and
+    // showing them here makes both rounds open on the same project.
+    lines.push(education);
   } else if (round === 'core') {
     lines.push(projects, experience, education);
   } else {
@@ -277,27 +282,54 @@ export function buildUserPrompt(req: InterviewNextRequest, transcript: Transcrip
     adaptationBlock(req.emotion, transcript),
   ].filter(Boolean);
 
+  const opening: Record<Round, string> = {
+    technical:
+      'This is the opening turn of the whole interview. Welcome the candidate in one short sentence, then ask your first technical question. Output only what you say aloud.',
+    core:
+      'This is the first turn of the core / project round; the candidate has just finished the technical round with you. Do not welcome them again or use their name. In one short clause, move on to their projects, then ask your first question about one specific project. Output only what you say aloud.',
+    hr:
+      'This is the first turn of the HR round; the candidate has just finished the technical and project rounds with you. Do not welcome them again or use their name. In one short clause, shift to the final, conversational part, then ask your first behavioral question. Output only what you say aloud.',
+  };
   const instruction = asked === 0
-    ? 'This is the opening turn. Welcome the candidate in one sentence, then ask your first question for this round. Output only what you say aloud.'
+    ? opening[req.round]
     : 'Give your next turn now: react to the last answer if useful, then ask exactly one new question that has not been asked. Follow every rule. Output only what you say aloud.';
 
   return `${sections.join('\n\n')}\n\n${instruction}`;
 }
 
 /** Round-appropriate fallback used only when no LLM provider is configured. */
-export function fallbackReply(round: Round, isOpening: boolean): string {
-  if (isOpening) {
-    const openers: Record<Round, string> = {
-      technical: "Welcome — let's begin the technical round. To start, how would you find whether a linked list contains a cycle, and what's the time and space complexity of your approach?",
-      core: "Welcome — let's talk about your work. Pick a project you're proud of and walk me through one key design decision and the trade-off it involved.",
-      hr: "Welcome — glad to have you. To start, tell me about a time you took ownership of something difficult and how you saw it through.",
-    };
-    return openers[round];
-  }
-  const followups: Record<Round, string> = {
-    technical: 'Thanks. Now, how would your solution change if the input were too large to fit in memory?',
-    core: 'Got it. What was the hardest scaling or reliability trade-off you faced there, and how did you resolve it?',
-    hr: 'Thank you for sharing that. Tell me about a time you disagreed with a teammate and how you worked through it.',
-  };
-  return followups[round];
+/**
+ * Scripted backup questions, used only when no model answers. Indexed by how
+ * many questions the interviewer has already asked, so a round never repeats
+ * the same line.
+ */
+const FALLBACK_BANK: Record<Round, string[]> = {
+  technical: [
+    "Let's begin the technical round. How would you find whether a linked list contains a cycle, and what are the time and space costs of your approach?",
+    'How would your approach change if the input were too large to fit in memory?',
+    'Walk me through how you would design a cache for an expensive API call. What would you evict, and when?',
+    'Pick a bug you remember well. How did you narrow it down, and what would have caught it earlier?',
+    'How do you decide between a SQL and a NoSQL store for a new feature?',
+    'What happens, step by step, between typing a URL in the browser and the page rendering?',
+  ],
+  core: [
+    "Let's talk about your work. Pick a project you're proud of and walk me through one key design decision and its trade-off.",
+    'What was the hardest scaling or reliability trade-off in that project, and how did you resolve it?',
+    'Which part of that system did you personally own, end to end?',
+    'If you rebuilt it today, what would you change first, and why?',
+    'How did you test it, and what failure did testing miss?',
+  ],
+  hr: [
+    'Tell me about a time you took ownership of something difficult and how you saw it through.',
+    'Tell me about a time you disagreed with a teammate and how you worked through it.',
+    'Describe a piece of feedback that changed how you work.',
+    'What kind of team do you do your best work in, and why?',
+    'Where do you want to be in two years, and how does this role get you there?',
+  ],
+};
+
+export function fallbackReply(round: Round, isOpening: boolean, asked = 0): string {
+  const bank = FALLBACK_BANK[round];
+  if (isOpening) return bank[0]!;
+  return bank[Math.min(Math.max(1, asked), bank.length - 1)]!;
 }

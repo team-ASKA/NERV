@@ -37,7 +37,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         >
           <div className="min-w-[168px] overflow-hidden rounded-xl border border-border-strong bg-surface-overlay shadow-card">
             <div className="border-b border-border bg-accent-muted px-3 py-2">
-              <p className="max-w-[150px] truncate text-xs font-semibold uppercase tracking-wider text-accent-soft">
+              <p className="eyebrow max-w-[150px] truncate">
                 {nodeLabel}
               </p>
             </div>

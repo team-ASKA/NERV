@@ -1,5 +1,5 @@
 /** Authenticated same-origin API client with the shared envelope. */
-import { auth } from './firebase';
+import { currentAuthToken } from './localAuth';
 import { apiUrl, demoAllowed } from './config';
 import { mockFetch } from '../fixtures/apiMocks';
 
@@ -33,7 +33,7 @@ export function toApiError(status: number, body: unknown): ApiError {
 
 async function authHeaders(): Promise<Record<string, string>> {
   try {
-    const token = await auth.currentUser?.getIdToken();
+    const token = await currentAuthToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   } catch {
     return {};

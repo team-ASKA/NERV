@@ -39,6 +39,15 @@
 }
 
 @layer components {
+  /* The machine voice: one label style for every eyebrow, stat label and
+     panel heading (DESIGN.md: system mono, 12px uppercase). */
+  .eyebrow {
+    @apply font-mono text-[12px] font-medium uppercase tracking-[0.16em] text-calm-faint;
+  }
+  .eyebrow-sm {
+    @apply font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-calm-faint;
+  }
+
   /* --- Legacy button classes (kept for backwards compatibility) --- */
   .btn {
     @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-colors;

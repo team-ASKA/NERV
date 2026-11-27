@@ -7,16 +7,11 @@
  * 401 with a force-refreshed token.
  */
 
-import { auth } from './firebase';
+import { currentAuthToken } from './localAuth';
+import { apiUrl } from './config';
 
 export async function idToken(forceRefresh = false): Promise<string | null> {
-  const user = auth.currentUser;
-  if (!user) return null;
-  try {
-    return await user.getIdToken(forceRefresh);
-  } catch {
-    return null;
-  }
+  return currentAuthToken(forceRefresh);
 }
 
 /**
@@ -28,14 +23,15 @@ export async function authedFetch(url: string, init: RequestInit = {}): Promise<
   const headers = new Headers(init.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(url, { ...init, headers });
+  const target = url.startsWith('/') ? apiUrl(url) : url;
+  const response = await fetch(target, { ...init, headers });
   if (response.status !== 401) return response;
 
   const refreshed = await idToken(true);
   if (!refreshed || refreshed === token) return response;
 
   headers.set('Authorization', `Bearer ${refreshed}`);
-  return fetch(url, { ...init, headers });
+  return fetch(target, { ...init, headers });
 }
 
 /** POST JSON with auth. Returns the parsed body and the response together. */

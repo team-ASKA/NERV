@@ -25,8 +25,52 @@ export interface GenerateOptions {
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+/**
+ * Default: `openai/gpt-oss-120b`. Groq shut down the Llama 3.x chat models on
+ * 2026-08-16; `GROQ_MODEL` overrides. If the configured model is rejected as
+ * unknown/retired, calls retry once on GROQ_FALLBACK_MODEL.
+ */
+const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
+const GROQ_FALLBACK_MODEL = process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b';
+
+let groqModelOverride: string | null = null;
+
 function groqModel(): string {
-  return process.env.GROQ_MODEL || process.env.GROQ_TEXT_MODEL || 'llama-3.3-70b-versatile';
+  return groqModelOverride || process.env.GROQ_MODEL || process.env.GROQ_TEXT_MODEL || GROQ_DEFAULT_MODEL;
+}
+
+/**
+ * Request body for Groq chat completions. gpt-oss models reason before they
+ * answer and those tokens count against max_tokens, so reasoning is kept low
+ * (latency matters in a spoken interview) and the budget gets headroom.
+ */
+function groqBody(messages: LlmMessage[], opts: GenerateOptions, stream: boolean): string {
+  const model = groqModel();
+  const reasoning = /gpt-oss/i.test(model);
+  const maxTokens = opts.maxTokens ?? 320;
+  return JSON.stringify({
+    model,
+    messages,
+    temperature: opts.temperature ?? 0.6,
+    max_tokens: reasoning ? maxTokens + 768 : maxTokens,
+    ...(reasoning ? { reasoning_effort: 'low' } : {}),
+    ...(stream ? { stream: true } : {}),
+  });
+}
+
+/** True when Groq rejected the model itself (retired / unknown / no access). */
+async function isModelRejection(res: Response): Promise<boolean> {
+  if (res.status !== 400 && res.status !== 404 && res.status !== 403) return false;
+  const text = await res.text().catch(() => '');
+  return /model|decommission|deprecat|not found|does not exist/i.test(text);
+}
+
+/** Switch to the fallback model for the rest of this process. */
+function useGroqFallback(): boolean {
+  if (groqModel() === GROQ_FALLBACK_MODEL) return false;
+  console.warn(`[llm] Groq rejected model "${groqModel()}"; switching to "${GROQ_FALLBACK_MODEL}".`);
+  groqModelOverride = GROQ_FALLBACK_MODEL;
+  return true;
 }
 
 function geminiModel(): string {
@@ -77,17 +121,15 @@ async function groqComplete(messages: LlmMessage[], opts: GenerateOptions = {}):
   if (!apiKey) throw new UpstreamError('GROQ_API_KEY not configured', false);
   const { signal, cancel } = withTimeout(opts.signal, opts.timeoutMs ?? 25_000);
   try {
-    const res = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: groqModel(),
-        messages,
-        temperature: opts.temperature ?? 0.6,
-        max_tokens: opts.maxTokens ?? 320,
-      }),
-      signal,
-    });
+    const send = () =>
+      fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: groqBody(messages, opts, false),
+        signal,
+      });
+    let res = await send();
+    if (!res.ok && (await isModelRejection(res.clone())) && useGroqFallback()) res = await send();
     if (!res.ok) {
       await res.text().catch(() => '');
       const retryable = res.status === 429 || res.status >= 500;
@@ -106,18 +148,15 @@ async function* groqStream(messages: LlmMessage[], opts: GenerateOptions = {}): 
   if (!apiKey) throw new UpstreamError('GROQ_API_KEY not configured', false);
   const { signal, cancel } = withTimeout(opts.signal, opts.timeoutMs ?? 45_000);
   try {
-    const res = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: groqModel(),
-        messages,
-        temperature: opts.temperature ?? 0.6,
-        max_tokens: opts.maxTokens ?? 320,
-        stream: true,
-      }),
-      signal,
-    });
+    const send = () =>
+      fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: groqBody(messages, opts, true),
+        signal,
+      });
+    let res = await send();
+    if (!res.ok && (await isModelRejection(res.clone())) && useGroqFallback()) res = await send();
     if (!res.ok || !res.body) {
       await res.text().catch(() => '');
       const retryable = res.status === 429 || res.status >= 500;

@@ -1,7 +1,7 @@
 /** Durable session repository: owned CRUD, CAS checkpoints, finalize-once. */
-import { admin } from './supabaseAdmin';
-import type { InterviewSession, RoundKind } from '../../shared/session';
-import { emptyRounds } from '../../shared/session';
+import { admin } from './supabaseAdmin.js';
+import type { InterviewSession, RoundKind } from '../../shared/session.js';
+import { emptyRounds } from '../../shared/session.js';
 
 interface DbSession {
   id: string;

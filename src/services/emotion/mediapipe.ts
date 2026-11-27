@@ -16,25 +16,24 @@
  * expression model. That is exactly why reliability is weighted lower rather
  * than the difference being hidden.
  *
- * Loaded from a CDN at runtime rather than bundled: it keeps ~3 MB of WASM out
- * of the main bundle for the users who never start an interview, and a blocked
- * CDN degrades to "unavailable" instead of breaking the build. Point
- * `VITE_VISION_CDN` at your own host to self-serve it.
+ * Lazy-loaded (its own chunk) with WASM and the model served from this app's
+ * own origin, so it works offline and a failure degrades to "unavailable"
+ * instead of breaking the interview.
  */
 
 import { logger } from '../../lib/logger';
 import type { EmotionProvider, ProviderInput, RawScore } from './types';
 
-const CDN = import.meta.env.VITE_VISION_CDN || 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22';
-const BUNDLE_URL = `${CDN}/vision_bundle.mjs`;
-const WASM_BASE = `${CDN}/wasm`;
-const MODEL_URL =
-  import.meta.env.VITE_FACE_MODEL_URL ||
-  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+// Self-hosted by default (copied/downloaded into public/ by
+// scripts/copy-assets.mjs) so expression analysis needs no CDN at all.
+// VITE_VISION_CDN / VITE_FACE_MODEL_URL still override both.
+const CDN = import.meta.env.VITE_VISION_CDN as string | undefined;
+const WASM_BASE = CDN ? `${CDN}/wasm` : '/mediapipe/wasm';
+const MODEL_URL = (import.meta.env.VITE_FACE_MODEL_URL as string | undefined) || '/models/face_landmarker.task';
 
 /** ~8 fps. The read is a rolling average over seconds; more frames buy nothing. */
 const DETECT_INTERVAL_MS = 120;
-const LOAD_TIMEOUT_MS = 12_000;
+const LOAD_TIMEOUT_MS = 30_000;
 
 // Minimal structural types for the CDN module — it ships its own .d.ts, but we
 // deliberately do not take a build-time dependency on the package.
@@ -86,10 +85,10 @@ export class MediaPipeProvider implements EmotionProvider {
       // A variable specifier with @vite-ignore: this is an external runtime URL,
       // not something the bundler should try to resolve or pre-bundle.
       const vision = (await withTimeout(
-        import(/* @vite-ignore */ BUNDLE_URL),
+        CDN ? import(/* @vite-ignore */ `${CDN}/vision_bundle.mjs`) : import('@mediapipe/tasks-vision'),
         LOAD_TIMEOUT_MS,
         'vision bundle',
-      )) as VisionModule;
+      )) as unknown as VisionModule;
 
       const fileset = await withTimeout(
         vision.FilesetResolver.forVisionTasks(WASM_BASE),
@@ -97,17 +96,26 @@ export class MediaPipeProvider implements EmotionProvider {
         'wasm fileset',
       );
 
-      this.landmarker = await withTimeout(
-        vision.FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
-          runningMode: 'VIDEO',
-          numFaces: 1,
-          outputFaceBlendshapes: true,
-          outputFacialTransformationMatrixes: false,
-        }),
-        LOAD_TIMEOUT_MS,
-        'face landmarker',
-      );
+      const create = (delegate: 'GPU' | 'CPU') =>
+        withTimeout(
+          vision.FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: MODEL_URL, delegate },
+            runningMode: 'VIDEO',
+            numFaces: 1,
+            outputFaceBlendshapes: true,
+            outputFacialTransformationMatrixes: false,
+          }),
+          LOAD_TIMEOUT_MS,
+          'face landmarker',
+        );
+      try {
+        this.landmarker = await create('GPU');
+      } catch (gpuErr) {
+        // No usable WebGL2 (some laptops, remote desktops, projectors): the
+        // WASM CPU path is slower but still well within ~8 fps.
+        logger.info('[emotion] GPU delegate unavailable, using CPU:', (gpuErr as Error)?.message);
+        this.landmarker = await create('CPU');
+      }
     } catch (err) {
       logger.info('[emotion] local face model unavailable:', (err as Error)?.message);
       this.cleanup();

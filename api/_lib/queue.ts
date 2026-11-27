@@ -17,13 +17,19 @@ import {
   QUEUE_RESUME_INGEST,
   RESUME_JOB_OPTIONS,
   type ResumeIngestJob,
-} from '../../shared/ingestion';
-import { hasRedis, redis } from './redis';
+} from '../../shared/ingestion.js';
+import { hasRedis, redis } from './redis.js';
+import { isLocalData } from './supabaseAdmin.js';
 
 let ingest: Queue<ResumeIngestJob> | null = null;
 
 export function hasQueue(): boolean {
-  return hasRedis();
+  // The worker persists through Postgres; with the local data backend there is
+  // nothing for it to write to, so ingestion runs in-process instead.
+  // INGEST_MODE=inline: Redis may be configured (e.g. only for rate limiting)
+  // on a deployment that has no worker; ingestion then runs in-process.
+  if ((process.env.INGEST_MODE ?? '').trim().toLowerCase() === 'inline') return false;
+  return hasRedis() && !isLocalData();
 }
 
 export function resumeQueue(): Queue<ResumeIngestJob> {

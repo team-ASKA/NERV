@@ -9,4 +9,4 @@
  * Vercel does not turn them into routes.
  */
 
-export * from '../../shared/interview';
+export * from '../../shared/interview.js';

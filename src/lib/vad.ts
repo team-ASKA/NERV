@@ -10,13 +10,12 @@
 
 import { logger } from './logger';
 
-// Pinned versions known to work together. `+esm` gives a dependency-bundled
-// ES module; the ONNX wasm is fetched separately from `onnxWASMBasePath`.
-const VAD_VERSION = '0.0.19';
-const ORT_VERSION = '1.14.0';
-const VAD_ESM_URL = `https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@${VAD_VERSION}/+esm`;
-const VAD_ASSET_BASE = `https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@${VAD_VERSION}/dist/`;
-const ORT_WASM_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+// Served from /vad/ (copied out of node_modules by scripts/copy-assets.mjs),
+// so the detector works offline and can never drift from the ONNX runtime it
+// was built against — a CDN-resolved runtime of a different version fails to
+// link its WASM.
+const VAD_ASSET_BASE = '/vad/';
+const ORT_WASM_BASE = '/vad/';
 
 export interface VadOptions {
   /** Fired when the model first detects speech (used for barge-in). */
@@ -59,9 +58,9 @@ const STUB: VadHandle = {
 };
 
 interface MicVadInstance {
-  start(): void;
-  pause(): void;
-  destroy(): void;
+  start(): unknown;
+  pause(): unknown;
+  destroy(): unknown;
   /** Present in vad-web ≥0.0.18; used to confirm AEC is actually on. */
   stream?: MediaStream;
 }
@@ -94,34 +93,53 @@ export async function createVad(opts: VadOptions): Promise<VadHandle> {
   }
 
   try {
-    const mod: Record<string, unknown> = await import(/* @vite-ignore */ VAD_ESM_URL);
+    const mod = (await import('@ricky0123/vad-web')) as unknown as Record<string, unknown>;
     const MicVAD = mod.MicVAD as MicVadStatic | undefined;
     if (!MicVAD || typeof MicVAD.new !== 'function') {
       logger.warn('[vad] MicVAD not found in module — falling back to manual mode');
       return STUB;
     }
 
+    // Frame counts below are in the legacy model's 96 ms frames.
+    const FRAME_MS = 96;
+    let micStream: MediaStream | null = null;
+    const constraints: MediaTrackConstraints = {
+      channelCount: 1,
+      // Without these the detector hears our own TTS coming back through the
+      // speakers, which makes barge-in impossible.
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    // Open the mic now so echo cancellation can be confirmed before the
+    // session decides whether barge-in is safe.
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
     const instance = await MicVAD.new({
+      model: 'legacy',
       positiveSpeechThreshold: opts.positiveSpeechThreshold ?? 0.82,
       negativeSpeechThreshold: (opts.positiveSpeechThreshold ?? 0.82) - 0.35,
-      minSpeechFrames: opts.minSpeechFrames ?? 4,
-      redemptionFrames: opts.redemptionFrames ?? 12,
-      preSpeechPadFrames: 2,
-      // The caller decides when listening begins; some versions start on load.
+      minSpeechMs: (opts.minSpeechFrames ?? 4) * FRAME_MS,
+      redemptionMs: (opts.redemptionFrames ?? 12) * FRAME_MS,
+      preSpeechPadMs: 2 * FRAME_MS,
+      // The caller decides when listening begins.
       startOnLoad: false,
       baseAssetPath: VAD_ASSET_BASE,
       onnxWASMBasePath: ORT_WASM_BASE,
-      // Without these the detector hears our own TTS coming back through the
-      // speakers, which makes barge-in impossible.
-      additionalAudioConstraints: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+      getStream: async () => {
+        // The first start reuses the stream opened below; later ones reopen.
+        if (micStream && micStream.getAudioTracks().some((t) => t.readyState === 'live')) return micStream;
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+        return micStream;
+      },
+      resumeStream: async () => {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+        return micStream;
       },
       onSpeechStart: () => opts.onSpeechStart?.(),
       onSpeechEnd: (audio: Float32Array) => opts.onSpeechEnd?.(audio),
       onVADMisfire: () => opts.onMisfire?.(),
     });
+    instance.stream = micStream ?? undefined;
 
     const echoCancelled = hasEchoCancellation(instance);
     if (!echoCancelled) {
@@ -133,16 +151,16 @@ export async function createVad(opts: VadOptions): Promise<VadHandle> {
       available: true,
       echoCancelled,
       start() {
-        if (!destroyed) instance.start();
+        if (!destroyed) void Promise.resolve(instance.start()).catch(() => undefined);
       },
       pause() {
-        if (!destroyed) instance.pause();
+        if (!destroyed) void Promise.resolve(instance.pause()).catch(() => undefined);
       },
       destroy() {
         if (destroyed) return;
         destroyed = true;
         try {
-          instance.destroy();
+          void Promise.resolve(instance.destroy()).catch(() => undefined);
         } catch {
           /* already gone */
         }

@@ -33,6 +33,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type { EmotionAggregate, ResumeContext, Round, TranscriptTurn } from '../types/interview';
 import { createVad, type VadHandle } from '../lib/vad';
+import { vocabularyFromResume } from '../lib/vocabulary';
 import { PcmRecorder } from '../lib/recorder';
 import { voiceService, type Utterance } from '../services/voiceService';
 import { streamNextQuestion, type NextQuestionRequest } from '../services/interviewService';
@@ -119,6 +120,11 @@ export interface InterviewSessionApi extends SessionState {
 }
 
 export function useInterviewSession(options: UseInterviewSessionOptions): InterviewSessionApi {
+  // Bias transcription toward this candidate's own terms.
+  useEffect(() => {
+    voiceService.setVocabulary(vocabularyFromResume(options.resume));
+  }, [options.resume]);
+
   const [state, patch] = useReducer(
     (prev: SessionState, next: Partial<SessionState>) => ({ ...prev, ...next }),
     INITIAL,
@@ -233,7 +239,7 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
       // Mic denied or missing must never block answering: fall back to
       // push-to-talk/text explicitly.
       manualMode = true;
-      patch({ vadAvailable: false, manualMode: true, error: 'Microphone is unavailable — you can answer by typing or push-to-talk.' });
+      patch({ vadAvailable: false, manualMode: true, error: 'Microphone is unavailable. You can answer by typing or push-to-talk.' });
       return null;
     }
   };
@@ -305,6 +311,9 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
               patch({ liveText: '', degraded: true, error: 'The question was interrupted. Hit Retry to ask it again.' });
               return;
             }
+            // Text arrived with a non-partial error: the server substituted a
+            // scripted backup question. Ask it, flagged as degraded.
+            if (!ev.error.partial) degraded = true;
             break;
           } else {
             if (ev.done.message) message = ev.done.message;
@@ -337,7 +346,7 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
       patch({
         liveText: '',
         degraded: true,
-        error: `Too many requests in a row — wait about ${rateLimited}s, then hit Retry.`,
+        error: `Too many requests in a row. Wait about ${rateLimited}s, then hit Retry.`,
       });
       return;
     }
@@ -506,7 +515,7 @@ function createEngine(patch: Patch, optionsRef: { current: UseInterviewSessionOp
       setPhase('error');
       patch({
         degraded: true,
-        error: `Couldn't send that answer — too many requests. Wait about ${retryAfter}s, then hit Retry to transcribe the same recording.`,
+        error: `Couldn't send that answer: too many requests. Wait about ${retryAfter}s, then hit Retry to transcribe the same recording.`,
       });
       return;
     }

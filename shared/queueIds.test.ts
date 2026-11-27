@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bullJobId, reportBullId, resumeBullId, simBullId } from './queueIds';
+import { bullJobId, reportBullId, resumeBullId, simBullId } from './queueIds.js';
 
 describe('safe BullMQ IDs', () => {
   it('contains no colons', () => {

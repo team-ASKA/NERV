@@ -1,7 +1,19 @@
 {
   "version": 2,
+  "functions": {
+    "api/router.ts": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/pdfjs-dist/legacy/build/**"
+    }
+  },
+  "headers": [
+    {
+      "source": "/(vad|mediapipe|models)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, immutable" }]
+    }
+  ],
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/api/:path*", "destination": "/api/router?__path=:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

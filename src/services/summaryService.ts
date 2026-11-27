@@ -30,7 +30,7 @@ const FALLBACK = [
   '# Interview Performance Report',
   '',
   'The report service could not be reached, so a detailed analysis is not available for this session.',
-  'Your full transcript is preserved below and in your dashboard — you can regenerate the report later.',
+  'Your full transcript is preserved below and in your dashboard. You can regenerate the report later.',
 ].join('\n');
 
 /**
@@ -43,7 +43,7 @@ function rateLimited(retryAfter: number): string {
   return [
     '# Interview Performance Report',
     '',
-    `The report could not be generated right now — too many requests in a short window. Wait about ${retryAfter} seconds and regenerate it.`,
+    `The report could not be generated right now: too many requests in a short window. Wait about ${retryAfter} seconds and regenerate it.`,
     'Nothing was lost: your full transcript is preserved below and in your dashboard.',
   ].join('\n');
 }

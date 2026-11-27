@@ -69,10 +69,10 @@ export default function TechnicalRound() {
         title: 'Technical round',
         description: missing
           ? 'No parsed resume was found, so the interviewer will ask general engineering questions. Upload a resume from your dashboard for questions grounded in your own work.'
-          : 'Questions are drawn from the skills and projects on your resume. Answer out loud — the interviewer follows up on what you actually say.',
+          : 'Questions are drawn from the skills and projects on your resume. Answer out loud. The interviewer follows up on what you actually say.',
         bullets: [
           'Speak naturally; the mic detects when you have finished answering.',
-          'Use the scratchpad to sketch code — it is read as context, never executed.',
+          'Use the scratchpad to sketch code. It is read as context, never executed.',
           'Say "could you repeat that" or press Repeat if you miss a question.',
           'Leaving the tab is recorded and shown in your report.',
         ],

@@ -315,7 +315,7 @@ export function InterviewRoom({
     return (
       <div className="flex min-h-screen items-center justify-center bg-primary px-4 py-10">
         <Card className="w-full max-w-xl animate-fade-in-up">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-accent-soft">
+          <div className="eyebrow mb-1.5">
             {intro.eyebrow}
           </div>
           <h1 className="text-2xl font-bold text-white">{intro.title}</h1>
@@ -366,7 +366,7 @@ export function InterviewRoom({
 
           {artifacts && !artifacts.emotionAvailable && (
             <p className="mt-3 text-xs text-muted-foreground">
-              Expression analysis was unavailable — your report will score content only.
+              Expression analysis was unavailable, so your report scores content only.
             </p>
           )}
 
@@ -445,7 +445,7 @@ export function InterviewRoom({
       )}
 
       {/* Body */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-0 lg:grid-cols-5">
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-0 lg:grid-cols-5 lg:grid-rows-1">
         {/* Left: conversation / scratchpad */}
         <section className="flex min-h-0 flex-col border-border lg:col-span-3 lg:border-r">
           {enableCode && (
@@ -492,8 +492,9 @@ export function InterviewRoom({
         </section>
 
         {/* Right: presence */}
-        <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-surface/40 p-4 lg:col-span-2">
-          <div className="overflow-hidden rounded-2xl border border-border bg-black">
+        {/* Phones: a compact strip above the conversation. Desktop: the right column. */}
+        <aside className="order-first flex min-h-0 flex-row flex-wrap gap-2 border-b border-border bg-surface/40 p-2 lg:order-none lg:col-span-2 lg:flex-col lg:flex-nowrap lg:gap-3 lg:overflow-y-auto lg:border-b-0 lg:p-4">
+          <div className="w-[calc(50%-4px)] overflow-hidden rounded-[14px] border border-border bg-black lg:w-auto">
             <div className="relative aspect-video">
               <InterviewerAvatar
                 isAvatarSpeaking={session.phase === 'speaking'}
@@ -503,7 +504,7 @@ export function InterviewRoom({
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-border bg-black">
+          <div className="w-[calc(50%-4px)] overflow-hidden rounded-[14px] border border-border bg-black lg:w-auto">
             <div className="relative aspect-video">
               <video
                 ref={videoRef}
@@ -523,17 +524,19 @@ export function InterviewRoom({
               )}
               <div className="absolute left-2 top-2 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-2 py-1 backdrop-blur-sm">
                 {cameraOn ? <Camera size={11} className="text-success" /> : <CameraOff size={11} className="text-muted" />}
-                <span className="text-[9px] font-medium uppercase tracking-wider text-gray-300">You</span>
+                <span className="eyebrow-sm text-white/80">You</span>
               </div>
             </div>
           </div>
 
-          <EmotionReadout aggregate={emotion} unavailableReason={cameraError} />
+          <div className="hidden lg:block">
+            <EmotionReadout aggregate={emotion} unavailableReason={cameraError} />
+          </div>
 
           {session.degraded && (
-            <div className="flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-muted px-3 py-2.5 text-xs text-warning">
+            <div className="flex w-full items-start gap-2 rounded-[14px] border border-warning/30 bg-warning-muted px-3 py-2 text-xs text-warning">
               <Eye size={13} className="mt-px shrink-0" />
-              Running on a backup question set — the interviewer service is unreachable.
+              Using backup questions. The AI interviewer is not reachable right now.
             </div>
           )}
         </aside>

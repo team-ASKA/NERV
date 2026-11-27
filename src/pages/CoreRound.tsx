@@ -60,11 +60,11 @@ export default function CoreRound() {
         title: 'Core / project round',
         description: missing
           ? 'No parsed resume was found, so the interviewer will ask about project work in general terms.'
-          : 'A deep dive into the projects on your resume — architecture, trade-offs, and the part you personally owned.',
+          : 'A deep dive into the projects on your resume: architecture, trade-offs, and the part you personally owned.',
         bullets: [
           'Expect follow-ups that push on specifics: numbers, decisions, failures.',
           'Describe your own contribution rather than the team’s.',
-          '“I don’t know” is a valid answer — the interviewer moves on rather than grinding.',
+          '“I don’t know” is a valid answer. The interviewer moves on rather than grinding.',
         ],
       }}
       completeLabel="Continue to the HR round"

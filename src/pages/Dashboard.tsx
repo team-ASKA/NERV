@@ -9,8 +9,6 @@ import { KnowledgeGraph } from '../components/KnowledgeGraph';
 import { buildGraph } from '../lib/graph/buildGraph';
 import { AppShell } from '../components/AppShell';
 import { Button } from '../components/ui';
-import SetupNotice from '../components/SetupNotice';
-import { isFirebaseConfigured } from '../lib/firebase';
 import { apiFetch } from '../lib/apiClient';
 import { validateUpload, MAX_UPLOAD_BYTES } from '../../shared/ingestion';
 
@@ -24,14 +22,16 @@ export default function Dashboard() {
   const [showGraph, setShowGraph] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const name = data.profile?.displayName?.split(' ')[0] || '';
+  const name = data.profile?.displayName?.split(' ')[0] || data.currentResume?.name?.split(' ')[0] || '';
 
   const startInterview = async (generic = false) => {
     setStarting(true);
     try {
       const payload: Record<string, unknown> = {
         requestId: crypto.randomUUID(),
-        durationMinutes: 10,
+        durationMinutes: [5, 10, 15].includes(Number(data.profile?.preferences?.durationMinutes))
+          ? Number(data.profile?.preferences?.durationMinutes)
+          : 10,
         inputMode: 'both',
       };
       if (generic) payload.genericMode = true;
@@ -42,12 +42,14 @@ export default function Dashboard() {
         body: JSON.stringify(payload),
       });
       navigate(`/interviews/${session.id}`);
-    } catch {
+    } catch (e) {
+      setUploadNote(`Could not start the interview: ${(e as Error).message}`);
       setStarting(false);
     }
   };
 
   const onFile = async (f: File | undefined) => {
+    if (fileRef.current) fileRef.current.value = '';
     if (!f) return;
     const check = validateUpload({ byteSize: f.size, mimeType: f.type || 'application/pdf' });
     if (!check.ok) {
@@ -55,23 +57,17 @@ export default function Dashboard() {
       return;
     }
     setUploadBusy(true);
-    setUploadNote(`Reading ${f.name}. You can leave this page; progress is kept.`);
+    setUploadNote(`Reading ${f.name}…`);
     try {
-      const { uploadUrl, storagePath } = await apiFetch<{ uploadUrl: string; storagePath: string }>(
-        '/api/resume/upload-url',
-        { method: 'POST', body: JSON.stringify({ filename: f.name, byteSize: f.size, mimeType: 'application/pdf' }) },
+      const { extractAndSaveResume } = await import('../services/resumeService');
+      const result = await extractAndSaveResume(currentUser?.uid ?? '', f, (p) => setUploadNote(p.label));
+      const r = result.resume;
+      setUploadNote(
+        `Resume ready: ${r.skills.length} skills, ${r.projects.length} projects and ${r.experience.length} roles found.`,
       );
-      await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: f });
-      const { createHash } = await import('../lib/hash');
-      const hash = await createHash(f);
-      await apiFetch('/api/resume/ingest', {
-        method: 'POST',
-        body: JSON.stringify({ contentHash: hash, storagePath, filename: f.name, byteSize: f.size, mimeType: 'application/pdf' }),
-      });
-      setUploadNote(null);
       void refresh();
     } catch (e) {
-      setUploadNote(`Upload failed: ${(e as Error).message}. Your current resume is untouched. Retry the same file.`);
+      setUploadNote(`Upload failed: ${(e as Error).message} Your current resume is untouched.`);
     } finally {
       setUploadBusy(false);
     }
@@ -80,16 +76,15 @@ export default function Dashboard() {
   const graph = buildGraph({
     resumeVersion: data.currentResume?.id ?? 'demo',
     skills: data.currentResume?.skills ?? [],
-    projects: [],
-    experience: [],
-    education: [],
-    achievements: [],
+    projects: (data.currentResume?.projects ?? []).map((p) => ({ label: p.split(/\s[—–-]\s/)[0] ?? p, text: p })),
+    experience: (data.currentResume?.experience ?? []).map((e) => ({ label: e.split(/\s[—–-]\s|\(/)[0]?.trim() || e, text: e })),
+    education: data.currentResume?.education ?? [],
+    achievements: data.currentResume?.achievements ?? [],
   });
 
   return (
     <AppShell>
       <div className="mx-auto max-w-[960px] px-4 pb-10 pt-6 sm:px-6">
-        {!isFirebaseConfigured() && <SetupNotice section="dashboard data" />}
 
         <header className="settle">
           <h1 className="max-w-[24ch] font-montserrat text-[27px] font-bold leading-[1.08] tracking-[-0.02em] text-white sm:text-[34px]">
@@ -125,6 +120,7 @@ export default function Dashboard() {
                 data={data}
                 starting={starting}
                 onUpload={() => fileRef.current?.click()}
+                uploading={uploadBusy}
                 onStart={() => void startInterview(false)}
                 onResume={(id) => navigate(`/interviews/${id}`)}
               />
@@ -152,6 +148,7 @@ export default function Dashboard() {
                 </div>
               )}
               <WingsLedger data={data} />
+              {data.currentResume && (
               <section aria-label="Skill map" className="settle settle-2">
                 <button
                   type="button"
@@ -166,15 +163,20 @@ export default function Dashboard() {
                   {showGraph ? 'Put the skill map away' : 'Look at the skill map'}
                 </button>
                 {showGraph && (
-                  <div className="mt-3 h-80 overflow-hidden rounded-[14px] border border-border bg-surface">
+                  <div className="mt-3 h-[440px] overflow-hidden rounded-[14px] border border-border bg-surface">
                     <KnowledgeGraph
                       nodes={graph.nodes}
                       edges={graph.edges}
-                      onAction={(sel) => navigate(`/training?topicId=${encodeURIComponent(sel.topicId)}&action=${sel.action}`)}
+                      onAction={() =>
+                        navigate('/training-session', {
+                          state: { resumeSkills: data.currentResume?.skills ?? [] },
+                        })
+                      }
                     />
                   </div>
                 )}
               </section>
+              )}
             </div>
           )}
         </div>

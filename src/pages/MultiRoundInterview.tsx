@@ -64,7 +64,7 @@ export default function MultiRoundInterview() {
     <div className="min-h-screen bg-primary px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-3xl">
         <div className="mb-8 animate-fade-in-up">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-accent-soft">
+          <div className="eyebrow mb-1.5">
             Full interview
           </div>
           <h1 className="text-3xl font-bold text-white">Three rounds, one report</h1>
@@ -158,11 +158,11 @@ export default function MultiRoundInterview() {
         <Card className="mb-6 animate-fade-in-up">
           <h2 className="mb-3 text-sm font-semibold text-white">Before you start</h2>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <Requirement icon={<Mic size={14} />} label="Microphone" detail="Required — you answer out loud." />
+            <Requirement icon={<Mic size={14} />} label="Microphone" detail="Required. You answer out loud." />
             <Requirement
               icon={<Video size={14} />}
               label="Camera"
-              detail="Optional — enables expression analysis."
+              detail="Optional. Enables expression analysis."
             />
           </div>
         </Card>

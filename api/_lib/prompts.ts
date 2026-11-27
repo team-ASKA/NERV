@@ -8,9 +8,9 @@
  * the handlers' imports unchanged.
  */
 
-import type { ResumeContext } from '../../shared/interview';
+import type { ResumeContext } from '../../shared/interview.js';
 
-export { buildSystemPrompt, buildUserPrompt, fallbackReply } from '../../shared/interview';
+export { buildSystemPrompt, buildUserPrompt, fallbackReply } from '../../shared/interview.js';
 
 /** System prompt for the end-of-interview report. */
 export const SUMMARY_SYSTEM_PROMPT = `You are a senior technical recruiter and engineer writing a candidate's mock-interview report. Be professional, specific, and evidence-based: cite what the candidate actually said. Be honest about weaknesses but constructive. Output GitHub-flavored Markdown only, with these sections and nothing else:

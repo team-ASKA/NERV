@@ -134,7 +134,8 @@ export async function fetchNextQuestion(req: NextQuestionRequest, signal?: Abort
       return { message: '', round: req.round, isFollowUp, degraded: true, retryAfter };
     }
 
-    const data = (await res.json()) as NextQuestionResult;
+    const body = (await res.json()) as NextQuestionResult & { data?: NextQuestionResult };
+    const data = body.data ?? body;
     return {
       message: (data.message || '').trim(),
       round: data.round || req.round,

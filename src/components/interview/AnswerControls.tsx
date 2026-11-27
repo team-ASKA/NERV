@@ -22,7 +22,7 @@ const STATUS: Record<InterviewPhase, string> = {
   idle: 'Ready when you are.',
   connecting: 'Connecting to your interviewer…',
   speaking: 'Interviewer is speaking…',
-  listening: 'Listening — answer out loud.',
+  listening: 'Listening. Answer out loud.',
   transcribing: 'Transcribing your answer…',
   thinking: 'Interviewer is considering your answer…',
   ended: 'Round complete.',

@@ -92,7 +92,7 @@ function EmotionUnavailable({ compact = false }: { compact?: boolean }) {
     <EmptyState
       icon={<VideoOff size={22} />}
       title="Facial analysis didn't run for this session"
-      description="Composure metrics need camera access and a working connection to the expression service. Nothing was captured here, so there is nothing to report — these numbers are never estimated."
+      description="Composure needs camera access and a face in frame. Expression is read on your device. Nothing was captured here, so there is nothing to report. These numbers are never estimated."
     />
   );
 }
@@ -162,7 +162,7 @@ function QuestionBlock({ q, showRound }: { q: QuestionRecord; showRound?: boolea
       <p className="text-sm font-medium leading-relaxed text-white">{q.question}</p>
       {q.answer ? (
         <div className="rounded-xl border border-border bg-surface-raised/60 p-3">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="eyebrow mb-1">
             Your answer
           </p>
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted">{q.answer}</p>
@@ -290,9 +290,12 @@ const NERVSummary: React.FC = () => {
       if (isHistorical) {
         // A stored row carries no resume, so fetch the current one for the
         // skills view. Failure is fine — the rest of the report still renders.
-        let resume: ResumeData | null = null;
+        // Prefer the resume the session was pinned to; fall back to the
+        // current one for rows saved without a snapshot.
+        let resume: ResumeData | null =
+          ((state.interviewData as { resume_snapshot?: ResumeData | null } | null)?.resume_snapshot as ResumeData | null) ?? null;
         try {
-          if (currentUser) resume = await getResumeData(currentUser.uid);
+          if (!resume && currentUser) resume = await getResumeData(currentUser.uid);
         } catch (err) {
           logger.warn('[summary] resume fetch failed', (err as Error)?.message);
         }
@@ -448,7 +451,7 @@ const NERVSummary: React.FC = () => {
         />
         <StatTile
           label="Skill coverage"
-          value={report.skills.total > 0 ? `${report.skills.coverage}%` : '—'}
+          value={report.skills.total > 0 ? `${report.skills.coverage}%` : 'None'}
           icon={<Target size={16} />}
           hint={
             report.skills.total > 0
@@ -508,7 +511,7 @@ const NERVSummary: React.FC = () => {
               <SectionHeader
                 title="What to work on next"
                 eyebrow="Recommendations"
-                description="Derived from your answers, your resume and — where available — your measured composure."
+                description="Derived from your answers, your resume and, where available, your measured composure."
               />
               <ul className="mt-4 space-y-3">
                 {report.suggestions.map((s, i) => (
@@ -526,7 +529,7 @@ const NERVSummary: React.FC = () => {
               <SectionHeader
                 title="Resume strength"
                 eyebrow="Profile"
-                description="How complete your resume sections are — a structural check, not an ATS engine."
+                description="How complete your resume sections are. A structural check, not an ATS engine."
               />
               <div className="flex items-center gap-4">
                 <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
@@ -549,7 +552,7 @@ const NERVSummary: React.FC = () => {
                 </div>
                 <p className="text-sm leading-relaxed text-muted">
                   {report.resumeScore >= 80
-                    ? 'Well-rounded — every major section carries real content.'
+                    ? 'Well-rounded. Every major section carries real content.'
                     : report.resumeScore >= 60
                       ? 'Solid, with room to expand your projects and achievements.'
                       : 'Thin in places. Fuller experience and project sections will give an interviewer more to work with.'}
@@ -606,14 +609,14 @@ const NERVSummary: React.FC = () => {
                   <SectionHeader
                     title="Overall composure"
                     eyebrow="Facial expression analysis"
-                    description={`Averaged over the ${overall.samples} answer${overall.samples === 1 ? '' : 's'} where a reading was captured — out of ${report.totalQuestions} total.`}
+                    description={`Averaged over the ${overall.samples} answer${overall.samples === 1 ? '' : 's'} where a reading was captured, out of ${report.totalQuestions} total.`}
                   />
                   <BandBadge signal={overall} />
                 </div>
                 <div className="grid gap-6 md:grid-cols-2">
                   <SignalBars signal={overall} />
                   <div>
-                    <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="eyebrow mb-3">
                       Strongest expressions
                     </p>
                     <ShareList shares={overall.top} />
@@ -625,7 +628,7 @@ const NERVSummary: React.FC = () => {
                 <Card>
                   <SectionHeader
                     title="Composure over time"
-                    description="Gaps are answers where no reading was captured — they are left blank rather than estimated."
+                    description="Gaps are answers where no reading was captured. They are left blank rather than estimated."
                   />
                   <div className="mt-4">
                     <Suspense
@@ -684,7 +687,7 @@ const NERVSummary: React.FC = () => {
                 <SectionHeader
                   title="Skill coverage"
                   eyebrow={`${report.skills.covered.length} of ${report.skills.total} discussed`}
-                  description="Counted from your own answers only — a skill doesn't count just because the interviewer said it."
+                  description="Counted from your own answers only. A skill doesn't count just because the interviewer said it."
                 />
                 <ProgressBar
                   value={report.skills.coverage}

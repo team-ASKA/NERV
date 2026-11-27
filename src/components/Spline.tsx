@@ -28,13 +28,10 @@ export default function SplineComponent() {
 
   if (hasError) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-900/20 to-purple-900/20 rounded-lg">
+      <div className="w-full h-full flex items-center justify-center bg-primary">
         <div className="text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center">
-            <span className="text-2xl">🧠</span>
-          </div>
-          <h3 className="text-lg font-semibold text-white mb-2">AI-Powered Interview Platform</h3>
-          <p className="text-gray-400 text-sm">Advanced emotion analysis and interview simulation</p>
+                    <h1 className="font-montserrat text-4xl font-bold tracking-[-0.02em] text-white mb-3">Rehearse the interview before it counts.</h1>
+          <p className="text-calm text-base">Three spoken rounds grounded in your own resume, with an evidence-based report.</p>
         </div>
       </div>
     );
@@ -43,10 +40,10 @@ export default function SplineComponent() {
   return (
     <div className="w-full h-full relative">
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-blue-900/20 to-purple-900/20 rounded-lg">
+        <div className="absolute inset-0 flex items-center justify-center bg-primary">
           <div className="text-center">
-            <div className="animate-spin w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full mx-auto mb-4"></div>
-            <p className="text-white text-sm">Loading 3D Experience...</p>
+            <div className="animate-spin w-6 h-6 border-2 border-white/60 border-t-transparent rounded-full mx-auto mb-3"></div>
+            <p className="text-calm-faint text-sm">Loading…</p>
           </div>
         </div>
       )}

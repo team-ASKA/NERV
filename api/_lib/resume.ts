@@ -9,10 +9,10 @@
  * `ResumeContext`.
  */
 
-export * from '../../shared/resumeParse';
+export * from '../../shared/resumeParse.js';
 
-import type { ParsedResume } from '../../shared/resumeParse';
-import type { ResumeContext } from './session';
+import type { ParsedResume } from '../../shared/resumeParse.js';
+import type { ResumeContext } from './session.js';
 
 /** Widen a ParsedResume into the ResumeContext shape the engine consumes. */
 export function toResumeContext(parsed: ParsedResume, rawText?: string): ResumeContext {

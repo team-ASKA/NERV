@@ -1,6 +1,6 @@
 /** Addressable report: pending / failed+retry / ready / transcript-only. */
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../lib/apiClient';
 import { AppShell } from '../components/AppShell';
 import { Button, Card, EmptyState } from '../components/ui';
@@ -9,6 +9,7 @@ interface ReportState {
   report: {
     evaluation?: { summary?: string; nextStep?: string; recommendations?: string[]; unassessedTopics?: string[]; expressionNotes?: string[]; quotes?: Array<{ quote: string }> };
     summary_markdown?: string;
+    questions_data?: unknown;
   } | null;
   jobStatus: string;
   legacy?: boolean;
@@ -20,6 +21,7 @@ export default function ReportPage({ legacy }: { legacy?: boolean }) {
   const [state, setState] = useState<ReportState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const navigate = useNavigate();
 
   const load = useCallback(() => {
     if (!id) return;
@@ -32,6 +34,14 @@ export default function ReportPage({ legacy }: { legacy?: boolean }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // A full stored report (transcript + per-question signal) renders in the
+  // complete report view rather than this compact card.
+  useEffect(() => {
+    if (state?.report?.questions_data) {
+      navigate('/nerv-summary', { replace: true, state: { isHistorical: true, interviewData: state.report } });
+    }
+  }, [state, navigate]);
 
   useEffect(() => {
     if (state?.jobStatus !== 'queued' && state?.jobStatus !== 'running') return;
@@ -79,7 +89,7 @@ export default function ReportPage({ legacy }: { legacy?: boolean }) {
         {state?.report ? (
           <Card className="p-6 print:text-black">
             <h1 className="text-xl font-bold">Interview report</h1>
-            {state.legacy && <p className="text-xs text-white/50">Historical report — original context preserved as stored.</p>}
+            {state.legacy && <p className="text-xs text-white/50">Historical report. Original context preserved as stored.</p>}
             <p className="mt-3 whitespace-pre-wrap text-sm">
               {state.report.evaluation?.summary ?? state.report.summary_markdown ?? 'Transcript-only: the written evaluation is unavailable.'}
             </p>

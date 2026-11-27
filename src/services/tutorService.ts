@@ -84,7 +84,7 @@ export class TutorService {
       const retryAfter = retryAfterSeconds(res);
       if (retryAfter !== null) {
         logger.warn(`[tutor] rate limited; retry in ${retryAfter}s`);
-        return `Too many requests in a row — give it about ${retryAfter}s, then ask me again.`;
+        return `Too many requests in a row. Give it about ${retryAfter}s, then ask me again.`;
       }
 
       if (!res.ok) {
@@ -92,9 +92,16 @@ export class TutorService {
         throw new Error(`Tutor ${res.status}: ${detail.slice(0, 200)}`);
       }
 
-      const data = (await res.json()) as { reply?: string; degraded?: boolean };
+      // Current server wraps replies as { data: { text } }; older ones sent { reply }.
+      const body = (await res.json()) as {
+        reply?: string;
+        text?: string;
+        degraded?: boolean;
+        data?: { reply?: string; text?: string; degraded?: boolean };
+      };
+      const data = body.data ?? body;
       this.degraded = Boolean(data.degraded);
-      reply = (data.reply || '').trim();
+      reply = (data.reply || data.text || '').trim();
     } catch (err) {
       logger.warn('[tutor] request failed:', (err as Error)?.message);
       this.degraded = true;

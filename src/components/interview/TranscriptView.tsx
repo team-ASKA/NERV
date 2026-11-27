@@ -89,7 +89,7 @@ function Bubble({
             : 'rounded-tr-sm border-accent/30 bg-accent-muted text-white',
         )}
       >
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="eyebrow-sm mb-1">
           {isAi ? 'Interviewer' : 'You'}
         </div>
         <p className="whitespace-pre-wrap">

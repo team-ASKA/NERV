@@ -143,12 +143,12 @@ export default function DeviceCheckModal({
               <IntroRow
                 icon={<Mic size={18} className="text-accent-soft" />}
                 title="Microphone"
-                detail="Required — you answer every question out loud."
+                detail="Required. You answer every question out loud."
               />
               <IntroRow
                 icon={<Camera size={18} className="text-accent-soft" />}
                 title="Camera"
-                detail="Optional — enables expression analysis in your report."
+                detail="Optional. Enables expression analysis in your report."
               />
             </div>
           )}
@@ -164,7 +164,7 @@ export default function DeviceCheckModal({
                 )}
               >
                 {micState === 'idle' && 'Click below, then say a few words.'}
-                {micState === 'testing' && 'Speak now — we’re listening…'}
+                {micState === 'testing' && 'Speak now, we’re listening…'}
                 {micState === 'pass' && 'Microphone is working.'}
                 {micState === 'fail' && 'No audio detected. Check your mic permissions and try again.'}
               </p>
@@ -228,7 +228,7 @@ export default function DeviceCheckModal({
               {cameraState === 'pass' && <p className="text-sm text-success">Camera is working.</p>}
               {cameraState === 'fail' && (
                 <p className="text-sm text-warning">
-                  Camera unavailable — the interview still runs, without expression analysis.
+                  Camera unavailable. The interview still runs, without expression analysis.
                 </p>
               )}
             </div>
@@ -247,7 +247,7 @@ export default function DeviceCheckModal({
               </div>
               {micState !== 'pass' && (
                 <p className="text-xs text-muted-foreground">
-                  Your mic isn’t confirmed — you can still type your answers.
+                  Your mic isn’t confirmed. You can still type your answers.
                 </p>
               )}
             </div>

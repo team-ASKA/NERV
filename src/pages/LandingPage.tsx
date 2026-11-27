@@ -52,24 +52,26 @@ const LandingPage = () => {
         <div className="scale-[1.30] md:block hidden">
           <SplineComponent />
         </div>
-        <div className="md:hidden flex flex-col items-center justify-center h-full px-4 bg-black">
-          <h1 className="font-montserrat font-bold text-4xl text-center mb-8">
-            Master Your Interviews with
-            <span className="text-green"> AI-Powered</span> Practice
+        <div className="md:hidden flex flex-col items-center justify-center h-full px-4 bg-primary">
+          <h1 className="font-montserrat font-bold text-[34px] leading-[1.08] tracking-[-0.02em] text-center mb-4">
+            Rehearse the interview before it counts.
           </h1>
+          <p className="mb-8 max-w-[34ch] text-center text-[15px] leading-[1.5] text-calm">
+            Three spoken rounds grounded in your own resume, then a report built from what you said.
+          </p>
           <div className="flex flex-col items-center gap-4 w-full">
             <Link
               to="/signup"
               className="flex items-center justify-center w-full px-10 py-4 bg-white text-black rounded-lg hover:bg-black hover:text-white transition-colors font-semibold text-lg"
             >
-              Get Started
+              Get started
               <ArrowRight className="ml-2 h-5 w-5" />
             </Link>
             <Link
               to="/login"
               className="w-full text-center px-10 py-4 bg-secondary text-white rounded-lg hover:bg-white hover:text-black transition-colors font-semibold text-lg"
             >
-              Login
+              Sign in
             </Link>
           </div>
         </div>
@@ -195,7 +197,7 @@ const LandingPage = () => {
               Ready to Ace Your Next Interview?
             </h2>
             <p className="text-gray-300 text-lg max-w-2xl mx-auto mb-8">
-              Free to try. Your resume stays yours — export or delete your data any time in Settings.
+              Free to try. Your resume stays yours. Export or delete your data any time in Settings.
             </p>
             <motion.div
               whileHover={{ scale: 1.05 }}

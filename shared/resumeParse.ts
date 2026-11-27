@@ -230,11 +230,16 @@ export function regexExtract(text: string): ParsedResume {
     }
   }
 
+  const projects = bulletLines(byKind('projects'));
+  const experience = bulletLines(byKind('experience'));
   const achievements = bulletLines(byKind('achievements'));
-  // Quantified bullets anywhere in the document are achievements too.
+  // Quantified bullets anywhere else in the document are achievements too —
+  // but not lines already filed as a project or a role.
+  const filed = new Set([...projects, ...experience, ...achievements].map((l) => l.toLowerCase()));
   for (const line of text.split('\n')) {
     const clean = line.replace(BULLET, '').trim();
     if (clean.length < 12 || clean.length > 220) continue;
+    if (filed.has(clean.toLowerCase())) continue;
     if (/\b\d+(\.\d+)?\s?(%|x|k\b|\+)|\b(ranked|won|awarded|first place|runner[- ]up|top \d+)\b/i.test(clean)) {
       achievements.push(clean);
     }
@@ -254,9 +259,9 @@ export function regexExtract(text: string): ParsedResume {
     title: '',
     summary: byKind('summary').split('\n').filter(Boolean).slice(0, 3).join(' ').slice(0, 400),
     skills,
-    projects: bulletLines(byKind('projects')),
-    achievements,
-    experience: bulletLines(byKind('experience')),
+    projects,
+    achievements: mergeList(achievements),
+    experience,
     education,
   });
 }

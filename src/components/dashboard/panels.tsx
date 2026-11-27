@@ -36,12 +36,14 @@ export function DashboardNextAction({
   onStart,
   onResume,
   starting,
+  uploading = false,
 }: {
   data: DashboardData;
   onUpload: () => void;
   onStart: () => void;
   onResume: (id: string) => void;
   starting: boolean;
+  uploading?: boolean;
 }) {
   if (data.activeSession) {
     return (
@@ -58,6 +60,12 @@ export function DashboardNextAction({
         <Button size="lg" onClick={() => onResume(data.activeSession!.id)} rightIcon={<ArrowRight className="h-4 w-4" />}>
           Resume interview
         </Button>
+        <Button size="lg" variant="outline" onClick={onStart} loading={starting}>
+          Start a new one
+        </Button>
+        <Button size="lg" variant="ghost" onClick={onUpload} loading={uploading} disabled={uploading}>
+          {uploading ? 'Reading resume' : 'Upload resume'}
+        </Button>
       </StageShell>
     );
   }
@@ -68,8 +76,8 @@ export function DashboardNextAction({
         title="Upload your resume to begin"
         body="Every question is grounded in your experience. Up to 30 minutes. Rounds may finish earlier."
       >
-        <Button size="lg" onClick={onUpload} rightIcon={<ArrowRight className="h-4 w-4" />}>
-          Upload resume
+        <Button size="lg" onClick={onUpload} loading={uploading} disabled={uploading} rightIcon={<ArrowRight className="h-4 w-4" />}>
+          {uploading ? 'Reading resume' : 'Upload resume'}
         </Button>
         <Button size="lg" variant="outline" onClick={onStart} disabled={starting}>
           General interview
@@ -105,6 +113,9 @@ export function DashboardNextAction({
       <Button size="lg" onClick={onStart} loading={starting} rightIcon={<ArrowRight className="h-4 w-4" />}>
         {starting ? 'Starting' : 'Start interview'}
       </Button>
+      <Button size="lg" variant="outline" onClick={onUpload} loading={uploading} disabled={uploading || starting}>
+        {uploading ? 'Reading resume' : 'Replace resume'}
+      </Button>
     </StageShell>
   );
 }
@@ -127,10 +138,11 @@ function WingRow({
   );
 }
 
-function WingLink({ to, children }: { to: string; children: React.ReactNode }) {
+function WingLink({ to, state, children }: { to: string; state?: Record<string, unknown>; children: React.ReactNode }) {
   return (
     <Link
       to={to}
+      state={state}
       className="inline-flex items-center gap-1 text-[14px] font-bold text-white transition-colors hover:text-calm"
     >
       {children}
@@ -151,7 +163,7 @@ export function WingsLedger({ data }: { data: DashboardData }) {
       {r && (
         <WingRow
           label="Resume"
-          action={<WingLink to="/settings#resume">Replace</WingLink>}
+          action={<WingLink to="/settings#resume">Review</WingLink>}
         >
           <p className="truncate font-medium text-white">{r.name || 'Your resume'}</p>
           <p className="truncate text-[14px] text-calm">{r.skills.slice(0, 5).join('  ·  ') || 'No skills extracted yet'}</p>
@@ -190,7 +202,7 @@ export function WingsLedger({ data }: { data: DashboardData }) {
         <WingRow
           label="Practice"
           action={
-            <WingLink to={`/training?topicId=${encodeURIComponent(practice.topicId)}&action=explain`}>
+            <WingLink to="/training-session" state={{ resumeSkills: data.currentResume?.skills ?? [] }}>
               Practise
             </WingLink>
           }

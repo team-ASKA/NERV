@@ -16,7 +16,7 @@ type LoginFormData = {
 };
 
 const Login = () => {
-  const { login } = useAuth();
+  const { login, localAccounts } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const returnTo = safeReturnTo(params.get('returnTo'));
@@ -48,10 +48,16 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-black">
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:px-8 bg-primary">
+      <Link to="/" className="mb-6 font-montserrat text-[22px] font-bold tracking-[-0.02em] text-white">NERV</Link>
       <div className="max-w-md w-full">
-        <div className="bg-black/80 p-8 rounded-xl shadow-2xl border border-white/10">
-          <h2 className="text-3xl font-bold text-center mb-8">Welcome Back</h2>
+        <div className="stage p-8 rounded-[14px] border border-border">
+          <h1 className="font-montserrat text-[28px] font-bold tracking-[-0.02em] text-center mb-8">Welcome back</h1>
+          {localAccounts && (
+            <p className="-mt-5 mb-6 text-center text-sm text-gray-400">
+              Local account mode: sign in with any email. Your data stays on this machine.
+            </p>
+          )}
           {error && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/50 rounded-lg flex items-center gap-3 text-red-500">
               <AlertCircle className="h-5 w-5" />
@@ -115,16 +121,18 @@ const Login = () => {
                   type="checkbox"
                   {...register('remember')}
                   defaultChecked
-                  className="rounded-sm bg-transparent border-white/30 text-white focus:ring-white"
+                  className="h-4 w-4 rounded-sm accent-white"
                 />
                 <span className="ml-2 text-sm text-gray-400">Remember me</span>
               </label>
-              <Link
-                to="/forgot-password"
-                className="text-sm text-white hover:text-gray-300 underline transition-colors"
-              >
-                Forgot password?
-              </Link>
+              {!localAccounts && (
+                <Link
+                  to="/forgot-password"
+                  className="text-sm text-white hover:text-gray-300 underline transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              )}
             </div>
 
             <button
@@ -132,14 +140,14 @@ const Login = () => {
               disabled={loading}
               className="w-full py-3 px-4 bg-white text-black rounded-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Signing In...' : 'Sign In'}
+              {loading ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
 
           <p className="mt-8 text-center text-sm text-gray-400">
             Don't have an account?{' '}
             <Link to="/signup" className="text-white hover:text-gray-300 underline transition-colors">
-              Sign up here
+              Create an account
             </Link>
           </p>
         </div>

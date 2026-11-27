@@ -60,7 +60,7 @@ export default function HRRound() {
         title: 'HR / behavioural round',
         description: missing
           ? 'No parsed resume was found, so the interviewer will ask standard behavioural questions.'
-          : 'Motivation, teamwork and communication — grounded in the experience on your resume.',
+          : 'Motivation, teamwork and communication, grounded in the experience on your resume.',
         bullets: [
           'Answer with concrete situations rather than general statements.',
           'Structure matters here: situation, what you did, what happened.',

@@ -21,6 +21,10 @@ export interface ResumeSnapshot {
   skills: string[];
   projects: string[];
   experience: string[];
+  title?: string;
+  summary?: string;
+  achievements?: string[];
+  education?: string[];
 }
 
 export interface InterviewTurn {

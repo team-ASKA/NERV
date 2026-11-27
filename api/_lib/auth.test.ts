@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // Production must refuse ALLOW_UNVERIFIED_AUTH: the guard lives in auth.ts
 // unverifiedUser() (early return in production). This test pins the invariant
 // at the config level too.
-import { assertProductionSafe, serverConfig } from './config';
+import { assertProductionSafe, serverConfig } from './config.js';
 
 describe('auth production invariant', () => {
   it('refuses unverified auth and demo mode in production', () => {

@@ -220,7 +220,7 @@ function buildSuggestions(input: {
 
   if (skills.gaps.length > 0) {
     out.push(
-      `Work ${skills.gaps.slice(0, 3).join(', ')} into your answers — ${
+      `Work ${skills.gaps.slice(0, 3).join(', ')} into your answers: ${
         skills.gaps.length === 1 ? 'it is' : 'they are'
       } on your resume but never came up in what you said.`,
     );
@@ -229,7 +229,7 @@ function buildSuggestions(input: {
     out.push('Prepare one concrete story per major skill so you can reach for evidence instead of describing tools.');
   }
   if (unanswered > 0) {
-    out.push(`${unanswered} question${unanswered === 1 ? '' : 's'} went unanswered — practise starting with a one-line summary, then the detail.`);
+    out.push(`${unanswered} question${unanswered === 1 ? '' : 's'} went unanswered. Practise starting with a one-line summary, then the detail.`);
   }
   if (resumeScore < 70) {
     out.push('Strengthen the resume itself: quantified achievements and a fuller projects section are what recruiters scan for.');
@@ -239,7 +239,7 @@ function buildSuggestions(input: {
     .filter((r): r is RoundRecord & { signal: AggregateSignal } => r.signal !== null)
     .sort((a, b) => a.signal.confidence - b.signal.confidence)[0];
   if (weakest && weakest.signal.confidence < 55) {
-    out.push(`Composure dipped most in the ${weakest.label.toLowerCase()} round — rehearse that format aloud until the structure is automatic.`);
+    out.push(`Composure dipped most in the ${weakest.label.toLowerCase()} round. Rehearse that format aloud until the structure is automatic.`);
   }
   if (overall && overall.nervousness >= 30) {
     out.push('Nervousness read high throughout. Slow your opening sentence and pause before answering; it buys thinking time and reads as control.');
@@ -327,7 +327,7 @@ export function buildReport(state: Partial<SummaryNavState> | null | undefined):
       messages,
       questions,
       questionCount: questions.length,
-      durationMinutes: perRoundMinutes,
+      durationMinutes: s.roundMinutes?.[round] ?? perRoundMinutes,
       signal: averageSignals(questions.map((q) => q.signal)),
     };
   });

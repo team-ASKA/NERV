@@ -6,13 +6,24 @@ import { getStorage } from 'firebase/storage';
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
+/**
+ * Vite only substitutes env values where the code literally reads
+ * `import.meta.env.NAME`. Reading through an alias (`const meta = import.meta`)
+ * yields nothing in dev or in production builds, so every value is listed
+ * here statically, once.
+ */
+const ENV: Record<string, string | undefined> = {
+  VITE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY,
+  VITE_FIREBASE_AUTH_DOMAIN: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  VITE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  VITE_FIREBASE_STORAGE_BUCKET: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  VITE_FIREBASE_MESSAGING_SENDER_ID: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  VITE_FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
+  VITE_FIREBASE_MEASUREMENT_ID: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+};
+
 function readEnv(key: string): string {
-  try {
-    const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
-    return meta.env?.[key] ?? '';
-  } catch {
-    return '';
-  }
+  return (ENV[key] ?? '').trim();
 }
 
 export function isFirebaseConfigured(): boolean {

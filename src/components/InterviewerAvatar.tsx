@@ -117,7 +117,7 @@ export function InterviewerAvatar({
                         isUserSpeaking ? 'bg-blue-400 animate-pulse' : 'bg-gray-400'
                     }`}
                 />
-                <span className="text-[9px] text-gray-300 font-medium uppercase tracking-wider">
+                <span className="eyebrow-sm text-white/80">
                     {isAvatarSpeaking ? 'Avatar Speaking' : isUserSpeaking ? 'Listening...' : 'Idle'}
                 </span>
             </div>

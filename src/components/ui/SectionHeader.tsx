@@ -15,7 +15,7 @@ export function SectionHeader({ title, description, eyebrow, actions, className 
     <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div>
         {eyebrow && (
-          <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-accent-soft">{eyebrow}</div>
+          <div className="eyebrow mb-1.5">{eyebrow}</div>
         )}
         <h2 className="text-2xl font-bold text-white">{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}

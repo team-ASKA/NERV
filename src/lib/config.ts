@@ -2,13 +2,20 @@
 
 export type DemoMode = 'off' | 'mock';
 
+/**
+ * Vite only substitutes env values where the code literally reads
+ * `import.meta.env.NAME`. Reading through an alias (`const meta = import.meta`)
+ * yields nothing in dev or in production builds, so every value is listed
+ * here statically, once.
+ */
+const ENV: Record<string, string | undefined> = {
+  VITE_DEMO_MODE: import.meta.env.VITE_DEMO_MODE,
+  VITE_API_URL: import.meta.env.VITE_API_URL,
+  VITE_EMOTION_PROVIDER: import.meta.env.VITE_EMOTION_PROVIDER,
+};
+
 function env(key: string): string {
-  try {
-    const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
-    return (meta.env?.[key] ?? '').trim();
-  } catch {
-    return '';
-  }
+  return (ENV[key] ?? '').trim();
 }
 
 export const appConfig = {
@@ -23,7 +30,7 @@ export const appConfig = {
   },
   get isProduction(): boolean {
     try {
-      return (import.meta as unknown as { env?: Record<string, unknown> }).env?.PROD === true;
+      return import.meta.env.PROD === true;
     } catch {
       return false;
     }
