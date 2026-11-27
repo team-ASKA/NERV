@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../_lib/auth';
-import { enforce } from '../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../_lib/respond';
-import { hasSupabase, admin } from '../_lib/supabaseAdmin';
-import { isRecord } from '../../shared/api';
+import { requireUser } from '../_lib/auth.js';
+import { enforce } from '../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../_lib/respond.js';
+import { hasSupabase, admin } from '../_lib/supabaseAdmin.js';
+import { isRecord } from '../../shared/api.js';
 
 function validPreferences(p: unknown): p is Record<string, unknown> {
   if (!isRecord(p)) return false;

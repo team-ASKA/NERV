@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../../_lib/auth';
-import { enforce } from '../../../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../../../_lib/respond';
-import { hasSupabase, admin } from '../../../_lib/supabaseAdmin';
-import { reportDbKey } from '../../../../shared/queueIds';
+import { requireUser } from '../../../_lib/auth.js';
+import { enforce } from '../../../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../../../_lib/respond.js';
+import { hasSupabase, admin } from '../../../_lib/supabaseAdmin.js';
+import { reportDbKey } from '../../../../shared/queueIds.js';
 
 /** POST /api/reports/:sessionId/retry — new bounded attempt, no duplicate row. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {

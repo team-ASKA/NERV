@@ -1,6 +1,6 @@
 /** Shared response envelope: { data, requestId } / { error, requestId }. */
 import type { VercelResponse } from '@vercel/node';
-import { newRequestId, type ApiErrorCode } from '../../shared/api';
+import { newRequestId, type ApiErrorCode } from '../../shared/api.js';
 
 const STATUS: Record<ApiErrorCode, number> = {
   validation: 400,

@@ -1,10 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../../_lib/auth';
-import { enforce } from '../../../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../../../_lib/respond';
-import { hasSupabase, admin } from '../../../_lib/supabaseAdmin';
-import { reportBullId, reportDbKey } from '../../../../shared/queueIds';
-import { isUuid } from '../../../../shared/api';
+import { requireUser } from '../../../_lib/auth.js';
+import { enforce } from '../../../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../../../_lib/respond.js';
+import { hasSupabase, admin } from '../../../_lib/supabaseAdmin.js';
+import { reportBullId, reportDbKey } from '../../../../shared/queueIds.js';
+import { isUuid } from '../../../../shared/api.js';
 
 /**
  * POST /api/sessions/:id/finalize — complete once, queue exactly one report.

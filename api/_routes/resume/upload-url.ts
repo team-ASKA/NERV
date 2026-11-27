@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
-import { RESUME_BUCKET, admin, hasSupabase, resumePath } from '../../_lib/supabaseAdmin';
-import { isSha256Hex, validateUpload } from '../../../shared/ingestion';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
+import { RESUME_BUCKET, admin, hasSupabase, resumePath } from '../../_lib/supabaseAdmin.js';
+import { isSha256Hex, validateUpload } from '../../../shared/ingestion.js';
 
 /**
  * Mint a one-shot signed URL the browser uploads the PDF to directly.

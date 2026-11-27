@@ -14,7 +14,7 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { localClient } from './localDb';
+import { localClient } from './localDb.js';
 
 export const RESUME_BUCKET = process.env.RESUME_BUCKET ?? 'resumes';
 

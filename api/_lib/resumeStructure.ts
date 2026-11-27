@@ -7,8 +7,8 @@
  * (`inlineIngest`) used when no queue/worker is deployed.
  */
 
-import { completeReply, hasAnyProvider } from './llm';
-import { chunkResume, mergeParsed, regexExtract, type ParsedResume } from './resume';
+import { completeReply, hasAnyProvider } from './llm.js';
+import { chunkResume, mergeParsed, regexExtract, type ParsedResume } from './resume.js';
 
 export const STRUCTURE_SYSTEM = `You extract structured data from one section of a resume. Output ONLY a single minified JSON object, no prose, no code fences. Use this exact shape:
 {"name":string,"title":string,"summary":string,"skills":string[],"projects":string[],"achievements":string[],"experience":string[],"education":string[]}

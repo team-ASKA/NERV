@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { hasAnyProvider } from '../../_lib/llm';
-import { parseResumeChunk as parseChunk } from '../../_lib/resumeStructure';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
+import { hasAnyProvider } from '../../_lib/llm.js';
+import { parseResumeChunk as parseChunk } from '../../_lib/resumeStructure.js';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
 import {
   chunkResume,
   isEmptyParse,
@@ -10,7 +10,7 @@ import {
   regexExtract,
   toResumeContext,
   type ParsedResume,
-} from '../../_lib/resume';
+} from '../../_lib/resume.js';
 
 /**
  * Server-side resume parser. The client sends text extracted from the PDF; we

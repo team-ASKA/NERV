@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../_lib/auth';
-import { enforce } from '../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../_lib/respond';
-import { serverConfig } from '../_lib/config';
+import { requireUser } from '../_lib/auth.js';
+import { enforce } from '../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../_lib/respond.js';
+import { serverConfig } from '../_lib/config.js';
 
 /**
  * Sarvam STT proxy. Bounded input (4.5MB base64 ≈ 90s mono 16k PCM), explicit

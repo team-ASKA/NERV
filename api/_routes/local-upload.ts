@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { consumeUploadToken, writeLocalObject } from '../_lib/localDb';
-import { isLocalData } from '../_lib/supabaseAdmin';
-import { MAX_UPLOAD_BYTES } from '../../shared/ingestion';
+import { consumeUploadToken, writeLocalObject } from '../_lib/localDb.js';
+import { isLocalData } from '../_lib/supabaseAdmin.js';
+import { MAX_UPLOAD_BYTES } from '../../shared/ingestion.js';
 
 /**
  * PUT /api/local-upload?token= — the local backend's stand-in for a Supabase

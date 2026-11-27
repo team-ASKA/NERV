@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyRounds, totalElapsedMs, formatEvent, type InterviewEvent } from './session';
+import { emptyRounds, totalElapsedMs, formatEvent, type InterviewEvent } from './session.js';
 
 describe('session contracts', () => {
   it('emptyRounds covers all three rounds', () => {

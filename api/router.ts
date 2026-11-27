@@ -9,7 +9,7 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { ROUTES, type Handler } from './_routes/table';
+import { ROUTES, type Handler } from './_routes/table.js';
 
 /** Static segments win over parameters; on a tie, the earlier table entry. */
 function score(segments: string[]): number {

@@ -1,11 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../_lib/auth';
-import { enforce } from '../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../_lib/respond';
-import { hasSupabase } from '../_lib/supabaseAdmin';
-import { createSession } from '../_lib/sessions';
-import { isUuid } from '../../shared/api';
-import type { InterviewSession } from '../../shared/session';
+import { requireUser } from '../_lib/auth.js';
+import { enforce } from '../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../_lib/respond.js';
+import { hasSupabase } from '../_lib/supabaseAdmin.js';
+import { createSession } from '../_lib/sessions.js';
+import { isUuid } from '../../shared/api.js';
+import type { InterviewSession } from '../../shared/session.js';
 
 /** POST /api/sessions — create an owned session pinned to a resume snapshot. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return fail(res, 'validation', 'Choose a resume or start an explicit general interview.');
     }
     try {
-      const { admin } = await import('../_lib/supabaseAdmin');
+      const { admin } = await import('../_lib/supabaseAdmin.js');
       const { data } = await admin()
         .from('resumes')
         .select('id,content_hash,resume_data')

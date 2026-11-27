@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../_lib/auth';
-import { enforce } from '../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../_lib/respond';
-import { hasSupabase, admin } from '../_lib/supabaseAdmin';
+import { requireUser } from '../_lib/auth.js';
+import { enforce } from '../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../_lib/respond.js';
+import { hasSupabase, admin } from '../_lib/supabaseAdmin.js';
 
 /**
  * GET /api/account — owned export (profiles/resumes/sessions/reports/training).

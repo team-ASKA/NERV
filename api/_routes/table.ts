@@ -7,32 +7,32 @@
  * api/_routes/ (underscore folders are not deployed as functions).
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import h0 from './account';
-import h1 from './capabilities';
-import h2 from './dashboard';
-import h3 from './emotion/token';
-import h4 from './history';
-import h5 from './interview/next';
-import h6 from './interview/openers';
-import h7 from './local-upload';
-import h8 from './profile';
-import h9 from './reports/[id]';
-import h10 from './reports/[id]/retry';
-import h11 from './resume/[id]';
-import h12 from './resume/current';
-import h13 from './resume/ingest';
-import h14 from './resume/job/[id]';
-import h15 from './resume/parse';
-import h16 from './resume/upload-url';
-import h17 from './sessions';
-import h18 from './sessions/[id]';
-import h19 from './sessions/[id]/finalize';
-import h20 from './sessions/[id]/round';
-import h21 from './stt';
-import h22 from './summary';
-import h23 from './training';
-import h24 from './tts';
-import h25 from './tutor';
+import h0 from './account.js';
+import h1 from './capabilities.js';
+import h2 from './dashboard.js';
+import h3 from './emotion/token.js';
+import h4 from './history.js';
+import h5 from './interview/next.js';
+import h6 from './interview/openers.js';
+import h7 from './local-upload.js';
+import h8 from './profile.js';
+import h9 from './reports/[id].js';
+import h10 from './reports/[id]/retry.js';
+import h11 from './resume/[id].js';
+import h12 from './resume/current.js';
+import h13 from './resume/ingest.js';
+import h14 from './resume/job/[id].js';
+import h15 from './resume/parse.js';
+import h16 from './resume/upload-url.js';
+import h17 from './sessions.js';
+import h18 from './sessions/[id].js';
+import h19 from './sessions/[id]/finalize.js';
+import h20 from './sessions/[id]/round.js';
+import h21 from './stt.js';
+import h22 from './summary.js';
+import h23 from './training.js';
+import h24 from './tts.js';
+import h25 from './tutor.js';
 
 export type Handler = (req: VercelRequest, res: VercelResponse) => unknown;
 

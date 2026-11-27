@@ -1,16 +1,16 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
-import { enqueueResumeIngest, hasQueue, resumeJobState, retryResumeJob } from '../../_lib/queue';
-import { bullJobId, resumeDbKey } from '../../../shared/queueIds';
-import { RESUME_BUCKET, admin, hasSupabase, resumePath } from '../../_lib/supabaseAdmin';
-import { runInlineIngest } from '../../_lib/inlineIngest';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
+import { enqueueResumeIngest, hasQueue, resumeJobState, retryResumeJob } from '../../_lib/queue.js';
+import { bullJobId, resumeDbKey } from '../../../shared/queueIds.js';
+import { RESUME_BUCKET, admin, hasSupabase, resumePath } from '../../_lib/supabaseAdmin.js';
+import { runInlineIngest } from '../../_lib/inlineIngest.js';
 import {
   isSha256Hex,
   validateUpload,
   type IngestResponse,
   type ResumeJobStatus,
-} from '../../../shared/ingestion';
+} from '../../../shared/ingestion.js';
 
 /**
  * Claim an ingestion job for an already-uploaded PDF and push it to the queue.

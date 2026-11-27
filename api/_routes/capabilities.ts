@@ -1,10 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { ok, methodNotAllowed } from '../_lib/respond';
-import { serverConfig } from '../_lib/config';
-import { dataBackend, hasSupabase } from '../_lib/supabaseAdmin';
-import { hasQueue } from '../_lib/queue';
-import { localAuthAllowed } from '../_lib/auth';
-import { providerInfo } from '../_lib/llm';
+import { ok, methodNotAllowed } from '../_lib/respond.js';
+import { serverConfig } from '../_lib/config.js';
+import { dataBackend, hasSupabase } from '../_lib/supabaseAdmin.js';
+import { hasQueue } from '../_lib/queue.js';
+import { localAuthAllowed } from '../_lib/auth.js';
+import { providerInfo } from '../_lib/llm.js';
 
 /** Nonsecret capability booleans + reason codes. No credential details. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {

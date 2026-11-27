@@ -26,7 +26,7 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { hasRedis, redis } from './redis';
+import { hasRedis, redis } from './redis.js';
 
 /** A budget: at most `limit` requests per `windowMs`. */
 export interface Window {

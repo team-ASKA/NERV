@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { coerceResume, type TranscriptTurn } from '../_lib/session';
-import { SUMMARY_SYSTEM_PROMPT } from '../_lib/prompts';
-import { completeReply, hasAnyProvider } from '../_lib/llm';
-import { requireUser } from '../_lib/auth';
-import { enforce } from '../_lib/rateLimit';
+import { coerceResume, type TranscriptTurn } from '../_lib/session.js';
+import { SUMMARY_SYSTEM_PROMPT } from '../_lib/prompts.js';
+import { completeReply, hasAnyProvider } from '../_lib/llm.js';
+import { requireUser } from '../_lib/auth.js';
+import { enforce } from '../_lib/rateLimit.js';
 
 /**
  * End-of-interview report generator. Uses the shared LLM layer (Groq → Gemini)

@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../../_lib/auth';
-import { enforce } from '../../../_lib/rateLimit';
-import { admin, hasSupabase } from '../../../_lib/supabaseAdmin';
-import { nextPollDelay, type ExtractionStrategy, type JobStatusResponse, type ResumeJobStatus } from '../../../../shared/ingestion';
-import { coerceParsed, isEmptyParse } from '../../../../shared/resumeParse';
+import { requireUser } from '../../../_lib/auth.js';
+import { enforce } from '../../../_lib/rateLimit.js';
+import { admin, hasSupabase } from '../../../_lib/supabaseAdmin.js';
+import { nextPollDelay, type ExtractionStrategy, type JobStatusResponse, type ResumeJobStatus } from '../../../../shared/ingestion.js';
+import { coerceParsed, isEmptyParse } from '../../../../shared/resumeParse.js';
 
 /**
  * Poll one ingestion job.

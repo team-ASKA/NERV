@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../../_lib/respond';
-import { hasSupabase } from '../../_lib/supabaseAdmin';
-import { getSession } from '../../_lib/sessions';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../../_lib/respond.js';
+import { hasSupabase } from '../../_lib/supabaseAdmin.js';
+import { getSession } from '../../_lib/sessions.js';
 
 /** GET /api/sessions/:id — compact recoverable session. Ownership → 404. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {

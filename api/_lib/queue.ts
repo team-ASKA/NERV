@@ -17,9 +17,9 @@ import {
   QUEUE_RESUME_INGEST,
   RESUME_JOB_OPTIONS,
   type ResumeIngestJob,
-} from '../../shared/ingestion';
-import { hasRedis, redis } from './redis';
-import { isLocalData } from './supabaseAdmin';
+} from '../../shared/ingestion.js';
+import { hasRedis, redis } from './redis.js';
+import { isLocalData } from './supabaseAdmin.js';
 
 let ingest: Queue<ResumeIngestJob> | null = null;
 

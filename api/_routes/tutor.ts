@@ -1,10 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { completeReply, hasAnyProvider } from '../_lib/llm';
-import { buildTutorSystemPrompt, TUTOR_UNAVAILABLE_REPLY, type TutorContext } from '../_lib/prompts';
-import { sanitizeText } from '../_lib/session';
-import { requireUser } from '../_lib/auth';
-import { enforce } from '../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../_lib/respond';
+import { completeReply, hasAnyProvider } from '../_lib/llm.js';
+import { buildTutorSystemPrompt, TUTOR_UNAVAILABLE_REPLY, type TutorContext } from '../_lib/prompts.js';
+import { sanitizeText } from '../_lib/session.js';
+import { requireUser } from '../_lib/auth.js';
+import { enforce } from '../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../_lib/respond.js';
 
 /**
  * Training tutor with typed actions: explain/quiz/flashcards/deep-dive.

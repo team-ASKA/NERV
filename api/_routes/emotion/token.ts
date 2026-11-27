@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
 
 /**
  * Mints a short-lived Hume access token via OAuth2 client-credentials so the

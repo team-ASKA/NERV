@@ -12,10 +12,10 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { admin, RESUME_BUCKET } from './supabaseAdmin';
-import { countWords, isEmptyParse } from './resume';
-import { structureResumeText } from './resumeStructure';
-import { MAX_PDF_PAGES, SCANNED_WORD_FLOOR } from '../../shared/ingestion';
+import { admin, RESUME_BUCKET } from './supabaseAdmin.js';
+import { countWords, isEmptyParse } from './resume.js';
+import { structureResumeText } from './resumeStructure.js';
+import { MAX_PDF_PAGES, SCANNED_WORD_FLOOR } from '../../shared/ingestion.js';
 
 const MAX_STORED_RAW = 40_000;
 const running = new Set<string>();

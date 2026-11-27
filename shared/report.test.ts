@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateReport, quotesMatchTurns, type StructuredReport } from './report';
+import { validateReport, quotesMatchTurns, type StructuredReport } from './report.js';
 
 const base: StructuredReport = {
   schemaVersion: 1,

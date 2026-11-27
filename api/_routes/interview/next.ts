@@ -5,14 +5,14 @@ import {
   trimTranscript,
   type InterviewNextRequest,
   type Round,
-} from '../../_lib/session';
-import { buildSystemPrompt, buildUserPrompt, fallbackReply } from '../../_lib/prompts';
-import { completeReply, hasAnyProvider, providerInfo, streamReply } from '../../_lib/llm';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
-import { fail, ok } from '../../_lib/respond';
-import { formatEvent, type InterviewEvent } from '../../../shared/session';
-import { isUuid } from '../../../shared/api';
+} from '../../_lib/session.js';
+import { buildSystemPrompt, buildUserPrompt, fallbackReply } from '../../_lib/prompts.js';
+import { completeReply, hasAnyProvider, providerInfo, streamReply } from '../../_lib/llm.js';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
+import { fail, ok } from '../../_lib/respond.js';
+import { formatEvent, type InterviewEvent } from '../../../shared/session.js';
+import { isUuid } from '../../../shared/api.js';
 
 const VALID_ROUNDS: Round[] = ['technical', 'core', 'hr'];
 
@@ -108,7 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   async function commitQuestion(text: string): Promise<number | null> {
     if (!sessionId) return expectedRevision;
     try {
-      const { admin } = await import('../../_lib/supabaseAdmin');
+      const { admin } = await import('../../_lib/supabaseAdmin.js');
       const db = admin();
       const { data: sess } = await db
         .from('interview_sessions')

@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
-import { admin, hasSupabase } from '../../_lib/supabaseAdmin';
-import { ROUNDS } from '../../../shared/interview';
-import type { PrimedOpeners } from '../../../shared/simulation';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
+import { admin, hasSupabase } from '../../_lib/supabaseAdmin.js';
+import { ROUNDS } from '../../../shared/interview.js';
+import type { PrimedOpeners } from '../../../shared/simulation.js';
 
 /**
  * Primed opening questions for this candidate's resume.

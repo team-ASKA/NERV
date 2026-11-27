@@ -26,7 +26,8 @@
     "check:bundle": "node scripts/check-bundle.mjs",
     "check:keys": "node scripts/check-keys.mjs",
     "check:pipeline": "node scripts/check-pipeline.mjs",
-    "db:setup-sql": "node scripts/build-supabase-setup.mjs"
+    "db:setup-sql": "node scripts/build-supabase-setup.mjs",
+    "check:api-runtime": "node scripts/check-api-runtime.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",

@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../../_lib/auth';
-import { enforce } from '../../_lib/rateLimit';
-import { fail, ok, methodNotAllowed } from '../../_lib/respond';
-import { hasSupabase, admin } from '../../_lib/supabaseAdmin';
-import { isStringArray, isUuid } from '../../../shared/api';
+import { requireUser } from '../../_lib/auth.js';
+import { enforce } from '../../_lib/rateLimit.js';
+import { fail, ok, methodNotAllowed } from '../../_lib/respond.js';
+import { hasSupabase, admin } from '../../_lib/supabaseAdmin.js';
+import { isStringArray, isUuid } from '../../../shared/api.js';
 
 /**
  * PATCH /api/resume/:id — reviewed facts create a new version; the current
