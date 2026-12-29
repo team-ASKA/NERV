@@ -77,7 +77,7 @@ function open(o: { over?: Partial<AiConfig>; rpm?: Partial<AiConfig['rpm']>; spe
   const told: string[] = [];
   const used: Array<[string, number]> = [];
   const log = { warn: () => undefined } as unknown as FastifyBaseLogger;
-  const voices = { hr: { name: 'Kajal', engine: 'neural' }, captain: { name: 'Arjun', engine: 'generative' }, chief: { name: 'Brian', engine: 'neural' } };
+  const voices = { hr: { name: 'Kajal', engine: 'neural' }, captain: { name: 'Arjun', engine: 'generative' }, chief: { name: 'Kiara', engine: 'generative' } };
   const usage = { add: (_: unknown, what: string, n: number) => used.push([what, n]), over: () => o.spent ?? false } as unknown as Usage;
   const speech = new AmazonSpeech({ awsRegion: 'ap-southeast-2', voices, ...o.over } as AiConfig, new Gate((o.rpm ?? {}) as AiConfig['rpm']), usage, log, (_, m) => told.push(m));
   const say = async (manner?: Manner, by?: Panelist, text = 'Good.') => {

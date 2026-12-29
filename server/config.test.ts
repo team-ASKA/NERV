@@ -42,9 +42,9 @@ describe('settings of a live site', () => {
   });
 
   it('name the models and voices, and take others', () => {
-    expect(loadConfig(LIVE).ai).toMatchObject({ awsRegion: 'ap-southeast-2', bedrockLiveModel: 'openai.gpt-oss-120b', voices: { hr: { name: 'Kajal', engine: 'neural' }, captain: { name: 'Arjun', engine: 'generative' } }, dailyLimit: 1_000 });
+    expect(loadConfig(LIVE).ai).toMatchObject({ awsRegion: 'ap-southeast-2', bedrockLiveModel: 'openai.gpt-oss-120b', voices: { hr: { name: 'Kajal', engine: 'neural' }, captain: { name: 'Arjun', engine: 'generative' }, chief: { name: 'Kiara', engine: 'generative' } }, dailyLimit: 1_000 });
     expect(loadConfig({ ...LIVE, BEDROCK_LIVE_MODEL: 'global.openai.gpt-6-luna', POLLY_VOICE: 'Kiara:generative', AI_DAILY_LIMIT: '300' }).ai).toMatchObject({ bedrockLiveModel: 'global.openai.gpt-6-luna', voices: { hr: { name: 'Kiara', engine: 'generative' } }, dailyLimit: 300 });
-    expect(problems({ ...LIVE, POLLY_VOICE_CHIEF: 'Brian' })).toEqual([expect.stringContaining('POLLY_VOICE_CHIEF')]);
+    expect(problems({ ...LIVE, POLLY_VOICE_CHIEF: 'Kiara' })).toEqual([expect.stringContaining('POLLY_VOICE_CHIEF')]);
     expect(problems({ ...LIVE, AWS_REGION: 'Sydney' })).toEqual([expect.stringContaining('AWS_REGION')]);
   });
 

@@ -28,6 +28,26 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+The interviewers' living faces
+
+avatarz (moves the faces), github.com/payner35/avatarz
+HeadAudio (reads lips off the voice, on the device), github.com/met4citizen/HeadAudio
+gsplat-flame-avatar-renderer (draws them), github.com/myned-ai/gsplat-flame-avatar-renderer
+three.js, threejs.org
+JSZip, stuk.github.io/jszip
+
+Copyright (c) 2026 Gavin Payne
+Copyright (c) 2025 Mika Suominen
+Copyright (c) 2025 Myned AI
+Copyright (c) 2024 Xiaodan Ye
+Copyright (c) 2023 Mark Kellogg
+Copyright © 2010-2026 three.js authors
+Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso
+All under the MIT License, printed above.
+
+The three heads were made from invented portraits with LAM (Large Avatar Model, github.com/aigc3d/LAM), whose model and the FLAME head
+model it is built on (flame.is.tue.mpg.de) are for non-commercial use. They are shown in a free demonstration.
+
 MediaPipe Tasks Vision and its Face Landmarker model (read the movement of a face, on the device)
 Copyright The MediaPipe Authors, github.com/google-ai-edge/mediapipe
 Licensed under the Apache License, Version 2.0. The licence and the notices that come with it: /licences-mediapipe.txt

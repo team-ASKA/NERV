@@ -203,7 +203,7 @@ export function loadConfig(env: Env = process.env): Config {
       otherLiveModel: s('LLM_LIVE_MODEL', s('LLM_MODEL')),
       geminiKey: s('GEMINI_API_KEY'),
       geminiModel: s('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
-      voices: { hr: voice('POLLY_VOICE', 'Kajal:neural'), captain: voice('POLLY_VOICE_CAPTAIN', 'Arjun:generative'), chief: voice('POLLY_VOICE_CHIEF', 'Brian:neural') },
+      voices: { hr: voice('POLLY_VOICE', 'Kajal:neural'), captain: voice('POLLY_VOICE_CAPTAIN', 'Arjun:generative'), chief: voice('POLLY_VOICE_CHIEF', 'Kiara:generative') },
       rpm: {
         bedrock: int('BEDROCK_RPM', 0, 0, 100_000),
         other: int('LLM_RPM', 0, 0, 100_000),

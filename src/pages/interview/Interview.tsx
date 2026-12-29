@@ -9,6 +9,7 @@ import { companyById } from '../../../shared/companies';
 import type { MeView, OpenInterview } from '../../../shared/views';
 import { ApiProblem, api, words } from '../../api/client';
 import { Loading, PageTitle, Problem, ROUND, Stage, Wrong, kindOf, plural } from '../../components/parts';
+import { useFaces } from '../../avatar/useFaces';
 import { Shell } from '../../components/Shell';
 import { Button } from '../../components/ui';
 import { usePageTitle } from '../../lib/usePageTitle';
@@ -60,6 +61,8 @@ function Session({ opened }: { opened: OpenInterview }) {
   const moods = useMoods(interview.moods, camera);
   const [done, setDone] = useState<Round[]>(() => plan.rounds.filter((r) => r.done).map((r) => r.round));
   const next = plan.rounds.find((r) => !done.includes(r.round) && r.round === interview.currentRound) ?? plan.rounds.find((r) => !done.includes(r.round)) ?? null;
+  // Whoever opens the next round comes first: Aria where all three sit together.
+  const faces = useFaces(plan.rounds.filter((r) => !r.done).flatMap((r) => (r.round === 'panel' ? ['hr' as const, ...r.people] : r.people)));
   const [room, setRoom] = useState<Room | null>(null);
   const [typed, setTyped] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -81,6 +84,7 @@ function Session({ opened }: { opened: OpenInterview }) {
     setStarting(true);
     setTyped(byTyping);
     const sound = await gear.openSound();
+    await faces.begin(sound);
     // They went back in the meantime.
     if (!here.current) return;
     const ready = new Room({
@@ -110,6 +114,7 @@ function Session({ opened }: { opened: OpenInterview }) {
     const finished = current.current;
     if (!finished) return;
     gear.to(null);
+    faces.end();
     watch.end();
     moods.end();
     finished.close();
@@ -121,7 +126,7 @@ function Session({ opened }: { opened: OpenInterview }) {
 
   if (room) {
     const at = plan.rounds.findIndex((r) => r.round === room.round) + 1;
-    return <RoomScreen key={room.round} room={room} people={plan.rounds[at - 1]!.people} gear={gear} camera={camera} watch={watch} moods={moods.on} typedOnly={typed} part={{ at, of: plan.rounds.length }} onOver={over} onLeave={() => navigate('/dashboard')} />;
+    return <RoomScreen key={room.round} room={room} people={plan.rounds[at - 1]!.people} faces={faces} gear={gear} camera={camera} watch={watch} moods={moods.on} typedOnly={typed} part={{ at, of: plan.rounds.length }} onOver={over} onLeave={() => navigate('/dashboard')} />;
   }
   if (!next) return <Finish id={interview.id} label="Your rounds are done." />;
   return done.length && done.length !== plan.rounds.filter((r) => r.done).length ? (

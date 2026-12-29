@@ -11,6 +11,7 @@ COPY index.html vite.config.ts tailwind.config.js postcss.config.js tsconfig*.js
 COPY public ./public
 COPY shared ./shared
 COPY src ./src
+COPY vendor ./vendor
 COPY server ./server
 COPY scripts ./scripts
 RUN npm run build && npm run check:build

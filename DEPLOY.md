@@ -96,7 +96,7 @@ The first prints a link where you choose a password and connect an authenticator
 2. **Institute:** add it on the page **Institutes**, with its number of seats, devices for each student, and interviews a day. You get a link for its owner.
 3. **The wording:** what students agree to is in `shared/legal.ts`, together with the page `/privacy`. See "For the adviser" in [README.md](README.md).
 4. **Fair play:** the owner chooses on the page **Institute** what is checked during an interview. It starts with leaving the page always, and the camera in full mocks.
-5. **The voices:** listen to one company room. The captain and the chief engineer have voices of their own: `POLLY_VOICE_CAPTAIN` and `POLLY_VOICE_CHIEF` in `.env.production`. Choose others from Amazon Polly's list if they do not fit.
+5. **The voices:** listen to one company room. The captain and the chief engineer have voices of their own: `POLLY_VOICE_CAPTAIN` and `POLLY_VOICE_CHIEF` in `.env.production`. Choose others from Amazon Polly's list if they do not fit, and keep to the faces: the captain is a man, Aria and the chief engineer are women.
 
 If you approved questions on your own computer, bring them along instead of doing it twice:
 
@@ -174,6 +174,8 @@ Any other service that speaks the OpenAI way can stand behind Bedrock: fill in `
 Every push to GitHub runs the checks in `.github/workflows/ci.yml`: types, style, build, all tests on both databases, and one installation from nothing. After a push to `main` or `merchant-navy` has passed them all, the last step, **live**, puts that commit on the server: backup, build, start, and back to the old version if the new one does not start. A pull request is checked but never put on the server.
 
 No key of AWS is kept at GitHub. `deploy/aws-github.yaml` made a role that only this repository can use, only from those two branches, and only for one fixed script. Whoever may push there can change the live site, so protect the branch under **Settings, Branches** when more people join.
+
+The repository can be private: the server has no key to it and needs none. GitHub leaves each new version in a closed bucket, the server fetches it from there within the hour, and after two days it is gone. `git pull` on the server itself therefore does not work, and is not needed.
 
 For another server: make a stack from that file and put its outputs into the job `live`. The folder on the server has to be a clone of the repository.
 

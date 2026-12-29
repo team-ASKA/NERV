@@ -70,12 +70,13 @@
   }
 }
 
-/* Somebody on the panel is speaking. Without motion the bars stand still, and are still seen. */
+/* What an interviewer sits in front of: a dim office with a window to one side. The living face is cut out and stands before it. */
 @layer components {
-  .speaking { height: 14px; animation: speaking 0.9s ease-in-out infinite; }
-  @keyframes speaking {
-    0%, 100% { height: 5px; }
-    50% { height: 20px; }
+  .office {
+    background:
+      radial-gradient(60% 70% at 82% 18%, rgb(255 214 170 / 0.32), transparent 70%),
+      radial-gradient(70% 80% at 12% 30%, rgb(126 140 190 / 0.34), transparent 72%),
+      linear-gradient(180deg, #3a3d4d 0%, #2a2c39 55%, #1b1c26 100%);
   }
 }
 

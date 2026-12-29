@@ -159,6 +159,6 @@ npm run build && npm run check:build
 
 - **The software edition** with resumes and code is complete on the branch `main`. This branch leaves it out.
 - Interviews are in English. The hearing copes with Hindi words in between, but the interviewer does not speak Hindi.
-- The interviewer on screen is a film that switches between listening and speaking. It is not a live avatar.
+- The interviewers have living faces: three-dimensional heads with lips that follow the voice, drawn on the student's device ([src/avatar/stage.ts](src/avatar/stage.ts)). They cost nothing per minute and hold the voice back by an eighth of a second. A device that cannot draw them, or is too slow, shows a photograph. **The three heads are licensed for a free demonstration only: replace them before anybody pays** ([vendor/avatarz/NERV.md](vendor/avatarz/NERV.md)).
 - IMU CET itself has no interview, it is a computer test. The interviews here prepare for those of the companies.
 - The written test has no current affairs, because they go out of date. Add them by hand.

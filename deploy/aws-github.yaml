@@ -19,6 +19,33 @@ Parameters:
       can push to these branches can change the live site.
 
 Resources:
+  # The repository is private and the server has no key to it. GitHub leaves the code here, and the server fetches it.
+  Releases:
+    Type: AWS::S3::Bucket
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Carries one version of the code from GitHub to the server. Nothing in it is needed after an hour
+        must: Stay closed to the public. The code is private
+    Properties:
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: Two days, Status: Enabled, ExpirationInDays: 2, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 } }
+  ReleasesOnlyByHttps:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Releases
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Releases.Arn, !Sub "${Releases.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
   GitHub:
     Type: AWS::IAM::OIDCProvider
     Properties:
@@ -30,7 +57,7 @@ Resources:
     Metadata:
       com.aws.cloudformation.Context:
         why: A fixed script instead of AWS-RunShellScript, so that GitHub cannot run anything else on the server
-        must: Keep the pattern of Commit. It is put into a shell command.
+        must: Keep the patterns of both parameters. They are put into a shell command
     Properties:
       DocumentType: Command
       UpdateMethod: NewVersion
@@ -39,15 +66,22 @@ Resources:
         description: Puts one commit of NERV into use
         parameters:
           Commit: { type: String, description: The whole number of the commit, allowedPattern: "^[0-9a-f]{40}$" }
+          Code:
+            type: String
+            description: Where the code of it lies, as an address that works for an hour
+            allowedPattern: !Sub "^https://${Releases}\\.s3\\.${AWS::Region}\\.amazonaws\\.com/[0-9a-f]{40}\\.bundle\\?[A-Za-z0-9%&=._~-]+$"
         mainSteps:
           - action: aws:runShellScript
             name: update
             inputs:
               timeoutSeconds: "2700"
               runCommand:
+                - code=$(mktemp) && trap 'rm -f "$code"' EXIT && chmod 644 "$code"
+                - curl --fail --silent --show-error --retry 5 --retry-all-errors --output "$code" '{{ Code }}' || exit 1
                 - exec 9>/run/nerv-update.lock
                 - flock -w 1800 9 || exit 1
-                - sudo -iu nerv bash -c 'cd ~/nerv && git fetch -q origin {{ Commit }} && git checkout -q --force -B live {{ Commit }} && bash deploy/nerv.sh update'
+                # Git counts the code through again: what is not exactly this commit cannot be put into use.
+                - sudo -iu nerv bash -c "cd ~/nerv && git fetch -q '$code' HEAD && git checkout -q --force -B live {{ Commit }} && bash deploy/nerv.sh update"
 
   Role:
     Type: AWS::IAM::Role
@@ -73,9 +107,12 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${Update}"
                   - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}"
+              # Reading is for the address that is handed to the server.
+              - { Effect: Allow, Action: [s3:PutObject, s3:GetObject], Resource: !Sub "${Releases.Arn}/*.bundle" }
               # AWS cannot limit this one to a single command.
               - { Effect: Allow, Action: ssm:GetCommandInvocation, Resource: "*" }
 
 Outputs:
   RoleArn: { Value: !GetAtt Role.Arn, Description: The variable AWS_DEPLOY_ROLE at GitHub }
   Document: { Value: !Ref Update, Description: The variable AWS_DEPLOY_DOCUMENT at GitHub }
+  Bucket: { Value: !Ref Releases, Description: Where GitHub leaves the code for the server }

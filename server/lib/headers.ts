@@ -4,9 +4,8 @@ import type { Config } from '../config.js';
 
 /**
  * The one script with a policy of its own: the thread that reads expressions
- * off a face (src/mood/expression.worker.ts). It runs WebAssembly, which no
- * page of ours may, and it can reach nothing but our own files: not the
- * library maker's server, and not our sockets.
+ * off a face (src/mood/expression.worker.ts). It can reach nothing but our own
+ * files: not the library maker's server, and not our sockets.
  */
 const READER = /[\\/]expression\.worker-[\w-]+\.js(?:\.(?:br|gz))?$/;
 const READER_POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
@@ -18,14 +17,17 @@ export function securityHeaders(cfg: Config): Record<string, string> {
   // Everything the page uses is a file of ours. Nothing inline, nothing from elsewhere.
   const csp = [
     "default-src 'none'",
-    "script-src 'self'",
-    "worker-src 'self'",
+    // The interviewers' faces (src/avatar) are sorted from back to front by a small WebAssembly program. That word
+    // allows WebAssembly and nothing else: no script written inline, and none made out of text. The drawing library
+    // keeps that program and the parts of a face in memory of the page itself, which is what blob: stands for.
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self' blob:",
     "style-src 'self'",
     "font-src 'self'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
     "media-src 'self' blob:",
     // Safari does not count the site's own WebSocket as 'self'.
-    `connect-src 'self' ${ws}`,
+    `connect-src 'self' blob: ${ws}`,
     "manifest-src 'self'",
     "base-uri 'none'",
     "form-action 'self'",

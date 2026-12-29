@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConfig } from '../config.js';
 import type { Usage } from '../lib/usage.js';
 import { Gate } from './gate.js';
-import { LIVE, Llm } from './llm.js';
+import { LIVE, Llm, objectIn } from './llm.js';
 
 type Behaviour = 'good' | 'hangs' | 'stalls' | 'limit' | 'broken' | 'keyless' | 'gone' | 'fussy' | 'forbidden' | 'closed' | 'thinks';
 const provider = vi.hoisted(() => ({
@@ -321,5 +321,18 @@ describe('Amazon Bedrock', () => {
     await expect(c.hear()).rejects.toThrow('spending limit');
     await expect(c.llm.json('s', 'u', (v) => v)).rejects.toThrow('spending limit');
     expect(models()).toEqual([]);
+  });
+});
+
+describe('the JSON in a reply', () => {
+  it('is found when the model opens it twice, talks around it, or puts braces inside', () => {
+    expect(objectIn('{\n{"a": {"b": 1}}')).toEqual({ a: { b: 1 } });
+    expect(objectIn('{ {\n "a": 1 }\n}'.slice(0, -2))).toEqual({ a: 1 });
+    expect(objectIn('Here: ```json\n{"a": "x } {"}\n```')).toEqual({ a: 'x } {' });
+  });
+
+  it('is never a part of a broken answer', () => {
+    expect(objectIn('{"answers": [{"mark": 1}, {"mark": 2}')).toBeUndefined();
+    expect(objectIn('nothing here')).toBeUndefined();
   });
 });

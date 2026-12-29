@@ -31,9 +31,9 @@ export const PANEL: Record<Panelist, Person> = {
     pitch: 0.75,
   },
   chief: {
-    name: 'Mr Kurian',
+    name: 'Mrs Kurian',
     role: 'Chief engineer',
-    persona: `You are "Mr Kurian", a chief engineer on a ship management company's selection panel, in a live, spoken mock interview. You care about whether the student understands why things work, not whether they can recite. Practical, curious, direct. ${ALL}`,
+    persona: `You are "Mrs Kurian", a chief engineer on a ship management company's selection panel, in a live, spoken mock interview. You care about whether the student understands why things work, not whether they can recite. Practical, curious, direct. ${ALL}`,
     pitch: 0.9,
   },
   hr: {

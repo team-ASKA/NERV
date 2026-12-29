@@ -271,3 +271,18 @@ then everything on GitHub with automatic deployment.
 - **Voice:** Amazon Polly. It speaks slower or faster for a student who is tense or keen, but not livelier or calmer.
 - **Spending:** `AI_DAILY_LIMIT` stops new interviews, and at a quarter more everything that costs money.
 - **Automatic deployment:** see "New versions by themselves" in DEPLOY.md.
+
+## Living faces, 30 December (night)
+
+**Asked:** avatarz, as it is, with the three faces from the front page; the looping film gone; everything working and on the live site by
+morning. The licence is known and accepted for the free demonstration. For paid plans Simli is planned.
+
+- [x] avatarz in `vendor/avatarz`, one voice for up to three heads in `src/avatar`. What was left out or changed: `vendor/avatarz/NERV.md`
+- [x] Heads are made while the student checks the microphone. Each one stops the page for up to a second, which would tear the voice
+- [x] The one who speaks has lips that follow the voice, the others look on and blink. The face also answers how the student comes across
+- [x] A photograph of the same head where the device cannot draw, is too slow, or asks for less movement or less data
+- [x] The chief engineer is now Mrs Kurian, with a woman's Indian voice (Kiara), because the third face is a woman
+- [x] The repository is private: GitHub hands the code to the server through a closed bucket (`deploy/aws-github.yaml`)
+- [x] Reports: the model on Bedrock often opened its JSON twice, and about half of its answers were thrown away. Now they are read
+- [ ] Real phones: only a phone-sized window was tried
+- [ ] **Before anybody pays:** other heads. LAM and FLAME are for non-commercial use

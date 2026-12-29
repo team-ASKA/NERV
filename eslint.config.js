@@ -11,7 +11,7 @@ const rules = {
 };
 
 export default tseslint.config(
-  { ignores: ['dist', 'server-dist', 'coverage', 'node_modules', '.nerv-data'] },
+  { ignores: ['dist', 'server-dist', 'coverage', 'node_modules', '.nerv-data', 'vendor'] },
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

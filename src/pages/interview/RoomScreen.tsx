@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { Captions, CaptionsOff, Keyboard, Mic, PhoneOff, RotateCcw, Video, VideoOff } from 'lucide-react';
 import type { Purpose } from '../../../shared/plannedTurn';
 import type { Round } from '../../../shared/rounds';
+import type { Faces } from '../../avatar/useFaces';
 import { cn } from '../../lib/cn';
 import type { Room, RoomView } from '../../voice/room';
 import type { Gear } from '../../voice/useGear';
@@ -65,6 +66,7 @@ export interface RoomScreenProps {
   room: Room;
   /** Who sits at the table in this round. */
   people: readonly Panelist[];
+  faces: Faces;
   gear: Gear;
   camera: Camera;
   watch: Watch;
@@ -87,7 +89,7 @@ function noticed(w: Watch, cameraOn: boolean): string | null {
   return w.just === 'left' ? 'You left the page. Your report says so.' : w.just === 'pasted' ? 'You pasted text. Your report says so.' : null;
 }
 
-export function RoomScreen({ room, people, gear, camera, watch, moods, typedOnly, part, onOver, onLeave }: RoomScreenProps) {
+export function RoomScreen({ room, people, faces, gear, camera, watch, moods, typedOnly, part, onOver, onLeave }: RoomScreenProps) {
   const v = useSyncExternalStore(room.subscribe, room.read);
   const ask = useConfirm();
   const [typing, setTyping] = useState(typedOnly);
@@ -153,7 +155,7 @@ export function RoomScreen({ room, people, gear, camera, watch, moods, typedOnly
 
       <main className="mx-auto grid w-full max-w-[1240px] flex-1 content-start gap-5 px-4 pb-32 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:content-center lg:gap-10 lg:pb-6">
         <div className="relative lg:self-center">
-          <Table people={people} by={v.by} speaking={v.floor === 'them'} />
+          <Table people={people} faces={faces} moment={v} />
           <p className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg bg-black/70 px-3 py-1.5 text-[14px] font-medium text-white" role="status">
             <span className={cn('h-2 w-2 rounded-full', v.state === 'away' || v.state === 'opening' ? 'animate-pulse bg-warning' : v.floor === 'you' ? 'bg-success' : 'bg-white/60')} aria-hidden />
             {status}

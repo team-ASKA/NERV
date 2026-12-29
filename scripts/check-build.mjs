@@ -39,7 +39,11 @@ const size = (f) => gzipSync(readFileSync(f)).length / 1024;
 const html = readFileSync('dist/index.html', 'utf8');
 const first = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)].map((m) => join('dist', m[1]));
 const opening = first.reduce((n, f) => n + size(f), 0);
-const largest = all.filter((f) => f.endsWith('.js')).map((f) => ({ f, kb: size(f) })).sort((a, b) => b.kb - a.kb)[0];
+// Draws the interviewers' faces. It is asked for in an interview only, by devices that can draw them, and nothing waits for it.
+const faces = (f) => /[\\/]stage-[\w-]+\.js$/.test(f);
+const drawing = all.filter(faces).reduce((n, f) => n + size(f), 0);
+if (drawing > 300) problems.push(`the code for the faces is ${Math.round(drawing)} kB, more than 300`);
+const largest = all.filter((f) => f.endsWith('.js') && !faces(f)).map((f) => ({ f, kb: size(f) })).sort((a, b) => b.kb - a.kb)[0];
 if (opening > 180) problems.push(`the first page needs ${Math.round(opening)} kB of code and styles, more than 180`);
 if (largest && largest.kb > 120) problems.push(`${largest.f} is ${Math.round(largest.kb)} kB, more than 120`);
 

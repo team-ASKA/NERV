@@ -76,6 +76,8 @@ export class Sound {
   on: MouthEvents = { first: () => undefined, played: () => undefined };
   /** The browser stopped or restarted all sound: a phone call, usually. */
   onPaused: (paused: boolean) => void = () => undefined;
+  /** Milliseconds that the voice is held back so that lips can keep up with it (src/avatar/stage.ts). */
+  held = 0;
   private readonly mouth: AudioWorkletNode;
   private readonly volume: GainNode;
   private aloud = new Map<number, { text: string; pace?: number; by?: Panelist }>();
@@ -130,9 +132,13 @@ export class Sound {
   mute(on: boolean): void {
     this.volume.gain.value = on ? 0 : 1;
   }
+  /** Where the interviewer's voice can be listened to. */
+  get voice(): AudioNode {
+    return this.volume;
+  }
   /** Milliseconds between making a sound and hearing it. */
   private get delay(): number {
-    return (this.ctx.outputLatency || this.ctx.baseLatency || 0) * 1000;
+    return (this.ctx.outputLatency || this.ctx.baseLatency || 0) * 1000 + this.held;
   }
 
   // The interviewer's voice --------------------------------------------------

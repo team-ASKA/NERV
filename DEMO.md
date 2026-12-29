@@ -70,6 +70,7 @@ Change a mark in a report and give a reason. The student sees that a person has 
 - "91 interview practice sessions, 13 of them full mocks." Not "91 full interviews".
 - It never tells a student that they will be selected, and neither should we.
 - The marks come from an AI. The teacher can change every one of them.
+- The interviewers' living faces are drawn on the student's own device too. Where it cannot, a photograph of the same person stands there. These heads are for the free demonstration: replace them before anybody pays (`vendor/avatarz/NERV.md`).
 - The camera's picture is looked at on the student's own device. It is never sent or kept, and nobody is recognised by their face.
 - How somebody comes across is **an estimate, not a fact**. It reads enthusiasm well and nerves less well, and it takes unsureness mostly from the words and the pauses. It never changes a mark, and a student can switch it off. Do not call it a lie detector, or a test of character.
 - Fair play catches the simple ways of cheating. It cannot notice an earphone, or a second phone beside the screen. Say this before they ask.

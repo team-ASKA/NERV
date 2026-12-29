@@ -31,9 +31,12 @@ describe('the door', () => {
   it('sends security headers and never caches an answer', async () => {
     const r = await w.person().get('/me');
     expect(r.headers['content-security-policy']).toContain("default-src 'none'");
-    // The sound of an answer is played from memory. Nothing else may be loaded that way.
+    // Played or drawn from the page's own memory: the sound of an answer, and the parts of an interviewer's face.
+    // Of scripts only a thread may start that way, and WebAssembly is allowed, never text made into code.
     const rules = (r.headers['content-security-policy'] as string).split(';').map((x) => x.trim());
-    expect(rules.filter((x) => /unsafe|blob:/.test(x))).toEqual(["media-src 'self' blob:"]);
+    expect(rules.filter((x) => /unsafe|blob:/.test(x))).toEqual([
+      "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self' blob:", "img-src 'self' data: blob:", "media-src 'self' blob:", expect.stringMatching(/^connect-src 'self' blob: wss?:/),
+    ]);
     expect(r.headers['x-content-type-options']).toBe('nosniff');
     expect(r.headers['x-frame-options']).toBe('DENY');
     expect(r.headers['cache-control']).toBe('no-store');
@@ -55,10 +58,10 @@ describe('the door', () => {
       expect((await ask('HEAD', url)).statusCode).toBe(200);
     }
     expect((await ask('GET', '/assets/app-1234.js')).headers['cache-control']).toContain('immutable');
-    // Reading a face needs WebAssembly. Only that one thread may run it, and it can reach nothing but this site.
+    // The thread that reads a face can reach nothing but this site's own files.
     const reader = (await ask('GET', '/assets/expression.worker-Ab_1.js')).headers['content-security-policy'] as string;
     expect(reader).toBe("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
-    for (const url of ['/', '/assets/app-1234.js', '/expression.worker-x.js/', '/join?x=/expression.worker-x.js']) expect((await ask('GET', url)).headers['content-security-policy']).not.toContain('unsafe');
+    for (const url of ['/', '/assets/app-1234.js', '/expression.worker-x.js/', '/join?x=/expression.worker-x.js']) expect((await ask('GET', url)).headers['content-security-policy']).toContain("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src");
     // Files of an older version, and tricks with the path, are simply not there.
     for (const url of ['/assets/app-0000.js', '/assets/', '/../package.json', '/%2e%2e/package.json', '/assets/..%2f..%2fpackage.json', '/.env', '/api/v1/none']) {
       const r = await ask('GET', url);
