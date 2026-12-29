@@ -37,16 +37,20 @@ NERV-mirror/
 # Local QA screenshots - never commit these
 .shots/
 
-# Local data backend (resumes, sessions, reports) — never commit
+# The local database, with accounts and answers in it. Never commit.
 .nerv-data/
 
-# On-device ML assets copied/downloaded by scripts/copy-assets.mjs
-public/vad/
-public/mediapipe/
-public/models/
+# Copies of the live database. Never commit.
+/backups/
+*.dump
+*.dump.gpg
 
-# Ready-to-import Vercel env file (contains secrets) — never commit
+# Settings of the live site, with its secrets. Never commit.
+.env.production
+
+# From the time on Vercel. .env.vercel holds secrets.
 .env.vercel
-
 .vercel
-.apibuild/
+
+# The built server
+server-dist/

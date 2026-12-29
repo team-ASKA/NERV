@@ -1,0 +1,50 @@
+#!/bin/bash
+# Proves that the newest backup can really be restored, in a database of its
+# own that is thrown away afterwards. The live one is only read.
+set -euo pipefail
+cd "${BACKUPS:-/backups}"
+exec 9>.lock
+flock --wait 1800 9 || { echo 'A backup or restore is still running.' >&2; exit 1; }
+note() {
+  psql -qX -v ON_ERROR_STOP=1 -v ok="$1" -v detail="$2" >/dev/null <<<"insert into ops_events (kind, ok, detail) values ('restore', :'ok', :'detail')" || true
+}
+file=$(find . -maxdepth 1 -name 'nerv-????????T??????Z.dump' -printf '%f\n' | sort | tail -1)
+[[ -n "$file" ]] || { note false 'There is no backup to test.'; echo 'There is no backup to test.' >&2; exit 1; }
+
+run() { psql -qX -v ON_ERROR_STOP=1 --dbname postgres "$@"; }
+clean() { run -c 'drop database if exists nerv_restore_test with (force)' 2>/dev/null || true; }
+trap clean EXIT
+fail() {
+  echo "Restore test failed: $1" >&2
+  note false "$file: $1"
+  exit 1
+}
+
+started=$(date +%s)
+clean
+run -c 'create database nerv_restore_test owner nerv' -c 'revoke all on database nerv_restore_test from public'
+pg_restore --exit-on-error --jobs 2 --dbname nerv_restore_test "$file" 2>/tmp/error || fail "$(tail -c 300 /tmp/error)"
+
+# The same tables, the same version, and nobody missing.
+tables="select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'public'"
+[[ "$(psql -qXAt -c "$tables")" == "$(psql -qXAt --dbname nerv_restore_test -c "$tables")" ]] || fail 'Some tables are missing.'
+# Everyone who was there when the backup was made has to be in it. The time is in its name.
+t=${file#nerv-}
+made="${t:0:4}-${t:4:2}-${t:6:2} ${t:9:2}:${t:11:2}:${t:13:2}+00"
+for table in users interviews; do
+  back=$(psql -qXAt --dbname nerv_restore_test -c "select count(*) from $table")
+  were=$(psql -qXAt -v made="$made" <<<"select count(*) from $table where created_at < :'made'")
+  ((back >= were)) || fail "Only $back of $were $table came back."
+done
+counts="select (select count(*) from users) || ' accounts, ' || (select count(*) from interviews) || ' interviews, ' || (select count(*) from answer_marks) || ' marked answers'"
+came_back=$(psql -qXAt --dbname nerv_restore_test -c "$counts")
+took=$(($(date +%s) - started))
+if [[ "$(psql -qXAt --dbname nerv_restore_test -c 'select count(*) from users')" == 0 ]]; then
+  # A new installation. The next backup is tested too, because this proves little.
+  note true "The first backup came back in $took s, but there was nobody in it yet"
+  echo 'Restore test passed, but there was nobody in that backup yet.'
+  exit 0
+fi
+touch .tested
+note true "$came_back came back in $took s"
+echo "Restore test passed: $came_back came back."

@@ -1,84 +1,169 @@
-import { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { ToastProvider } from './components/ui';
-import Navbar from './components/Navbar';
-import LandingPage from './pages/LandingPage';
-import { demoAllowed } from './lib/config';
-import { isFirebaseConfigured } from './lib/firebase';
+import { Suspense, useEffect, useRef } from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { ConfirmProvider, ToastProvider } from './components/ui';
+import { Shell } from './components/Shell';
+import { AdminOnly, Home, Learner, SignedIn, StaffOnly } from './components/guards';
+import { Loading } from './components/parts';
+import { fetchAhead, page } from './lib/page';
+import { SessionProvider, useSession } from './session/SessionContext';
 
-const SignUp = lazy(() => import('./pages/SignUp'));
-const Login = lazy(() => import('./pages/Login'));
-const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const InterviewContainer = lazy(() => import('./pages/InterviewContainer'));
-const ReportPage = lazy(() => import('./pages/ReportPage'));
-const History = lazy(() => import('./pages/History'));
-const Settings = lazy(() => import('./pages/Settings'));
-const NotFound = lazy(() => import('./pages/NotFound'));
-// Legacy adapters (guarded, preserved until links migrate).
-const MultiRoundInterview = lazy(() => import('./pages/MultiRoundInterview'));
-const TechnicalRound = lazy(() => import('./pages/TechnicalRound'));
-const CoreRound = lazy(() => import('./pages/CoreRound'));
-const HRRound = lazy(() => import('./pages/HRRound'));
-const NERVSummary = lazy(() => import('./pages/NERVSummary'));
-const TrainingSession = lazy(() => import('./pages/TrainingSession'));
+const Landing = page(() => import('./pages/Landing'));
+const Login = page(() => import('./pages/door/Login'));
+const Forgot = page(() => import('./pages/door/Forgot'));
+const Reset = page(() => import('./pages/door/Reset'));
+const Join = page(() => import('./pages/door/Join'));
+const JoinClass = page(() => import('./pages/door/JoinClass'));
+const Privacy = page(() => import('./pages/Privacy'));
+const Settings = page(() => import('./pages/Settings'));
+const NotFound = page(() => import('./pages/NotFound'));
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { currentUser, loading } = useAuth();
-  const location = useLocation();
-  if (loading) return <p className="p-8 text-white/60">Loading…</p>;
-  if (!currentUser && !(demoAllowed() && !isFirebaseConfigured())) {
-    return <Navigate to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />;
-  }
-  return <>{children}</>;
+const StudentHome = page(() => import('./pages/student/Home'));
+const Course = page(() => import('./pages/student/Course'));
+const Lesson = page(() => import('./pages/student/Lesson'));
+const Practice = page(() => import('./pages/student/Practice'));
+const Reports = page(() => import('./pages/student/Reports'));
+const Report = page(() => import('./pages/student/Report'));
+const Progress = page(() => import('./pages/student/Progress'));
+const Rooms = page(() => import('./pages/student/Rooms').then((m) => ({ default: m.Rooms })));
+const CompanyRoom = page(() => import('./pages/student/Rooms').then((m) => ({ default: m.CompanyRoom })));
+const Form = page(() => import('./pages/student/Form'));
+const Asked = page(() => import('./pages/student/Asked'));
+const TestHome = page(() => import('./pages/test/Home'));
+const TestTopic = page(() => import('./pages/test/Topic'));
+const Sit = page(() => import('./pages/test/Sit'));
+const Interview = page(() => import('./pages/interview/Interview'));
+
+const Overview = page(() => import('./pages/teach/Overview'));
+const Students = page(() => import('./pages/teach/Students'));
+const Student = page(() => import('./pages/teach/Student'));
+const TeachReport = page(() => import('./pages/teach/Report'));
+const Batches = page(() => import('./pages/teach/Batches'));
+const Batch = page(() => import('./pages/teach/Batch'));
+const Work = page(() => import('./pages/teach/Work'));
+const Staff = page(() => import('./pages/teach/Staff'));
+const TeachAsked = page(() => import('./pages/teach/Asked'));
+const Tests = page(() => import('./pages/teach/Tests'));
+const TestReport = page(() => import('./pages/teach/TestReport'));
+const Institute = page(() => import('./pages/teach/Institute'));
+
+const Institutes = page(() => import('./pages/admin/Institutes'));
+const Questions = page(() => import('./pages/admin/Questions'));
+const TestQuestions = page(() => import('./pages/admin/TestQuestions'));
+const Lessons = page(() => import('./pages/admin/Lessons'));
+const Reported = page(() => import('./pages/admin/Reported'));
+const People = page(() => import('./pages/admin/People'));
+const Health = page(() => import('./pages/admin/Health'));
+const Usage = page(() => import('./pages/admin/Usage'));
+const Log = page(() => import('./pages/admin/Log'));
+
+const STUDENT = [Course, Lesson, Practice, Reports, Report, Progress, Interview, Rooms, CompanyRoom, Form, Asked, TestHome, TestTopic, Sit];
+const STAFF = [Students, Student, TeachReport, Batches, Batch, Work, Tests, TestReport];
+const ADMIN = [Questions, TestQuestions, Lessons, People, Health];
+
+/** What they will most likely open next is fetched once the page they are waiting for is there. */
+function Ahead() {
+  const { me } = useSession();
+  const next = me?.platformAdmin ? ADMIN : me?.role === 'student' ? STUDENT : me?.role ? STAFF : null;
+  useEffect(() => {
+    if (!next) return;
+    const t = setTimeout(() => fetchAhead(next), 2_000);
+    return () => clearTimeout(t);
+  }, [next]);
+  return null;
 }
 
-function AppContent() {
-  const location = useLocation();
-  const isLandingPage = location.pathname === '/';
-
-  return (
-    <div className="min-h-screen bg-primary font-inter text-white">
-      {isLandingPage && <Navbar />}
-      <Suspense fallback={<p className="p-8 text-white/60">Loading…</p>}>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/interviews/new" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/interviews/:sessionId" element={<ProtectedRoute><InterviewContainer /></ProtectedRoute>} />
-          <Route path="/reports/:sessionId" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
-          <Route path="/reports/legacy/:interviewId" element={<ProtectedRoute><ReportPage legacy /></ProtectedRoute>} />
-          <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
-          <Route path="/training" element={<ProtectedRoute><TrainingSession /></ProtectedRoute>} />
-          <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-          {/* Legacy adapters */}
-          <Route path="/multi-round-interview" element={<ProtectedRoute><MultiRoundInterview /></ProtectedRoute>} />
-          <Route path="/technical-round" element={<ProtectedRoute><TechnicalRound /></ProtectedRoute>} />
-          <Route path="/core-round" element={<ProtectedRoute><CoreRound /></ProtectedRoute>} />
-          <Route path="/hr-round" element={<ProtectedRoute><HRRound /></ProtectedRoute>} />
-          <Route path="/nerv-summary" element={<ProtectedRoute><NERVSummary /></ProtectedRoute>} />
-          <Route path="/training-session" element={<ProtectedRoute><TrainingSession /></ProtectedRoute>} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Suspense>
-    </div>
-  );
+/** A new page starts at its top, and the keyboard starts there too. Going back does not. */
+function Moves() {
+  const { pathname } = useLocation();
+  const how = useNavigationType();
+  const last = useRef(pathname);
+  useEffect(() => {
+    if (last.current === pathname) return;
+    last.current = pathname;
+    if (how === 'POP') return;
+    window.scrollTo(0, 0);
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }, [pathname, how]);
+  return null;
 }
 
-function App() {
+const Outside = () => <Suspense fallback={<div className="min-h-dvh" />}><Outlet /></Suspense>;
+/** The frame stays where it is while a page's code arrives. */
+const Inside = () => <SignedIn><Ahead /><Suspense fallback={<Shell><Loading /></Shell>}><Outlet /></Suspense></SignedIn>;
+
+export default function App() {
   return (
-    <AuthProvider>
+    <BrowserRouter>
       <ToastProvider>
-        <Router>
-          <AppContent />
-        </Router>
+        <SessionProvider>
+          <ConfirmProvider>
+            <Moves />
+            <Routes>
+              <Route element={<Outside />}>
+                <Route path="/" element={<Landing />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/forgot" element={<Forgot />} />
+                <Route path="/reset" element={<Reset />} />
+                <Route path="/join" element={<Join />} />
+                <Route path="/class" element={<JoinClass />} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
+
+              <Route element={<Inside />}>
+                <Route path="/settings" element={<Settings />} />
+                {/* Reports stay readable when practising is not allowed. */}
+                <Route path="/reports" element={<Home student={<Reports />} />} />
+                <Route path="/reports/:id" element={<Home student={<Report />} />} />
+                <Route path="/test/:id" element={<Home student={<Sit />} />} />
+                <Route path="/progress" element={<Home student={<Progress />} />} />
+                <Route path="/dashboard" element={<Home student={<Learner><StudentHome /></Learner>} />} />
+                <Route element={<Learner><Outlet /></Learner>}>
+                  <Route path="/course" element={<Course />} />
+                  <Route path="/lessons/:topicId" element={<Lesson />} />
+                  <Route path="/practice" element={<Practice />} />
+                  <Route path="/test" element={<TestHome />} />
+                  <Route path="/test/topics/:id" element={<TestTopic />} />
+                  <Route path="/rooms" element={<Rooms />} />
+                  <Route path="/rooms/:id" element={<CompanyRoom />} />
+                  <Route path="/form" element={<Form />} />
+                  <Route path="/asked" element={<Asked />} />
+                  <Route path="/interviews/:id" element={<Interview />} />
+                </Route>
+                <Route element={<StaffOnly><Outlet /></StaffOnly>}>
+                  <Route path="/teach" element={<Overview />} />
+                  <Route path="/teach/students" element={<Students />} />
+                  <Route path="/teach/students/:id" element={<Student />} />
+                  <Route path="/teach/reports/:id" element={<TeachReport />} />
+                  <Route path="/teach/batches" element={<Batches />} />
+                  <Route path="/teach/batches/:id" element={<Batch />} />
+                  <Route path="/teach/work" element={<Work />} />
+                  <Route path="/teach/tests" element={<Tests />} />
+                  <Route path="/teach/tests/:id" element={<TestReport />} />
+                  <Route path="/teach/asked" element={<TeachAsked />} />
+                  <Route path="/teach/staff" element={<Staff />} />
+                  <Route path="/teach/institute" element={<Institute />} />
+                </Route>
+                <Route element={<AdminOnly reviewer><Outlet /></AdminOnly>}>
+                  <Route path="/admin/questions" element={<Questions />} />
+                  <Route path="/admin/test-questions" element={<TestQuestions />} />
+                  <Route path="/admin/reported" element={<Reported />} />
+                  <Route path="/admin/lessons" element={<Lessons />} />
+                </Route>
+                <Route element={<AdminOnly><Outlet /></AdminOnly>}>
+                  <Route path="/admin" element={<Institutes />} />
+                  <Route path="/admin/people" element={<People />} />
+                  <Route path="/admin/health" element={<Health />} />
+                  <Route path="/admin/usage" element={<Usage />} />
+                  <Route path="/admin/log" element={<Log />} />
+                </Route>
+                <Route path="/teach/*" element={<Navigate to="/teach" replace />} />
+                <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
+              </Route>
+            </Routes>
+          </ConfirmProvider>
+        </SessionProvider>
       </ToastProvider>
-    </AuthProvider>
+    </BrowserRouter>
   );
 }
-
-export default App;

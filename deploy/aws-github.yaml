@@ -1,0 +1,81 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Lets GitHub put a new version of NERV on the server after its tests have passed. No key is kept at GitHub: it proves
+  with a signed note which repository and branch is running. All it can do is run one fixed script with the number of a
+  commit. See "New versions by themselves" in DEPLOY.md.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  Server:
+    Type: AWS::EC2::Instance::Id
+    Description: The server, from the outputs of the stack nerv
+  Subjects:
+    Type: CommaDelimitedList
+    Description: >-
+      Who may do it, as GitHub writes it: repo:OWNER/NAME:ref:refs/heads/main. Several with commas between them. Whoever
+      can push to these branches can change the live site.
+
+Resources:
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  Update:
+    Type: AWS::SSM::Document
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: A fixed script instead of AWS-RunShellScript, so that GitHub cannot run anything else on the server
+        must: Keep the pattern of Commit. It is put into a shell command.
+    Properties:
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Puts one commit of NERV into use
+        parameters:
+          Commit: { type: String, description: The whole number of the commit, allowedPattern: "^[0-9a-f]{40}$" }
+        mainSteps:
+          - action: aws:runShellScript
+            name: update
+            inputs:
+              timeoutSeconds: "2700"
+              runCommand:
+                - exec 9>/run/nerv-update.lock
+                - flock -w 1800 9 || exit 1
+                - sudo -iu nerv bash -c 'cd ~/nerv && git fetch -q origin {{ Commit }} && git checkout -q -B live {{ Commit }} && bash deploy/nerv.sh update'
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref Subjects
+      Policies:
+        - PolicyName: update-the-site
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${Update}"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}"
+              # AWS cannot limit this one to a single command.
+              - { Effect: Allow, Action: ssm:GetCommandInvocation, Resource: "*" }
+
+Outputs:
+  RoleArn: { Value: !GetAtt Role.Arn, Description: The variable AWS_DEPLOY_ROLE at GitHub }
+  Document: { Value: !Ref Update, Description: The variable AWS_DEPLOY_DOCUMENT at GitHub }

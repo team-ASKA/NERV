@@ -1,0 +1,23 @@
+#!/bin/bash
+# Keeps every backup for two days, then one a day for two weeks, then one a
+# week for two months. The page /privacy says so too: shared/legal.ts.
+set -euo pipefail
+cd "${BACKUPS:-/backups}"
+# Not while one of them is being restored.
+exec 9>.lock
+flock --nonblock 9 || exit 0
+now=$(date -u +%s)
+last_day="" last_week=""
+for f in $(find . -maxdepth 1 -name 'nerv-????????T??????Z.dump' -printf '%f\n' | sort -r); do
+  t=${f#nerv-}
+  at=$(date -u -d "${t:0:4}-${t:4:2}-${t:6:2} ${t:9:2}:${t:11:2}:${t:13:2}" +%s)
+  age=$(((now - at) / 86400))
+  day=${t:0:8}
+  week=$(date -u -d "@$at" +%G%V)
+  if ((age < 2)) || { ((age < 15)) && [[ "$day" != "$last_day" ]]; } || { ((age < 60)) && [[ "$week" != "$last_week" ]]; }; then
+    last_day=$day
+    last_week=$week
+  else
+    rm -f -- "$f"
+  fi
+done

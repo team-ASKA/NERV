@@ -1,0 +1,176 @@
+/** The student's own pages: home, the 13-week course, lessons, progress. */
+
+import { Type } from 'typebox';
+import { who, type Caller } from '../access.js';
+import { sql, type Db } from '../db/index.js';
+import { ApiError, notFound } from '../errors.js';
+import { openAssignments, settleAssignments, type AssignmentRow } from '../learning/assignments.js';
+import { allowance, courseIdOf, doneThisWeek, doneRounds, liveInterview, publicPlan, weekOf } from '../learning/interviews.js';
+import { averageOf, interviewHistory, isMistake, lastMarks, loadMastery, scored, streak } from '../learning/record.js';
+import type { App, Services } from '../services.js';
+import {
+  COURSE_WEEKS, SESSION_KINDS, bandOf, courseTopics, recommendKind, standing, topicById, type CourseKind, type SessionKind,
+} from '../../shared/learning.js';
+import { AREAS } from '../../shared/rounds.js';
+import { courseById } from '../../shared/syllabus.js';
+import { IdParams, Text } from './schemas.js';
+import type * as V from '../../shared/views.js';
+
+export const TopicParams = Type.Object({ topicId: Text(80, 3) });
+
+/** A topic this student's course includes. */
+export function ownTopic(c: Caller, id: string) {
+  const t = courseTopics(courseIdOf(c)).find((x) => x.id === id);
+  if (!t) throw notFound('That topic');
+  return t;
+}
+
+export const assignmentView = (a: AssignmentRow & { done_at: string | null; so_far: number }) => ({
+  id: a.id, title: a.title, note: a.note, type: a.type, kind: a.kind, company: a.company, amount: a.amount, paper: a.paper, dueOn: a.due_on, doneAt: a.done_at, soFar: a.so_far,
+  topicId: a.topic_id, topic: a.topic_id ? topicById(a.topic_id)?.name ?? null : null,
+});
+
+const announcementsFor = (db: Db, c: Caller) =>
+  c.member
+    ? db.many<{ id: string; title: string; body: string; author: string; at: string; read: boolean }>(sql`
+        select a.id, a.title, a.body, a.author_name as author, a.created_at as at, r.read_at is not null as read
+          from announcements a left join announcement_reads r on r.announcement_id = a.id and r.user_id = ${c.user.id}
+         where a.institute_id = ${c.member.institute_id} and (a.batch_id is null or a.batch_id = ${c.member.batch_id})
+           and (a.ends_on is null or a.ends_on >= (now() at time zone 'Asia/Kolkata')::date) and a.created_at > now() - interval '60 days'
+         order by a.created_at desc limit 20`)
+    : Promise.resolve([]);
+
+export function learnRoutes(app: App, s: Services): void {
+  const { db, content } = s;
+  const learner = { gate: 'learner' } as const;
+
+  app.get('/learn', { config: learner }, async (req): Promise<V.LearnHome> => {
+    const c = who(req);
+    const uid = c.user.id;
+    const [bank, mastery, last, sums, history, used, live, done, work, news, comments] = await Promise.all([
+      content.bank(), loadMastery(db, uid), lastMarks(db, uid), summary(db, uid), interviewHistory(db, uid), allowance(db, c), liveInterview(db, uid), doneThisWeek(db, c), openAssignments(db, uid), announcementsFor(db, c),
+      db.many<{ interview_id: string; author: string; at: string }>(sql`
+        select c.interview_id, c.author_name as author, c.created_at as at from report_comments c join interviews i on i.id = c.interview_id
+         where i.user_id = ${uid} and c.read_at is null and c.author_id is distinct from ${uid}::uuid order by c.created_at desc limit 10`),
+    ]);
+    const week = weekOf(c);
+    const plan = COURSE_WEEKS.find((w) => w.week === week) ?? null;
+    const theme = new Set(plan?.topics ?? []);
+    const own = courseTopics(courseIdOf(c));
+    const mine = new Set(own.map((t) => t.id));
+    const now = Date.now();
+    const kind = recommendKind(done, plan?.benchmark ?? false, week);
+    return {
+      week: plan ? { number: plan.week, of: COURSE_WEEKS.length, title: plan.title, benchmark: plan.benchmark, done } : null,
+      next: { kind, label: SESSION_KINDS[kind].label },
+      kinds: (Object.keys(SESSION_KINDS) as SessionKind[]).filter((k): k is CourseKind => k !== 'retake').map((k) => ({
+        kind: k, label: SESSION_KINDS[k].label, minutes: k === 'mock' ? 30 : SESSION_KINDS[k].minutes,
+        questions: Object.values(SESSION_KINDS[k].rounds).reduce((n, r) => n + r.main, 0),
+      })),
+      allowance: used,
+      active: live ? { id: live.id, startedAt: live.created_at, plan: publicPlan(live.plan, await doneRounds(db, live.id)) } : null,
+      topics: own.map((t) => {
+        const m = mastery.get(t.id);
+        return {
+          id: t.id, name: t.name, round: t.round, safety: t.safety, standing: standing(m), attempts: m?.attempts ?? 0,
+          due: Boolean(m?.dueAt && Date.parse(m.dueAt) <= now), thisWeek: theme.has(t.id),
+        };
+      }),
+      history: history.slice(-20),
+      // Counted as the practice page does, so that it has as many as this promises.
+      mistakes: bank.filter((q) => mine.has(q.topicId) && isMistake(last.get(q.id))).length,
+      practiceDone: sums.practice,
+      streak: streak(sums.days),
+      assignments: work.map(assignmentView),
+      announcements: news,
+      comments: comments.map((x) => ({ interviewId: x.interview_id, author: x.author, at: x.at })),
+    };
+  });
+
+  /** All thirteen weeks, with where the student stands on each topic. */
+  app.get('/learn/course', { config: learner }, async (req): Promise<V.CourseView> => {
+    const c = who(req);
+    const [mastery, reads] = await Promise.all([
+      loadMastery(db, c.user.id),
+      db.many<{ topic_id: string }>(sql`select topic_id from lesson_reads where user_id = ${c.user.id}`),
+    ]);
+    const read = new Set(reads.map((r) => r.topic_id));
+    const own = new Map(courseTopics(courseIdOf(c)).map((t) => [t.id, t]));
+    const view = (id: string) => {
+      const t = own.get(id);
+      const m = mastery.get(id);
+      return t ? [{ id, name: t.name, round: t.round, safety: t.safety, standing: standing(m), attempts: m?.attempts ?? 0, read: read.has(id) }] : [];
+    };
+    const placed = new Set(COURSE_WEEKS.flatMap((w) => w.topics));
+    return {
+      week: weekOf(c),
+      course: courseById(courseIdOf(c))?.label ?? null,
+      startsOn: c.batch?.starts_on ?? null,
+      weeks: COURSE_WEEKS.map((w) => ({ week: w.week, title: w.title, benchmark: w.benchmark, topics: w.topics.flatMap(view) })),
+      // Topics no week names, so nothing in the course is hidden.
+      extra: [...own.keys()].filter((id) => !placed.has(id)).flatMap(view),
+    };
+  });
+
+  app.get('/learn/lessons/:topicId', { config: { gate: 'learner', limit: 'lesson' }, schema: { params: TopicParams } }, async (req): Promise<V.LessonView> => {
+    const c = who(req);
+    const topic = ownTopic(c, req.params.topicId);
+    const row = await content.lesson(topic.id, { userId: c.user.id, instituteId: c.member?.institute_id ?? null });
+    if (!row) throw new ApiError('unavailable', 'The lesson for this topic is not ready yet. You can still practise it.', { retryable: false });
+    const read = await db.one<{ version: number }>(sql`select version from lesson_reads where user_id = ${c.user.id} and topic_id = ${topic.id}`);
+    return {
+      topicId: topic.id, topic: topic.name, round: topic.round, safety: topic.safety,
+      // Said on the page, so nobody mistakes a draft for checked teaching.
+      checked: row.status === 'approved', version: row.version, read: read !== null, ...row.content,
+    };
+  });
+
+  app.post('/learn/lessons/:topicId/read', { config: learner, schema: { params: TopicParams } }, async (req) => {
+    const c = who(req);
+    const topic = ownTopic(c, req.params.topicId);
+    const row = await content.readLesson(topic.id);
+    if (!row) throw notFound('That lesson');
+    await db.run(sql`insert into lesson_reads (user_id, topic_id, version) values (${c.user.id}, ${topic.id}, ${row.version})
+      on conflict (user_id, topic_id) do update set version = excluded.version, read_at = now()`);
+    await settleAssignments(db, c.user.id);
+    return { done: true };
+  });
+
+  /** Past results stay readable after the course ends, so this needs only an account. */
+  app.get('/learn/progress', { config: { gate: 'account' } }, async (req): Promise<V.ProgressView> => {
+    const c = who(req);
+    const [answered, history, mastery, rounds, { days }] = await Promise.all([
+      db.one<{ n: number }>(sql`select count(*)::int as n from answer_marks where user_id = ${c.user.id}`), interviewHistory(db, c.user.id), loadMastery(db, c.user.id),
+      db.many<{ round: string; marked: number; percent: number | null }>(sql`
+        select split_part(topic_id, '.', 1) as round, count(mark)::int as marked, round(avg(mark) * 25)::int as percent from answer_marks
+         where user_id = ${c.user.id} and counts and created_at > now() - interval '28 days' group by 1`),
+      summary(db, c.user.id),
+    ]);
+    const average = averageOf(history);
+    return {
+      interviews: history,
+      benchmarks: scored(history).filter((h) => h.benchmark),
+      average,
+      band: average === null ? null : bandOf(average),
+      answered: answered!.n,
+      streak: streak(days),
+      activeDays: days,
+      rounds: AREAS.map((r) => ({ round: r, marked: rounds.find((x) => x.round === r)?.marked ?? 0, percent: rounds.find((x) => x.round === r)?.percent ?? null })),
+      topics: courseTopics(courseIdOf(c)).map((t) => {
+        const m = mastery.get(t.id);
+        return { id: t.id, name: t.name, round: t.round, safety: t.safety, standing: standing(m), attempts: m?.attempts ?? 0, lastMark: m?.lastMark ?? null, lastAt: m?.lastAt ?? null };
+      }),
+    };
+  });
+
+  app.post('/announcements/:id/read', { config: { gate: 'account' }, schema: { params: IdParams } }, async (req) => {
+    const c = who(req);
+    await db.run(sql`insert into announcement_reads (announcement_id, user_id)
+      select id, ${c.user.id}::uuid from announcements where id = ${req.params.id} and institute_id = ${c.member?.institute_id ?? null} on conflict do nothing`);
+    return { done: true };
+  });
+}
+
+/** Added up by rebuildLearner after every report and practice answer. */
+const summary = async (db: Db, userId: string): Promise<{ days: string[]; practice: number }> =>
+  (await db.one<{ days: string[]; practice: number }>(sql`select active_days as days, practice_done as practice from learner_stats where user_id = ${userId}`)) ?? { days: [], practice: 0 };

@@ -1,45 +1,39 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
-import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
+const rules = {
+  '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+  '@typescript-eslint/no-explicit-any': 'error',
+  '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }],
+  eqeqeq: ['error', 'always', { null: 'ignore' }],
+};
+
 export default tseslint.config(
-  { ignores: ['dist', 'worker/dist', 'coverage', 'node_modules'] },
+  { ignores: ['dist', 'server-dist', 'coverage', 'node_modules', '.nerv-data'] },
   {
+    files: ['src/**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ['src/**/*.{ts,tsx}', 'shared/**/*.{ts,tsx}'],
-    languageOptions: {
-      ecmaVersion: 2020,
-      globals: globals.browser,
-    },
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
-      '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }],
-    },
+    languageOptions: { ecmaVersion: 2022, globals: globals.browser },
+    plugins: { 'react-hooks': reactHooks },
+    rules: { ...reactHooks.configs.recommended.rules, ...rules },
   },
   {
-    files: ['api/**/*.ts', 'worker/**/*.ts', 'vite.config.ts'],
+    // The audio thread: plain JavaScript in a world of its own.
+    files: ['src/voice/*.worklet.js'],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 2022, globals: { sampleRate: 'readonly', registerProcessor: 'readonly' } },
+  },
+  {
+    files: ['server/**/*.ts', 'shared/**/*.ts', '*.config.ts'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'module',
-      globals: { ...globals.node },
-    },
-    rules: {
-      '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }],
-    },
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: globals.node },
+    rules,
+  },
+  {
+    files: ['scripts/**/*.mjs', 'deploy/**/*.mjs', '*.config.js'],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: globals.node },
   },
 );

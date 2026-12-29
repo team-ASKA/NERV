@@ -4,27 +4,28 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
-    /* Transformed off-screen elements (e.g. scroll reveals) must never
-       widen the page. `clip` keeps sticky working, unlike `hidden`. */
+    color-scheme: dark;
+    /* Nothing may widen the page. `clip` keeps sticky working, unlike `hidden`. */
     overflow-x: clip;
   }
 
   body {
-    @apply antialiased bg-primary text-white font-inter;
+    @apply bg-primary font-inter text-white antialiased;
     text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-montserrat font-semibold tracking-tight text-white;
+  h1, h2, h3, h4 {
+    @apply text-white;
   }
 
-  /* Consistent, visible focus ring for keyboard users only. */
+  /* The front page is a night sky. Here and not with the page, so that it does not begin with a black flash. */
+  html.night body { background: #120f55; }
+
+  /* One visible ring, for people who use a keyboard. */
   :focus-visible {
-    @apply outline-none;
-    box-shadow: theme('boxShadow.focus');
-    border-radius: 6px;
+    outline: 2px solid rgba(255, 255, 255, 0.75);
+    outline-offset: 2px;
   }
 
   ::selection {
@@ -32,42 +33,23 @@
     color: #fff;
   }
 
-  /* Placeholder + disabled affordances */
-  ::placeholder {
-    @apply text-muted-foreground;
+  /* Dates are typed into a dark field: the browser's own picker icon is black. */
+  input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(0.7);
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
   }
 }
 
 @layer components {
-  /* The machine voice: one label style for every eyebrow, stat label and
-     panel heading (DESIGN.md: system mono, 12px uppercase). */
+  /* The one label style for small headings above figures and tables. */
   .eyebrow {
-    @apply font-mono text-[12px] font-medium uppercase tracking-[0.16em] text-calm-faint;
-  }
-  .eyebrow-sm {
-    @apply font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-calm-faint;
+    @apply font-mono text-[12px] font-medium uppercase tracking-[0.14em] text-calm-faint;
   }
 
-  /* --- Legacy button classes (kept for backwards compatibility) --- */
-  .btn {
-    @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-colors;
-  }
-  .btn-primary {
-    @apply bg-white text-black hover:bg-white/85;
-  }
-  .btn-secondary {
-    @apply bg-surface-raised text-white hover:bg-surface-overlay;
-  }
-
-  /* Faint dotted background used behind hero / stage sections. */
-  .bg-dots {
-    background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-    background-size: 22px 22px;
-  }
-
-  /* --- Rehearsal room: the one lit stage -------------------------------
-     A single top light over a matte surface. Static gradient, no shadow
-     glow, no animation. Everything else on the page stays matte. */
+  /* The one lit surface of a page: a still light from above on a matte panel. */
   .stage {
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 34%),
@@ -75,47 +57,35 @@
     border: 1px solid rgba(255, 255, 255, 0.12);
   }
 
-  /* Wings: quiet ledger rows separated by hairlines. One row, one job. */
-  .wing-row {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-  }
-  .wing-row:last-child {
-    border-bottom: 0;
-  }
-
-  /* The stage settles once on mount: opacity + 6px rise, then still. */
+  /* It settles once on arriving, then stays still. `backwards`, not `both`: an animation that keeps its end
+     makes a layer of the element for good, and a menu opened in a page's header would lie under the next card. */
   .settle {
-    animation: settle 0.32s cubic-bezier(0.22, 0.61, 0.21, 1) both;
+    animation: settle 0.32s cubic-bezier(0.22, 0.61, 0.21, 1) backwards;
   }
   .settle-1 { animation-delay: 0.04s; }
   .settle-2 { animation-delay: 0.08s; }
   @keyframes settle {
     from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* Somebody on the panel is speaking. Without motion the bars stand still, and are still seen. */
+@layer components {
+  .speaking { height: 14px; animation: speaking 0.9s ease-in-out infinite; }
+  @keyframes speaking {
+    0%, 100% { height: 5px; }
+    50% { height: 20px; }
   }
 }
 
 @layer utilities {
-  /* Tabular numerals for counts, timers, scores. */
+  /* Digits of one width, for clocks and columns. */
   .tnum {
     font-variant-numeric: tabular-nums;
   }
-  /* Truncate to N lines. */
-  .line-clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .line-clamp-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
 }
 
-/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -134,40 +104,29 @@
   background-clip: content-box;
 }
 
-/* Print styles for the NERV summary report */
+/* On paper: black on white, no controls, every answer open. */
 @media print {
-  button, a[href] { display: none !important; }
-  .no-print { display: none !important; }
-  .sticky, .fixed { position: static !important; }
-  body { background: #ffffff !important; color: #000000 !important; }
-  .bg-gradient-to-r, .bg-gradient-to-br, .backdrop-blur-sm {
-    background: #ffffff !important;
-    filter: none !important;
+  html { color-scheme: light; }
+  body, .stage { background: #fff !important; }
+  * {
+    color: #000 !important;
+    border-color: #ccc !important;
+    animation: none !important;
   }
-  /* Explicitly convert dark cards/borders/white text to printable colors. */
-  .bg-surface-raised, .bg-surface-overlay, .bg-primary, .bg-black\/80, .bg-black\/30 {
-    background: #ffffff !important;
-    border-color: #d4d4d8 !important;
-  }
-  .text-white, .text-muted, .text-muted-foreground, .text-accent-soft {
-    color: #000000 !important;
-  }
-  .border-border, .border-border-strong {
-    border-color: #d4d4d8 !important;
-  }
-  .print\:text-black { color: #000000 !important; }
-  .page-break { page-break-before: always; }
-  h1, h2, h3 { break-after: avoid; }
-  blockquote, pre { break-inside: avoid; }
+  button, nav, .print\:hidden { display: none !important; }
+  .stage { border: 0 !important; padding: 0 !important; }
+  h2, h3 { break-after: avoid; }
+  li { break-inside: avoid; }
+  [role='meter'] { border: 1px solid #999 !important; }
+  [role='meter'] > div { background: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-  .settle {
-    animation: none !important;
   }
 }

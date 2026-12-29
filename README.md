@@ -1,403 +1,164 @@
-# NERV — AI Interview System
+# NERV, merchant navy edition
 
-![Status](https://img.shields.io/badge/Status-Active-success) ![License](https://img.shields.io/badge/License-MIT-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white) ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB) ![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white) ![Firebase](https://img.shields.io/badge/Firebase-FFCA28?logo=firebase&logoColor=black)
+A complete course for students who want to go to sea: spoken mock interviews for the sponsorship of a shipping company, and practice for the written test, IMU-CET. In an interview the student talks, and the interviewer goes by what they say and by how they say it: it digs deeper when somebody is keen, and helps when somebody is unsure. A report says what was missing. Their teachers see who is ready and who needs help.
 
----
+It is one Node server, one Postgres database and one web page. It runs on your own server, at any company or at AWS: [DEPLOY.md](DEPLOY.md). To show it to somebody: [DEMO.md](DEMO.md).
 
-## Overview
+## Try it on your computer
 
-<img width="1508" height="896" alt="image" src="https://github.com/user-attachments/assets/1ad1d354-fa77-45bb-b29c-a4760b2aa3d7" />
-
-**NERV** is a voice-first mock interview and screening platform. A candidate
-uploads a resume; NERV reads it, then conducts a spoken, multi-round interview
-whose every question is grounded in what that specific document actually says.
-It listens for end-of-speech, can be interrupted mid-question, reads facial
-expression locally in the browser, and produces an evidence-backed report.
-
-The thing that makes it worth using is narrow and deliberate: **the questions
-come from the resume, not from a question bank.** Everything else in the system
-exists to make that fast, honest and cheap enough to run at scale.
-
----
-
-## What it actually does
-
-### Resume-grounded questioning
-
-An uploaded PDF goes through a real ingestion pipeline on a background worker,
-not a best-effort parse in a `useEffect`:
-
-1. **Text layer first.** `pdf.js` pulls the embedded text. If the document has a
-   usable text layer this is exact, instant and free.
-2. **Vision only when it has to be.** If the text comes back too thin to trust —
-   a scan, or an image-only export — the router falls through to a Groq vision
-   model over rendered pages. Paying for a VLM on every upload would be a waste;
-   never paying for one means silently failing on scanned resumes.
-3. **Structure, then chunk.** The text is turned into typed skills / projects /
-   experience / education / achievements. Long resumes are section-aware chunked
-   rather than truncated at a character count, so the last job on a three-page CV
-   is as visible to the interviewer as the first.
-
-The interviewer is only ever handed that structure. It cannot ask about a
-framework the candidate never listed.
-
-### Three rounds, one engine
-
-`technical`, `core` and `hr` are prompts and budgets, not codebases. A single
-`useInterviewSession` hook runs the loop for all of them, and a single
-`/api/interview/next` endpoint holds the persona. Difficulty and tone adapt on
-blended answer quality and expression signal — adaptive, never hostile.
-
-The technical round includes a **Monaco scratchpad**. It is a scratchpad by
-design: nothing is executed server-side. Its contents are read as context by the
-interviewer and the report, which is what a whiteboard is for in a real
-interview.
-
-### Voice, not a chat box
-
-- **VAD endpointing** (Silero via `@ricky0123/vad-web`) detects end-of-speech, so
-  the candidate never hunts for a Stop button.
-- **Barge-in.** With echo cancellation available, the detector stays live through
-  the interviewer's own audio and the candidate can cut in mid-question.
-- **Sentence-pipelined TTS.** Synthesis starts on the first complete sentence
-  while the model is still generating the rest, instead of after the full reply
-  lands.
-- **It always degrades.** No VAD means push-to-talk. No mic means a typed answer.
-  Both are first-class, not error states.
-
-### Expression capture that doesn't lie
-
-Facial expression runs **locally, on the candidate's machine**, through MediaPipe
-FaceLandmarker on WASM + GPU. No socket per candidate, no per-frame invoice, no
-network round trip inside a latency-sensitive loop — and the webcam frames never
-leave the device, which matters for a product that points a camera at people
-while they are under pressure. Hume streaming is available as an opt-in for
-higher accuracy.
-
-**The honesty guarantee:** this system never fabricates, randomises, seeds or
-floors an expression score. If no face is detected, if the model cannot load, if
-the camera is off — the readout says *unavailable* and the report omits the
-section. A confident-looking number with nothing behind it is worse than no
-number, because someone will make a hiring decision with it.
-
-### The interview that runs before yours
-
-When a resume finishes ingesting, the worker interviews a **synthetic candidate**
-with the production persona, against that same resume:
-
-- **Priming** (3 model calls, always) writes the opening question for each round
-  ahead of time. Question one is the turn a candidate waits through with nothing
-  on screen, and it is the one turn that depends on nothing they have said — so
-  it can be written in advance. `GET /api/interview/openers` reads it back, once,
-  while they are still on the intro card. The first question costs zero model
-  latency.
-- **Auditing** (~34 calls, sampled at 5%) replays a complete three-round
-  interview with one of four candidate personas and critiques every interviewer
-  turn — too long, multi-question, off-round, ungrounded, hostile, repeated,
-  ignored the answer. A prompt regression gets caught by us on a sample rather
-  than by a real candidate mid-round.
-
-Sampling is deterministic on the resume's content hash, so a retried enqueue
-makes the same decision instead of re-rolling.
-
-### The report
-
-One report, `/nerv-summary`: executive summary, per-round breakdown, evidence
-quotes pulled from the transcript, a knowledge graph of demonstrated strengths
-versus gaps, and — only when expression data was genuinely captured — an emotion
-timeline. Computed from the same numbers the live read used, so the report and
-the interview cannot disagree.
-
----
-
-## Architecture
-
-```mermaid
-flowchart TD
-    subgraph Client [Browser · React 18 + Vite SPA]
-        UI[AppShell · ui/ design system]
-        Session[useInterviewSession · VAD · sentence-pipelined TTS]
-        Face[MediaPipe FaceLandmarker · local, on-device]
-        Mono[Monaco scratchpad]
-    end
-
-    subgraph API [Vercel Serverless · api/]
-        Next[interview/next · the one persona]
-        Openers[interview/openers]
-        STT[stt · tts]
-        Upload[resume/upload-url · ingest · job/:id]
-        Sum[summary · tutor]
-    end
-
-    subgraph Worker [BullMQ Worker · Railway/Render/Fly]
-        Ingest[resumeIngest]
-        Sched[scheduleSims]
-        Sim[interviewSim · interviewer/candidate/critic agents]
-    end
-
-    subgraph Infra [Data]
-        Redis[(Redis · BullMQ)]
-        PG[(Postgres · Supabase)]
-        Store[(Supabase Storage)]
-        FB[(Firebase Auth)]
-    end
-
-    subgraph Models [Providers]
-        Groq[Groq Llama 3.x · primary]
-        Gem[Gemini · fallback]
-        Sarvam[Sarvam · STT/TTS]
-    end
-
-    UI --> Session --> API
-    Face -.->|never leaves device| Session
-    Mono --> Next
-    Upload -->|enqueue| Redis --> Ingest --> Sched --> Sim
-    Ingest --> PG
-    Ingest --> Store
-    Sim -->|primed openers| PG
-    Openers --> PG
-    API --> Models
-    Sim --> Models
-    Client --> FB
-```
-
-Two runtimes, for one reason: **a serverless function cannot hold a queue
-subscription open**, and a 40-second vision parse cannot be done inside an HTTP
-request the user is waiting on. So the API enqueues and the worker consumes.
-
-The split of database access follows from the same logic. The API reaches
-Postgres through **PostgREST** — serverless instances scale out faster than a
-Postgres connection limit can absorb, and a few hundred concurrent uploads
-holding sockets is the classic way to take a database down. The worker is a
-fixed set of long-lived processes, so it uses `pg` directly through a pool, via
-the **transaction pooler**.
-
-### Built for concurrent load
-
-| Concern | How it's handled |
-| --- | --- |
-| Duplicate work | Idempotency through a UNIQUE index, resolved inside `claim_*_job`. Never read-then-write — two pods racing the same upload produce one row. |
-| Concurrent writes | Per-user `pg_advisory_xact_lock`, transaction-scoped so it releases at COMMIT/ROLLBACK. A SIGKILLed pod strands nothing. Resumes and sims use different lock namespaces so an audit can't block an upload. |
-| Dead workers | Heartbeats plus `reap_stalled_jobs()` / `reap_stalled_sims()` every 60s, as the database-side backstop to BullMQ's own stalled detection. |
-| Stranded rows | Every failure path ends in `failed`, which the claim functions can revive. `queued` — which they cannot revive — is never a terminal resting place, so an idempotency key can never become a tombstone. |
-| Provider limits | Token bucket per pod (`LLM_RPM`). The real ceiling is `LLM_RPM × replicas` against the account limit, not the concurrency numbers. |
-| Storage cost | Compact transcripts and aggregates only. **Audio, video and base64 are never written to the database.** Source PDFs are discarded after a successful parse by default; resume versions are pruned per user. |
-
-### Secrets
-
-Every AI key is server-side. The browser gets Firebase web config, the Supabase
-anon key (protected by RLS) and the PostHog project key — nothing else. The
-Supabase **service-role key** bypasses RLS and is worker-and-serverless only.
-Facial expression needs no key at all in the default configuration, because the
-model runs on the candidate's own machine.
-
----
-
-## Repository layout
-
-```text
-nerv/
-├── api/                        # Vercel serverless functions
-│   ├── _lib/                   #   shared: llm, prompts, session, auth, queue, supabaseAdmin
-│   ├── interview/next.ts       #   the one interview engine (SSE streaming)
-│   ├── interview/openers.ts    #   primed opening questions
-│   ├── resume/                 #   upload-url · ingest · job/[id] · parse
-│   ├── stt.ts · tts.ts         #   Sarvam proxies (keys stay server-side)
-│   ├── emotion/token.ts        #   short-lived Hume token (opt-in provider)
-│   └── summary.ts · tutor.ts
-├── worker/                     # BullMQ consumer — deploys separately, see worker/README.md
-│   └── src/
-│       ├── jobs/               #   resumeIngest · scheduleSims · interviewSim
-│       ├── agents/             #   interviewer · candidate · critic
-│       ├── extract/            #   pdfText · pdfjs · vlm · structure
-│       └── llm/                #   groq · limiter
-├── shared/                     # Contracts compiled into BOTH trees
-│   ├── interview.ts  emotion.ts  adaptation.ts
-│   └── ingestion.ts  simulation.ts  resumeParse.ts
-├── db/migrations/              # 0001_resume_ingestion · 0002_interview_simulation
-├── src/
-│   ├── components/
-│   │   ├── ui/                 #   design system primitives
-│   │   ├── interview/          #   InterviewRoom + panels
-│   │   └── summary/
-│   ├── hooks/                  #   useInterviewSession · usePrimedOpeners · useResumeContext
-│   ├── lib/                    #   vad · recorder · authedFetch · logger · emotionSummary
-│   ├── services/               #   voice · emotion · interview · resume ingest · summary
-│   └── pages/                  #   Landing · Login · SignUp · Dashboard · rounds · NERVSummary · TrainingSession
-└── .env.example                # every variable, all three tiers, with defaults
-```
-
-> **One asymmetry to know about.** `shared/` is compiled by both trees. The
-> `worker/` tree is `moduleResolution: NodeNext`, so its imports of `shared/`
-> **must** carry an explicit `.js` extension. The `api/` and `src/` trees are
-> bundler-resolved and import the same files extensionlessly. Match the tree
-> you're editing.
-
----
-
-## Setup
-
-### Prerequisites
-
-- Node `20.x`
-- Redis 6+ (or Valkey / Upstash / Redis Cloud) — for the queue
-- Postgres 14+ — Supabase or otherwise
-- Accounts: Firebase (auth), Supabase (data + storage), Groq and/or Gemini
-  (models), Sarvam (speech). Hume is optional.
-
-### 1. Install
+You need Node 24.7 or later.
 
 ```bash
 npm install
+npm run demo     # a sample institute with 20 invented students; prints how to sign in
+npm run dev      # http://localhost:5173
 ```
+
+Nothing else has to be installed: without `DATABASE_URL` the database is a folder, `.nerv-data/pg`. Only one command can have it open, so stop `npm run dev` with Ctrl+C before you run another one. For interviews, sign in with `aws login --profile nerv` and name the Region and the profile in `.env`, as in [.env.example](.env.example).
+
+## Who does what in it
+
+| Person | What they can do |
+| --- | --- |
+| **Student** | A 13-week plan with one interview a day: a drill of 5 questions, a single round of 8, or a full mock in three rounds. From week 5 the full one is in a company's room with a panel of three. A report after each one with the exact words behind every mark, and the three weakest answers once more. A lesson for each topic, practice by voice or in writing, and a record of every topic, from "needs work" to "strong". The written test: 57 topics with solutions, seven kinds of paper against the clock, and a 13-week plan of its own. |
+| **Teacher** | The students of their batches: who is ready, who is stuck, and which topic everybody misses. Written tests beside interviews. What companies really asked. Reports, corrected marks, comments, assignments, announcements, join links, new phones. |
+| **Owner** | All of that for the whole institute, and its staff, seats, limits, fair play check, whether the interviewer goes by how students come across, and whether the sound of answers is kept |
+| **Reviewer** | Only the questions of both kinds, the lessons, and what students report from real interviews. For the person with sea experience. |
+| **Administrator** | Institutes, accounts, content, usage and cost, health, and the log. Always with an authenticator app. |
+
+Nobody can sign up from outside. A student comes in through a personal link, or through a class link and their teacher's approval.
+
+It works in Chrome, Edge, Samsung Internet and Firefox on almost any Android phone or computer, and in Safari from iOS 16 on. Students need a microphone, better still earphones, and about 6 MB of data for ten minutes of talking. With the camera on, another 6.5 MB once, the first time.
+
+## How it is built
+
+```mermaid
+flowchart LR
+  subgraph phone [Student's browser]
+    page[Page, React]
+    mic[Microphone and voice detector]
+  end
+  subgraph server [Your server]
+    caddy[Caddy, HTTPS] --> app[NERV, one Node process]
+    app --> db[(Postgres)]
+    backup[Backups] --> db
+  end
+  page -- "/api/v1, JSON" --> caddy
+  mic <-- "one WebSocket, sound both ways" --> caddy
+  app <-- "hearing and speaking" --> voice[Amazon Transcribe and Polly]
+  app -- "replies, marks, lessons" --> bedrock[Amazon Bedrock]
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `shared/` | Rules both sides use, without any dependency: topics, course plan, marks, mastery, the spoken protocol, wording with legal weight |
+| `server/` | The API (`routes/`), who may do what (`access.ts`), sign-in (`auth/`), the interview (`voice/`, `learning/`), the AI services (`ai/`), background work (`jobs/`), the database (`db/`) and the readiness check (`ops/`) |
+| `src/` | The page |
+| `deploy/` | Containers, server setup, backups, and `nerv.sh`, which runs all of it |
+
+## Two things to practise
+
+**IMU-CET is a computer test and has no interview.** The interview that decides a sponsorship is held by the shipping company. NERV keeps the two apart:
+
+- **Company rooms** ([shared/companies.ts](shared/companies.ts)): Anglo-Eastern, Synergy, MSC, Great Eastern, BSM, Fleet Management, Executive Ship Management, TORM and PIL. A captain, a chief engineer and an HR officer ask, each with a voice of their own. They have read the student's form, and return to a weak answer at the end. Each statement about a company is marked as official, reported by candidates, or our guess. What we read and what we could not: [docs/research/companies.md](docs/research/companies.md). No company has checked or approved any of it.
+- **The written test** ([shared/cet](shared/cet)): the full paper has 200 questions in three hours, with 0.25 off for a wrong answer. IMU does not publish how many questions come from each subject, so there are two versions that coaching sites report. Four papers follow the tests that companies hold. The server keeps the clock, and nothing gives away a right answer before the end. NERV never predicts a rank. Look at the pattern again when IMU publishes the rules for 2027, which it has announced for early February: [docs/research/imu-cet.md](docs/research/imu-cet.md).
+
+**What gets better with every batch:** after a real interview students write down what they were asked, by which company and when. A reviewer turns that into a question, and the next batch practises it.
+
+**Ready, on the way or stuck** ([shared/ready.ts](shared/ready.ts)) comes from at least ten scored interviews, their average, the last full ones, and safety. It is a rule of ours for whom to look after, not a forecast that a company will take somebody. Your teachers may want other limits: they stand at the top of that file.
+
+Every route of the API states who may use it, and the server does not start if one forgets. The database changes only through the numbered files in `server/db/migrations`. A file that has been applied is never edited: add the next one.
+
+## How the interviewer notices
+
+While a student answers, their own device measures the voice (pitch, loudness, pauses, speed) and, with the camera on, the movement of the face. The server puts that together with the words, always against how this student usually sounds, and tells the model before it writes its reply:
+
+| How they come across | What the interviewer does |
+| --- | --- |
+| **Enthusiastic** | Goes deeper into what they said, up to twice per question and three times per round |
+| **Confident** | Right: a harder follow-up. Wrong: says so plainly |
+| **Unsure** | Names what was right and gives a hint |
+| **Nervous** | A calmer voice, more time, a smaller question |
+| **Low energy** | Something concrete from life on board |
+| **Steady** | The interview goes on as usual |
+
+- The student sees it live, as a word with its reason, and can hide it or switch the whole thing off before an interview. The report shows it answer by answer, and the teacher sees who is sure and wrong, or right and unsure.
+- **Marks go by the words alone.** The model that marks never learns how somebody came across, and a weak answer to an extra question never lowers a mark.
+- Only averages are sent, never sound for this purpose and never a picture. The numbers arrive before the last word does, so nobody waits for them. Unsure and nervous students get 0.3 s longer to think, on purpose.
+- **It is an estimate.** It is best at enthusiasm, weaker at nervousness and weakest at low energy. Unsureness it takes mostly from words and pauses. No real student has been measured yet. Method, sources and results: [docs/EMOTION.md](docs/EMOTION.md).
+
+## Why replies are quick
+
+- The microphone's sound goes to the server while the student speaks, so the words are there 84 to 192 ms after the last one.
+- At the first short silence the reply is already being written and spoken, and it is held back until the silence is long enough to be the end. If the student goes on, that reply is thrown away. This waiting adapts to how long the student usually pauses.
+- Questions are recorded once and played from the database. Only the remark on the answer is made live.
+- When a model is slow or refuses, the next one is asked at once.
+
+Measured from the last word to the first sound, in a browser: 690 to 880 ms with the real services, 633 ms in the middle with 100 students at once against stand-ins for them.
+
+## Fair play
+
+While an interview runs, the student's own device notices the simple ways of getting help:
+
+| From the page | From the camera |
+| --- | --- |
+| Leaving the page: another tab, another app, a locked phone | A second person in the picture |
+| Another window in front of it for more than 3 seconds | Nobody in the picture for more than 4 seconds |
+| Pasting an answer | Looking to the side or down for more than 5 seconds |
+| Closing the page and coming back later | The camera off, covered, too dark, or showing a still picture |
+
+- The student sees it at once in words, and finds the same list in the report as the teacher. No mark changes and no interview stops because of it. A teacher who sees "worth a question" asks, and ticks it off.
+- The owner chooses on the page Institute: nothing, only the page, the camera in full mocks (this is how it starts), or the camera always.
+- **It cannot notice everything:** an earphone, a second phone beside the screen, eyes that move while the head stays still, or a program that draws over the browser. For an examination that counts, somebody has to sit in the room.
+- The camera's picture never leaves the device, and nobody is recognised by their face. The network that finds faces (YuNet, 106 KB) runs in the browser, on a thread of its own, twice a second.
+- From the same look comes one line in the report: for how much of the time the student faced the interviewer.
+
+## How safe it is
+
+- Passwords are hashed with Argon2id. Sign-in is a random token in a cookie that scripts and other sites cannot use, and the database holds only its hash. Wrong passwords lock the guesser out, not the student.
+- A student's account works on the phone it was registered on. The phone proves this with a key that its browser will not give away. A teacher approves a new one.
+- An institute never sees another one, and a teacher only their own batches. A test walks through every route as every kind of person.
+- Requests are limited per person and per address. The page may load nothing from elsewhere. Keys never leave the server.
+- What a student says is given to the AI as something to judge, never as instructions.
+- Recordings are not stored, unless the owner switches on the sound of answers: then for full interviews only, for 30 days, and never in a backup. No picture from the camera is ever sent. Names and answers are never in the logs. Students can download and delete everything.
+
+## For the adviser
+
+- **[shared/legal.ts](shared/legal.ts)** holds every sentence with legal weight: what students agree to, the note for guardians, and the page `/privacy`. The page describes what the software does, so change both together.
+- When you change what students agree to, change `CONSENT_VERSION` in the same file. Every student is then asked again before the next interview, and for those under 18 the teacher confirms a new form.
+- Students under 18 cannot start before the teacher has confirmed the guardian's signed form. The form itself is on paper and still has to be written.
+- **The form and the sound of answers:** students may write about their family and home, because companies ask. Teachers do not see that form, and the AI gets it without a name. The sound of answers is off until an owner switches it on. Please look at both for students under 18.
+- Results stay until the student deletes the account, or the institute erases somebody who has left. Nothing is deleted by itself when a course ends. Backups disappear after 60 days.
+- What students say goes to Amazon Web Services in Australia, and to Google or another AI service if one is set up as a spare. Their names and numbers do not.
+- **The camera check and students under 18:** the consent text says that the device looks for faces in the camera's picture during full mocks, that the picture never leaves it, and that teachers see what was noticed. Please confirm that this is enough for minors in a coaching institute, and that the guardian's form has to mention it. The owner can switch the camera part off.
+
+- **How students come across:** the interviewer estimates whether somebody is keen, sure, unsure or nervous. The consent text and `/privacy` say so. Please look at it for students under 18, because the DPDP Act restricts watching the behaviour of children, with an exception for education. The EU forbids inferring emotions in education, so do not offer this part there: the owner's switch on the page Institute turns it off.
+
+## For the person with sea experience
+
+- Give them the role **Reviewer** on the page People. They see only Questions, Test questions, Lessons, and what students report from real interviews.
+- The 261 interview questions and 1,078 questions of the written test are drafts. **A live site asks only what somebody has approved.** Each interview question has a marking key, and the interviewer and the marks go by that key, so it matters more than the wording of the question.
+- **Test questions** shows them topic by topic with the right answer and the solution, and approves one or all that are shown. About a third are written by hand. The others are sums with changing figures, worked out by the program. Add your own one by one, or paste them from a spreadsheet: question, four answers, which one is right, solution.
+- A lesson can be drafted by the AI from the approved keys, rewritten, and given links to videos or documents. Students see it only after it is approved.
+- Every earlier version is kept, with its author and date.
+- To carry approved content to another installation: `npm run cli -- content-export content.json`, then `content-import`.
+- The 51 interview topics and the 13 weeks are in [shared/syllabus.ts](shared/syllabus.ts) and [shared/learning.ts](shared/learning.ts).
+
+## Working on it
 
 ```bash
-cd worker && npm install
+npm run typecheck && npm run lint && npm test
+npm run build && npm run check:build
 ```
 
-### 2. Configure
+- `npm test` runs on the built-in database. With `TEST_DATABASE_URL` the server's tests run on a real Postgres. [The workflow for GitHub](.github/workflows/ci.yml) does both, and starts the real containers with `deploy/drill.sh`.
+- `npm run admin -- you@example.com "Your name"` makes an administrator on your computer.
+- How the page should look and read: [DESIGN.md](DESIGN.md).
 
-Copy `.env.example` to `.env` and fill it in. It documents all three tiers —
-client, serverless, worker — with defaults and with the reasoning for the
-non-obvious ones. Nothing throws on a missing variable: each subsystem reports
-itself unavailable and degrades honestly.
+## Not in this edition
 
-### 3. Migrate
-
-In order — `0002` depends on `pgcrypto` and `touch_updated_at()` from `0001`.
-Both are idempotent and safe to re-run.
-
-```bash
-psql "$DATABASE_URL" -f db/migrations/0001_resume_ingestion.sql
-```
-
-```bash
-psql "$DATABASE_URL" -f db/migrations/0002_interview_simulation.sql
-```
-
-### 4. Run
-
-The frontend plus serverless functions on one origin:
-
-```bash
-vercel dev
-```
-
-Plain `npm run dev` is fine for UI work — `/api` calls are simply unavailable and
-the app degrades rather than crashing.
-
-The worker, in a second terminal:
-
-```bash
-cd worker && npm run dev
-```
-
-### 5. Verify
-
-```bash
-npm run typecheck && npm run lint && npm run build
-```
-
-`typecheck` covers all three TypeScript projects — the app, the `api/` tree and
-the Vite config. Note that `vite build` uses esbuild and does **not** typecheck,
-so the build passing means nothing on its own.
-
-The worker has its own:
-
-```bash
-cd worker && npm run typecheck && npm run build
-```
-
----
-
-## Deployment
-
-**Frontend + API → Vercel.** Import the repo, copy the client and serverless
-variables from `.env.example` into Project Settings → Environment Variables, and
-deploy. Vercel keeps anything without a `VITE_` prefix off the client.
-
-**Worker → anywhere that runs a process.** Railway, Render, Fly.io, ECS, or a
-systemd unit. Not Vercel. It serves `/healthz` (liveness) and `/readyz`
-(readiness, and on 503 it names the exact missing variables). Give it a
-termination grace period of at least 30 seconds so in-flight jobs finish
-cleanly. Full details in [`worker/README.md`](worker/README.md).
-
----
-
-## Revamp status (October 2026)
-
-The repository was rebuilt against `NERV_REVAMP_PLAN.md` / `PRODUCTION_READINESS.md`
-(see `docs/NERV_IMPLEMENTATION_TASKS.md` for the per-task evidence log):
-
-- **Data boundary (D1):** all application reads/writes go through authenticated
-  Vercel handlers (Firebase ID token → server-derived UID). The browser never
-  queries app tables directly; RLS is enabled with direct access revoked
-  (migrations `0003`–`0007`). New deploys do not need Supabase public keys.
-- **Durable interviews:** sessions/rounds/turns persist with CAS revision
-  checkpoints (`PATCH /api/sessions/:id/round`), response-close SSE
-  cancellation, attempt leases, and idempotent finalize → report job → worker.
-- **Providers:** configurable `GROQ_MODEL`/`GEMINI_MODEL` (REST, no legacy SDK),
-  current Sarvam TTS/STT contracts, bounded timeouts, no mid-stream provider
-  switch, truthful degraded states.
-- **Queues:** BullMQ-safe hex IDs (never colons), run fencing, outbox +
-  dispatcher + reconciler, separate report concurrency, verified TLS.
-- **Product:** minimal dashboard (`GET /api/dashboard`), durable
-  `/interviews/:id` and `/reports/:sessionId` routes, working vis-network
-  lifecycle with canonical builder + list fallback, typed tutor exercises,
-  local-first expression with explicit cloud opt-in.
-- **Ops:** CI for both runtimes, `check:env` / `check:secrets` / `check:bundle`,
-  `/readyz` capability reporting, retention cleanup, account export/delete with
-  tombstone fencing.
-
-**Not yet live-verified (need real credentials/deployment):** provider smoke on
-the target accounts, Postgres/Redis-backed migration + isolation tests,
-real-device media matrix, load/failure-injection runs, and the pilot release
-decision (O03/O04). The task ledger marks these explicitly — the build is not
-labelled production-ready until they pass.
-
-### Runbook (short)
-
-```bash
-npm ci --ignore-scripts && npm run typecheck && npm run lint && npm run test -- --run && npm run build
-cd worker && npm ci --ignore-scripts && npm run typecheck && npm run build
-node scripts/check-env.mjs && node scripts/check-secrets.mjs
-```
-
-- Migrations: apply `db/migrations/0001`–`0007` in order on a fresh DB; legacy
-  DBs migrate additively (no data loss; historical `interviews` rows stay
-  readable via `/reports/legacy/:interviewId`).
-- Rollback: additive-only schema → roll back API/worker/client independently;
-  keep old readers until backfill finishes; restore from snapshot before any
-  destructive cleanup.
-- Destructive production actions (pruning, cutover, publish) require explicit
-  authorization per rollout.
-
----
-
-## Roadmap
-
-- [ ] Panel interviews — multiple interviewer personas in one round
-- [ ] Recruiter-side view: compare candidates against a role rubric
-- [ ] Role-targeted question weighting from a pasted job description
-- [ ] Self-hosted expression model bundle, to drop the CDN dependency entirely
-
----
-
-## Contributing
-
-PRs welcome. Two things that will get a change sent back:
-
-1. **Fabricated signal.** Nothing may invent, randomise, seed or floor an
-   expression score, a confidence number or an evaluation. Unavailable is a
-   valid answer and must be surfaced as one.
-2. **A secret on the client.** No AI provider key and no service-role key may
-   reach a browser bundle, ever. Proxy it through `api/`.
-
-Beyond that: run `npm run typecheck` in both trees before you open the PR, and
-match the surrounding code's comment density and naming rather than your own.
-
----
-
-## License
-
-MIT. See `LICENSE`.
+- **The software edition** with resumes and code is complete on the branch `main`. This branch leaves it out.
+- Interviews are in English. The hearing copes with Hindi words in between, but the interviewer does not speak Hindi.
+- The interviewer on screen is a film that switches between listening and speaking. It is not a live avatar.
+- IMU CET itself has no interview, it is a computer test. The interviews here prepare for those of the companies.
+- The written test has no current affairs, because they go out of date. Add them by hand.

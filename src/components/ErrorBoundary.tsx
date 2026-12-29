@@ -1,119 +1,48 @@
-import { Component, ErrorInfo, ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { notFetched } from '../lib/page';
 
-interface Props {
-  children: ReactNode;
-  /** Optional: custom fallback UI. If not provided, defaults to a styled error card. */
-  fallback?: ReactNode;
-}
-
-interface State {
-  hasError: boolean;
-  error: Error | null;
-}
+/** After this long, loading the page again is worth another try. */
+const AGAIN_MS = 60_000;
+const button = 'h-10 rounded-lg px-4 text-sm font-medium';
 
 /**
- * Global Error Boundary
- * Wraps the entire React tree. If any component throws an unhandled error,
- * this catches it and shows a friendly recovery UI instead of a blank screen.
+ * The last safety net: a page that broke says so and offers a way on, instead
+ * of going blank. Answers live on the server, so nothing said is lost.
  */
-class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false, error: null };
+export default class ErrorBoundary extends Component<{ children: ReactNode }, { broken: 'page' | 'network' | null }> {
+  state = { broken: null };
+
+  static getDerivedStateFromError(error: Error): { broken: 'page' | 'network' } {
+    return { broken: notFetched(error) ? 'network' : 'page' };
   }
 
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    if (!notFetched(error)) return console.error('The page broke:', error, info.componentStack);
+    if (!navigator.onLine) return window.addEventListener('online', () => location.reload(), { once: true });
+    // After an update the old page asks for files that no longer exist. Loading it again is the cure.
+    const last = Number(sessionStorage.getItem('nerv-reloaded') ?? 0);
+    if (Date.now() - last < AGAIN_MS) return;
+    sessionStorage.setItem('nerv-reloaded', String(Date.now()));
+    location.reload();
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    // In production, this is where you'd send to a logging service like Sentry
-    console.error('[ErrorBoundary] Uncaught error:', error, info.componentStack);
-  }
-
-  handleReset = () => {
-    this.setState({ hasError: false, error: null });
-    // Navigate back to home so users aren't stuck
-    window.location.href = '/';
-  };
-
-  render() {
-    if (this.state.hasError) {
-      if (this.props.fallback) return this.props.fallback;
-
-      return (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: '100vh',
-          background: 'linear-gradient(135deg, #0a0a0f 0%, #1a0a2e 50%, #0d1117 100%)',
-          color: '#e2e8f0',
-          fontFamily: 'Inter, system-ui, sans-serif',
-          padding: '2rem',
-          textAlign: 'center',
-        }}>
-          <div style={{
-            background: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '16px',
-            padding: '3rem',
-            maxWidth: '500px',
-            backdropFilter: 'blur(10px)',
-          }}>
-            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⚠️</div>
-            <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.75rem', color: '#f1f5f9' }}>
-              Something went wrong
-            </h1>
-            <p style={{ color: '#94a3b8', marginBottom: '0.5rem', lineHeight: 1.6 }}>
-              The interview session encountered an unexpected error.
-              Your progress may have been auto-saved.
-            </p>
-            {this.state.error && (
-              <code style={{
-                display: 'block',
-                margin: '1rem 0',
-                padding: '0.75rem',
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.2)',
-                borderRadius: '8px',
-                fontSize: '0.75rem',
-                color: '#fca5a5',
-                textAlign: 'left',
-                overflowX: 'auto',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}>
-                {this.state.error.message}
-              </code>
-            )}
-            <button
-              onClick={this.handleReset}
-              style={{
-                marginTop: '1.5rem',
-                padding: '0.75rem 2rem',
-                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '8px',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'opacity 0.2s',
-              }}
-              onMouseOver={e => (e.currentTarget.style.opacity = '0.85')}
-              onMouseOut={e => (e.currentTarget.style.opacity = '1')}
-            >
-              Return to Home
-            </button>
+  render(): ReactNode {
+    const { broken } = this.state;
+    if (!broken) return this.props.children;
+    const network = broken === 'network';
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-primary px-4">
+        <div className="stage w-full max-w-[440px] rounded-[14px] p-6 sm:p-8" role="alert">
+          <h1 className="font-montserrat text-[24px] font-bold tracking-[-0.02em]">{network ? 'This page did not arrive' : 'Something broke on this page'}</h1>
+          <p className="mt-3 text-[15px] leading-[1.6] text-calm">
+            {network ? 'Check your internet, then load it again. Answers you have given are saved.' : 'Load it again. Answers you have given are saved. If it keeps happening, tell your teacher what you were doing.'}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" onClick={() => location.reload()} className={`${button} bg-white text-black hover:bg-white/85`}>Load it again</button>
+            {!network && <button type="button" onClick={() => location.assign('/')} className={`${button} border border-border-strong text-white hover:bg-white/5`}>Go to the start</button>}
           </div>
         </div>
-      );
-    }
-
-    return this.props.children;
+      </main>
+    );
   }
 }
-
-export default ErrorBoundary;

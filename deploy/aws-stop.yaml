@@ -1,0 +1,111 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Stops the NERV server by itself before it can cost real money. Two limits: any amount that the credits did not pay,
+  and the total use since the start. AWS counts costs a few times a day, so a stop can come up to about a day late.
+  The harder limit is the spend limit in AWS Settings: see "Never pay more than the credits" in DEPLOY.md.
+
+Parameters:
+  Server:
+    Type: AWS::EC2::Instance::Id
+    Description: The server to stop
+  TotalUse:
+    Type: Number
+    Default: 120
+    Description: Dollars of use, counted before credits, after which the server stops. Keep it below the credits.
+  From:
+    Type: String
+    Default: "1796083200"
+    Description: First second counted, as a number (1 December 2026)
+  Until:
+    Type: String
+    Default: "1827532800"
+    Description: Last second counted (30 November 2027)
+
+Resources:
+  # AWS wants somebody to be told about a stop. Subscribe an address to this topic to get the message.
+  Told:
+    Type: AWS::SNS::Topic
+  ToldByBudgets:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Told]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: budgets.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref Told
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref "AWS::AccountId" } }
+
+  Stopper:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: budgets.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref "AWS::AccountId" } }
+      Policies:
+        - PolicyName: stop-the-server
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ec2:StopInstances
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}"
+              - { Effect: Allow, Action: [ec2:DescribeInstances, ec2:DescribeInstanceStatus], Resource: "*" }
+              # Only through Systems Manager, which is how a budget stops a server.
+              - Effect: Allow
+                Action: ssm:StartAutomationExecution
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:*:automation-definition/AWS-StopEC2Instance:*"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:*:document/AWS-StopEC2Instance"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:automation-execution/*"
+
+  # What the credits did not pay. It should be zero for ever.
+  RealMoney:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-real-money"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: 1, Unit: USD }
+        CostTypes: { IncludeCredit: true, IncludeRefund: true }
+  StopAtRealMoney:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref RealMoney
+      NotificationType: ACTUAL
+      ActionType: RUN_SSM_DOCUMENTS
+      ActionThreshold: { Type: ABSOLUTE_VALUE, Value: 1 }
+      ApprovalModel: AUTOMATIC
+      ExecutionRoleArn: !GetAtt Stopper.Arn
+      Definition: { SsmActionDefinition: { Subtype: STOP_EC2_INSTANCES, Region: !Ref "AWS::Region", InstanceIds: [!Ref Server] } }
+      Subscribers: [{ Type: SNS, Address: !Ref Told }]
+
+  # Everything used since the start, as if there were no credits.
+  Total:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-total-use"
+        BudgetType: COST
+        TimeUnit: CUSTOM
+        TimePeriod: { Start: !Ref From, End: !Ref Until }
+        BudgetLimit: { Amount: !Ref TotalUse, Unit: USD }
+        CostTypes: { IncludeCredit: false, IncludeRefund: false }
+  StopAtTotal:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref Total
+      NotificationType: ACTUAL
+      ActionType: RUN_SSM_DOCUMENTS
+      ActionThreshold: { Type: PERCENTAGE, Value: 100 }
+      ApprovalModel: AUTOMATIC
+      ExecutionRoleArn: !GetAtt Stopper.Arn
+      Definition: { SsmActionDefinition: { Subtype: STOP_EC2_INSTANCES, Region: !Ref "AWS::Region", InstanceIds: [!Ref Server] } }
+      Subscribers: [{ Type: SNS, Address: !Ref Told }]

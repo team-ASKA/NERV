@@ -35,7 +35,7 @@ export default {
         },
         calm: {
           DEFAULT: '#A9ABB4', // secondary body text, 7+:1 on ground
-          faint: '#7E818B', // meta only, 12px+, 4.6:1 on ground
+          faint: '#878A94', // meta only, 12px+, at least 4.5:1 in dialogs and on hovered rows too
         },
 
         // --- Borders / hairlines ---
@@ -53,13 +53,14 @@ export default {
         // --- Status ---
         success: { DEFAULT: '#22C55E', muted: 'rgba(34, 197, 94, 0.14)' },
         warning: { DEFAULT: '#F59E0B', muted: 'rgba(245, 158, 11, 0.14)' },
-        danger: { DEFAULT: '#EF4444', muted: 'rgba(239, 68, 68, 0.14)' },
+        // Lighter for words on dark, darker behind white words: both are at least 4.8:1.
+        danger: { DEFAULT: '#F87171', solid: '#DC2626', muted: 'rgba(239, 68, 68, 0.14)' },
         info: { DEFAULT: '#38BDF8', muted: 'rgba(56, 189, 248, 0.14)' },
       },
       fontFamily: {
-        montserrat: ['Montserrat', 'sans-serif'],
-        inter: ['Inter', 'sans-serif'],
-        cursive: ['Caveat', 'cursive'],
+        montserrat: ['"Montserrat Variable"', 'Montserrat', 'system-ui', 'sans-serif'],
+        inter: ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'],
+        cursive: ['"Caveat Variable"', 'Caveat', 'cursive'],
       },
       borderRadius: {
         xl: '0.875rem',

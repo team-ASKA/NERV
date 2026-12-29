@@ -1,0 +1,19 @@
+# Only what the build needs goes in. Everything else, above all settings and
+# data, stays out.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tailwind.config.js
+!postcss.config.js
+!tsconfig*.json
+!public
+!shared
+!src
+!server
+!scripts
+!deploy/backup
+**/*.test.ts
+server/test
+server/demo/*.md

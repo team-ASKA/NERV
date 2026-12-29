@@ -1,74 +1,88 @@
-# Running NERV locally (demo setup)
+# Showing NERV to an institute
 
-Everything runs on one machine with one command. You don't need Supabase,
-Firebase, Redis, or the worker.
+About half an hour, with the sample institute. Everybody in it is invented, and the pages say so.
 
-```bash
-npm install
-npm run dev          # http://localhost:5173 — SPA + /api on one origin
-```
+## The day before
 
-`npm run dev` copies the on-device ML assets into `public/` first: Silero VAD,
-ONNX Runtime WASM, MediaPipe WASM, and the face model. They're served from
-localhost, so the interview loop doesn't depend on a CDN.
+1. **Decide where it runs.** Your own laptop is enough: `npm run demo`, then `npm run dev`, and open http://localhost:5173. To let people hold it on their own phones it has to be on the server, because a phone gives its microphone only to a site with HTTPS. There the command is `bash deploy/nerv.sh demo --live-site`.
+2. **Check the services.** `npm run cli -- check` on the laptop, before `npm run dev`, and `bash deploy/nerv.sh check` on the server. Two things stop a demo most often: the AWS sign-in on the laptop has run out (`aws login --profile nerv`), and `AI_DAILY_LIMIT` is reached.
+3. **On the server, approve questions,** on the pages Questions and Test questions. A live site asks only approved ones. A laptop also asks drafts.
+4. **Do one whole drill** as the student, on the same device, with the same headset and in the same browser. Chrome or Edge is best. Allow the microphone and the camera when it asks.
+5. **Take your own internet:** a phone with a hotspot, in case their network blocks something.
 
-## Keys
+The command prints the accounts and the password. Use three separate browser profiles, or a phone and two browsers, so that you can switch without signing out:
 
-Put them in `.env` (already created, gitignored). The running dev server picks
-up key changes automatically. Then:
-
-```bash
-npm run check:keys       # direct provider calls: models exist, Sarvam voice → STT round trip
-npm run check:pipeline   # the full interview pipeline through the app's own API, with timings
-```
-
-`check:pipeline` uploads a sample resume to a throwaway account and runs the
-whole pipeline: ingestion, LLM structuring, the opening and follow-up question
-in all three rounds (with time to first token), TTS, an STT round trip, the AI
-report, save, history, and the tutor. If anything fails it says which step.
-
-| Key | What it turns on | Without it |
-| --- | --- | --- |
-| `GROQ_API_KEY` | AI interviewer, resume structuring, report, tutor, and Groq Whisper speech-to-text | Scripted backup questions; heading-based resume parse |
-| `GEMINI_API_KEY` | Same as Groq (used as fallback, or primary if no Groq key) | — |
-| `SARVAM_API_KEY` | Natural Indian-English voice (TTS) and Sarvam STT | Browser voice; Groq Whisper, then on-device Whisper |
-
-At least one of Groq or Gemini is needed for real AI questions.
-
-- **Groq:** defaults to `openai/gpt-oss-120b`, because the Llama 3.x chat models were retired on 2026-08-16. If Groq rejects the model, the server switches to `GROQ_FALLBACK_MODEL` on its own. If `check:keys` reports a retired model, set `GROQ_MODEL` to one it suggests.
-- **Sarvam:** defaults to `bulbul:v3` (speaker `priya`) and `saaras:v4`.
-- **If a model call fails mid-interview,** the round continues on a flagged backup question instead of stalling.
-
-## What runs where
-
-| Piece | Local mode |
+| | |
 | --- | --- |
-| Accounts | Local accounts: sign in with any email (Firebase is used automatically if `VITE_FIREBASE_*` is set) |
-| Data | `.nerv-data/db.json` + `.nerv-data/storage/`. Delete the folder to reset the demo |
-| Resume ingestion | Upload → sha256 → local signed upload → in-process pdf.js extraction → LLM structuring → polled job |
-| Expression | MediaPipe FaceLandmarker (WASM/GPU, CPU fallback) on-device. Video never leaves the browser, and there is no Hume dependency |
-| End-of-speech | Silero VAD (ONNX WASM) for hands-free answers and barge-in |
-| Speech-to-text | Sarvam → Groq Whisper → Whisper in a Web Worker (transformers.js, WebGPU/WASM) |
-| Knowledge graph | Built from the parsed resume (dashboard, Practice) and from answer evidence (report) |
+| Student | `arjun@example.com`, in week 9 of 13 |
+| Teacher | `teacher@example.com` |
+| Owner | `owner@example.com` |
 
-## Demo path
+The first browser that signs in as Arjun becomes Arjun’s device. A second one is held back until the teacher approves it. A student can do two interviews a day. If you used up Arjun’s while practising, sign in as `sneha@example.com`: both are still left there, and no device is registered yet.
 
-1. **Login**: any email, any password.
-2. **Dashboard → Upload resume** (text-based PDF). Progress shows; the parsed
-   name and skills appear in the ledger. Open **Look at the skill map** for the
-   knowledge graph. **Settings → Resume** shows everything extracted (editable).
-3. **Start interview**. Allow camera and mic. Three rounds: Technical (with
-   code scratchpad) → Core/Project → HR. Answer by voice, or type. Each round
-   is checkpointed; a refresh resumes at the right round.
-4. **Report**: overview, transcript, composure (only when a face was
-   measured), skills coverage, knowledge graph, and the AI-written report.
-5. **History** lists the saved report. **Practice** opens the tutor on the
-   resume graph.
+To start everything afresh, run the demo command again. On a laptop stop the site first, with Ctrl+C, and start it again afterwards.
 
-## Before you present
+## What to show
 
-- Use Chrome or Edge. Allow camera and mic once on the device-check screen.
-- With no server STT key, the first round downloads the on-device Whisper model
-  (~75 MB, cached afterwards) while you read the intro. Do one dry run on the
-  demo machine and network so it's cached.
-- Reset demo data: stop the server, delete `.nerv-data/`, start again.
+**1. The student talks (5 minutes).** Sign in as Arjun on a phone, or make the window narrow. Choose **Daily drill**, start it, turn on the camera, and let somebody from the institute answer. The room shows how they come across, and why, and the interviewer goes by it. This is what sets NERV apart, so take your time here:
+
+- **Answer one with real enthusiasm,** correctly and with a lively voice. The interviewer digs deeper into what you said.
+- **Answer one unsurely:** "Um, I am not sure… maybe because of the air?" It says what was right and gives a hint. Its voice becomes calmer.
+- **Say something wrong with full confidence.** It tells you plainly.
+
+It needs an answer or two to learn how a person usually sounds, so give the first one in an ordinary voice. If a reading is wrong, say so: it is an estimate. Three more moments are worth waiting for:
+
+- **A thin answer:** "Because it is hollow." The interviewer asks why, instead of moving on.
+- **"Sorry, can you repeat that?"** It repeats the question, and nothing is lost.
+- **A pause in the middle of an answer.** It waits, and does not jump in.
+
+Answer at least three of the five questions, or the report says that it was too short for a score.
+
+**2. The report (2 minutes).** It is there a few seconds after the last answer: what was asked, what was said, what was missing, and a better answer. Below that, how sure they came across, question by question, and where that did not fit the answer. Then open Progress: every topic, from "needs work" to "strong".
+
+Open Arjun's older reports too. Beside every mark stand **the exact words it was given for**, so a teacher can agree or disagree. One report is a second try: the three weakest answers once more, before and after side by side.
+
+**3. A company's room (4 minutes).** On Home, open the company rooms and choose the company your visitors know best. Show the page first: what is official, what candidates report, and what is our guess. Then start it. A captain, a chief engineer and an HR officer ask in turn, and they have read Arjun's form. It is a long interview, so stop after a few answers. It uses one of the two interviews a day.
+
+**4. The written test (2 minutes).** Open **Test**. IMU-CET has 200 questions in three hours and takes off 0.25 for a wrong answer. Show one topic with its solutions, and a result with what the wrong answers cost.
+
+**5. The teacher's morning (5 minutes).** Sign in as the teacher. "Who is ready" and "What the whole class misses" say what to teach tomorrow. "Needs you" says whom to talk to:
+
+- Gurpreet gave an unsafe answer about enclosed spaces. Open it, and write a comment.
+- Joseph has not practised for eight days.
+- Vikram has a new phone waiting. Approve it, and the old one stops.
+- Nikhil used the class link and waits to be let in.
+
+Change a mark in a report and give a reason. The student sees that a person has looked. Then open **Real interviews**: what companies asked their students, with company and date. This grows with every batch, and nobody else has it for your institute.
+
+**6. The owner's half hour (2 minutes).** Sign in as the owner, open Students, then **Bring in a list**, and paste a few lines from Excel. Everybody gets a link of their own to send on WhatsApp. Then Staff and Institute: who may see what, and how many places are left.
+
+**7. Fair play (2 minutes).** Still as the teacher, open Sai Kiran. The latest full mock says "look at fair play": the page was left twice, and somebody else was in the picture. To show it live, start a **Full mock** as Arjun, turn on the camera and do three things: change to another tab and back, let somebody look over your shoulder, and look at the wall for a while. The page says each of them at once. It never stops the interview.
+
+**8. Whose questions are these? (1 minute).** The question they will ask. Every question has a marking key, a person with sea experience approves it, and nothing else is ever asked on a live site.
+
+## Say it correctly
+
+- IMU CET has **no interview**. This is preparation for the sponsorship interviews of shipping companies, for students who take IMU CET.
+- NERV has nothing to do with the companies in the rooms. Say "in the manner of", never "the questions of". The sample's real-interview reports are invented too.
+- "Ready" is a rule for the teacher, not a promise that a company will take somebody.
+- It never predicts a rank in IMU-CET, and the pattern for 2027 is not out yet.
+- "91 interview practice sessions, 13 of them full mocks." Not "91 full interviews".
+- It never tells a student that they will be selected, and neither should we.
+- The marks come from an AI. The teacher can change every one of them.
+- The camera's picture is looked at on the student's own device. It is never sent or kept, and nobody is recognised by their face.
+- How somebody comes across is **an estimate, not a fact**. It reads enthusiasm well and nerves less well, and it takes unsureness mostly from the words and the pauses. It never changes a mark, and a student can switch it off. Do not call it a lie detector, or a test of character.
+- Fair play catches the simple ways of cheating. It cannot notice an earphone, or a second phone beside the screen. Say this before they ask.
+
+## If something goes wrong
+
+| | |
+| --- | --- |
+| The room is loud | Use a headset. Holding the phone close also helps. |
+| No sound, or no microphone | Press **Type** and write the answer. The rest works the same. |
+| The connection drops | It goes on by itself where it was. Nothing that was said is lost. |
+| No internet at all | On the laptop everything except talking still works: reports, progress, the teacher's pages |
+
+Afterwards, take the sample away from a live site: `bash deploy/nerv.sh demo --remove`.
+
+To convince somebody technical, `bash deploy/drill.sh` shows in about three minutes that the installation survives a broken update and comes back from a backup.

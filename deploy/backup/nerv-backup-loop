@@ -1,0 +1,30 @@
+#!/bin/bash
+# Runs for ever: a backup every few hours, and once a week a test that the
+# newest one restores. The test leaves the file .tested when it has passed.
+# Whatever was due while the server was off is done at the start.
+set -uo pipefail
+cd /backups
+trap 'exit 0' TERM INT
+nap() { sleep "$1" & wait $!; }
+every=$((${BACKUP_EVERY_HOURS:-6} * 3600))
+age_of() { local t; t=$(find . -maxdepth 1 -name "$1" -printf '%T@\n' 2>/dev/null | sort -n | tail -1); [[ -n "$t" ]] && echo $(($(date +%s) - ${t%.*})) || echo 999999999; }
+
+# The app makes the tables on its first start.
+until [[ "$(psql -qXAt -c "select to_regclass('public.ops_events') is not null" 2>/dev/null)" == t ]]; do nap 5; done
+echo "Backing up every ${BACKUP_EVERY_HOURS:-6} hours."
+while true; do
+  if (($(age_of 'nerv-????????T??????Z.dump') >= every - 60)); then
+    nerv-backup
+    case $? in
+      0 | 3) # 3: it is here, but could not be sent away. The next one tries again.
+        nerv-thin
+        if (($(age_of .tested) >= 7 * 86400)); then nerv-restore-test; fi
+        ;;
+      *) # Tried again soon, but not at once.
+        nap 900
+        continue
+        ;;
+    esac
+  fi
+  nap 300
+done

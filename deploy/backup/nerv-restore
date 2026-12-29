@@ -1,0 +1,56 @@
+#!/bin/bash
+# Puts a backup in place of the live database. deploy/nerv.sh restore calls it:
+#
+#   nerv-restore <name> --yes   reads the file from standard input; the name says whether it is encrypted
+#   nerv-restore --undo         goes back to what was there before the last restore
+#
+# The app must be stopped. The live database is not touched until the backup
+# has been read completely, and it is kept afterwards as nerv_before_restore.
+set -euo pipefail
+exec 9>"${BACKUPS:-/backups}/.lock"
+flock --wait 1800 9 || { echo 'A backup is still running.' >&2; exit 1; }
+
+run() { psql -qX -v ON_ERROR_STOP=1 --dbname postgres "$@" 2> >(grep -v 'does not exist, skipping' >&2); }
+exists() { [[ -n "$(run -At -c "select 1 from pg_database where datname = '$1'")" ]]; }
+leave() { run -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$1' and pid <> pg_backend_pid()" >/dev/null; }
+
+if [[ "${1:-}" == --undo ]]; then
+  exists nerv_before_restore || { echo 'There is nothing to go back to.' >&2; exit 1; }
+  leave nerv
+  leave nerv_before_restore
+  run -c 'drop database if exists nerv_undone with (force)' -c 'alter database nerv rename to nerv_undone' -c 'alter database nerv_before_restore rename to nerv' \
+    -c 'alter database nerv_undone rename to nerv_before_restore'
+  echo 'Back to how it was before the restore. Undo once more to swap again.'
+  exit 0
+fi
+
+name=${1:?Which backup?}
+[[ "${2:-}" == --yes ]] || { echo 'Add --yes to replace the live database.' >&2; exit 1; }
+opened() {
+  if [[ "$name" == *.gpg ]]; then
+    export GNUPGHOME=/tmp/gnupg
+    mkdir -p -m 700 "$GNUPGHOME"
+    gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt 3<<<"${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE is needed to open this file}"
+  else
+    cat
+  fi
+}
+
+echo 'Reading the backup into a new database...'
+run -c 'drop database if exists nerv_new with (force)' -c 'create database nerv_new owner nerv' -c 'revoke all on database nerv_new from public'
+if ! opened | pg_restore --exit-on-error --dbname nerv_new; then
+  run -c 'drop database if exists nerv_new with (force)'
+  echo 'That file is damaged, incomplete, or was made with another passphrase.' >&2
+  exit 1
+fi
+psql -qX -v ON_ERROR_STOP=1 --dbname nerv_new -c 'analyze'
+people=$(psql -qXAt --dbname nerv_new -c 'select count(*) from users')
+
+echo 'Changing over...'
+if exists nerv; then
+  run -c 'drop database if exists nerv_before_restore with (force)'
+  leave nerv
+  run -c 'alter database nerv rename to nerv_before_restore'
+fi
+run -c 'alter database nerv_new rename to nerv'
+echo "Restored: $people accounts. What was there before is kept until the next restore."

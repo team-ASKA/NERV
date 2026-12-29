@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0b0c"/><path d="M18 46V18h6l16 18V18h6v28h-6L24 28v18z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="61 -10 324 324" role="img" aria-label="NERV">
+<title>NERV</title>
+<defs>
+  <linearGradient id="sunset" x1=".38" y1="0" x2=".65" y2="1">
+    <stop stop-color="#FFB398"/><stop offset=".52" stop-color="#FF81AE"/><stop offset="1" stop-color="#E568D8"/>
+  </linearGradient>
+  <linearGradient id="bridge" x1="0" y1="0" x2=".96" y2="1">
+    <stop stop-color="#E57886"/><stop offset=".44" stop-color="#FC76BD"/><stop offset="1" stop-color="#A753EB"/>
+  </linearGradient>
+  <linearGradient id="violet" x1=".28" y1="0" x2=".78" y2="1">
+    <stop stop-color="#E776F5"/><stop offset="1" stop-color="#A35BFA"/>
+  </linearGradient>
+  <linearGradient id="fold" x1=".4" y1=".1" x2=".25" y2="1">
+    <stop stop-color="#3A166F"/><stop offset="1" stop-color="#9433BE"/>
+  </linearGradient>
+</defs>
+<path fill="url(#fold)" d="M147 128 229 210 156 274Q153 277 147 279Z"/>
+<path fill="url(#bridge)" d="M145 1Q149 0 152 3L294 145 321 303Q317 305 313 301L145 128Z"/>
+<path fill="url(#sunset)" d="M150 1Q147 -1 142 1L79 25Q74 27 74 33V297Q74 306 83 303L150 278Z"/>
+<path fill="url(#violet)" d="M289 271V32Q289 26 295 24L361 1Q371 -2 371 7V278Q371 283 366 285L323 303Q318 305 313 301L289 276Z"/>
+</svg>

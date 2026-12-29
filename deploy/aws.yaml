@@ -1,0 +1,257 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  NERV on one server at AWS: the server, an address that stays, a private bucket for the copies of the database, and
+  an email before a month gets expensive. How to use it is under "On AWS" in DEPLOY.md.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: The server }
+        Parameters: [InstanceType, DiskSize]
+      - Label: { default: An email before it gets expensive }
+        Parameters: [WarnEmail, WarnAt]
+      - Label: { default: Seldom needed }
+        Parameters: [SshFrom, KeyName]
+    ParameterLabels:
+      InstanceType: { default: Size }
+      DiskSize: { default: Disk in GB }
+      WarnEmail: { default: Email address }
+      WarnAt: { default: Dollars a month }
+      SshFrom: { default: Allow SSH from this address }
+      KeyName: { default: SSH key pair }
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3a.medium
+    AllowedValues: [t3a.medium, t3.medium, t3a.large, t3.small, c7i-flex.large, m7i-flex.large]
+    Description: >-
+      t3a.medium has 4 GB and is enough for a few classes. An account on the AWS Free plan may only use the last three:
+      t3.small (2 GB, for a trial) or c7i-flex.large (4 GB, three times the price). It can be changed later: the site is
+      away for about two minutes.
+  DiskSize:
+    Type: Number
+    Default: 30
+    MinValue: 20
+    MaxValue: 500
+    Description: Only read when the server is made. Later, enlarge the disk in the EC2 console.
+  WarnEmail:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^[^@\s]+@[^@\s]+\.[^@\s]+$
+    Description: Where to write when a month costs more than the amount below, credits not counted. Empty for no email.
+  WarnAt:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    Description: The server, its disk and its address are about 25 dollars a month with t3a.medium.
+  SshFrom:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/\d{1,2}$
+    Description: Leave empty. The AWS console opens a terminal in the browser. Otherwise your own address, such as 203.0.113.7/32.
+  KeyName:
+    Type: String
+    Default: ""
+    Description: Only for SSH. The name of a key pair that exists in this region.
+
+Conditions:
+  Warns: !Not [!Equals [!Ref WarnEmail, ""]]
+  OpensSsh: !Not [!Equals [!Ref SshFrom, ""]]
+  HasKey: !Not [!Equals [!Ref KeyName, ""]]
+
+Resources:
+  # --- network: one small one of its own, with one way out ---------------------------------
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.77.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }]
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }]
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Network
+      InternetGatewayId: !Ref Gateway
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.77.0.0/25
+      # The server needs the internet while it starts, before its own address is there.
+      MapPublicIpOnLaunch: true
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }]
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }]
+  WayOut:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref Routes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Gateway
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref Routes
+
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The site for everybody, and nothing else
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Sent on to HTTPS }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: The site }
+        - { IpProtocol: udp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: The site over HTTP/3 }
+        - !If
+          - OpensSsh
+          - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref SshFrom, Description: SSH from one place }
+          - !Ref AWS::NoValue
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }]
+
+  # --- copies of the database -----------------------------------------------------------------
+  Copies:
+    Type: AWS::S3::Bucket
+    # The copies outlive the server, and this stack.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      # Somebody who takes over the server can write here. What they write over stays for another week.
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          # Gone after 60 days at the latest, as the page /privacy promises: 53 and a week.
+          - { Id: Sixty days, Status: Enabled, ExpirationInDays: 53, NoncurrentVersionExpiration: { NoncurrentDays: 7 } }
+          - { Id: Left over, Status: Enabled, ExpiredObjectDeleteMarker: true, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 } }
+  CopiesOnlyByHttps:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Copies
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Copies.Arn, !Sub "${Copies.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  # --- what the server itself may do -------------------------------------------------------------
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: sts:AssumeRole }]
+      # So that the console can open a terminal, without an open port or a password.
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: send-copies
+          PolicyDocument:
+            Version: "2012-10-17"
+            # Neither read nor delete.
+            Statement: [{ Effect: Allow, Action: s3:PutObject, Resource: !Sub "${Copies.Arn}/*" }]
+        # The interviewer: thinking, speaking and hearing. No key has to be kept anywhere.
+        - PolicyName: interview
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: bedrock-mantle:CreateInference, Resource: !Sub "arn:${AWS::Partition}:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/*" }
+              # Only for models that have to be asked for first, such as GPT-6 Luna.
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/openai.*"
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.openai.*"
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/*"
+              - { Effect: Allow, Action: [polly:SynthesizeSpeech, transcribe:StartStreamTranscription], Resource: "*" }
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServerRole]
+
+  # --- the server ------------------------------------------------------------------------------------
+  # The newest Ubuntu is looked up here, when the server is made, and never again. Named in the server itself, each
+  # later change of this stack would find a newer one and replace the server, together with the database on it.
+  Plan:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+        BlockDeviceMappings:
+          - DeviceName: /dev/sda1
+            Ebs: { VolumeType: gp3, VolumeSize: !Ref DiskSize, Encrypted: true, DeleteOnTermination: true }
+        # Two hops, because the backups ask from inside a container.
+        MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 2 }
+        UserData:
+          Fn::Base64: |
+            #!/bin/bash
+            # Only what is needed to get the code. deploy/server-setup.sh does the rest.
+            useradd --create-home --shell /bin/bash nerv
+            echo 'nerv ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/90-nerv
+            chmod 440 /etc/sudoers.d/90-nerv
+            sudo -u nerv ssh-keygen -q -t ed25519 -N '' -f /home/nerv/.ssh/id_ed25519
+            apt-get update -q
+            apt-get install -yq git
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: WayOut
+    Properties:
+      LaunchTemplate: { LaunchTemplateId: !Ref Plan, Version: "1" }
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref ServerProfile
+      KeyName: !If [HasKey, !Ref KeyName, !Ref "AWS::NoValue"]
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref Firewall]
+      # The database is on it. To delete this stack, first switch this off in the EC2 console.
+      DisableApiTermination: true
+      PropagateTagsToVolumeOnCreation: true
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }]
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Server
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }]
+
+  # --- money --------------------------------------------------------------------------------------------
+  Warning:
+    Type: AWS::Budgets::Budget
+    Condition: Warns
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref WarnAt, Unit: USD }
+        # What it would cost without credits. Otherwise the email comes when they are used up.
+        CostTypes: { IncludeCredit: false, IncludeRefund: false }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref WarnEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref WarnEmail }]
+
+Outputs:
+  Address:
+    Description: For the A record of your domain
+    Value: !Ref Address
+  Terminal:
+    Description: Opens a terminal on the server. Then type sudo -iu nerv
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/systems-manager/session-manager/${Server}?region=${AWS::Region}"
+  BackupSettings:
+    Description: These three lines go into .env.production. The two keys stay empty.
+    Value: !Sub "S3_ENDPOINT=https://s3.${AWS::Region}.${AWS::URLSuffix} S3_BUCKET=${Copies} S3_REGION=${AWS::Region}"

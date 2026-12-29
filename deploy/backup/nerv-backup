@@ -1,0 +1,78 @@
+#!/bin/bash
+# One backup: copy the database, prove the file can be read, send it off the
+# server if a storage service is set. Ends with 3 when it is here but could not
+# be sent away.
+set -euo pipefail
+umask 077
+
+# What happened, for the Health page. psql fills in the values safely.
+note() {
+  psql -qX -v ON_ERROR_STOP=1 -v kind="$1" -v ok="$2" -v detail="$3" >/dev/null <<<"insert into ops_events (kind, ok, detail) values (:'kind', :'ok', :'detail')" ||
+    echo "This could not be written to the database: $3" >&2
+}
+why() { tail -n 1 .error | cut -c 1-250; }
+fail() {
+  echo "Backup failed: $1" >&2
+  note backup false "$1"
+  exit 1
+}
+stays() {
+  echo "Backup $file: kept here ($size), but $1" >&2
+  note backup false "Kept here ($size), but $1"
+  exit 3
+}
+
+# Who may write to the storage: the two keys of the settings, or, at AWS without keys, the server's own role.
+# Its pass is good for a few hours, so it is asked for each time. What comes out are lines for curl.
+pass() {
+  if [[ -n "${S3_ACCESS_KEY:-}" ]]; then
+    printf 'user = "%s:%s"\n' "$S3_ACCESS_KEY" "${S3_SECRET_KEY:-}"
+    return
+  fi
+  local at=${AWS_EC2_METADATA_SERVICE_ENDPOINT:-http://169.254.169.254}/latest ticket role answer
+  ask() { curl --fail --silent --connect-timeout 3 --max-time 10 --retry 2 "$@" 2>/dev/null; }
+  field() { sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p" <<<"$answer"; }
+  ticket=$(ask --request PUT --header 'x-aws-ec2-metadata-token-ttl-seconds: 300' "$at/api/token") || return 1
+  role=$(ask --header "x-aws-ec2-metadata-token: $ticket" "$at/meta-data/iam/security-credentials/") || return 1
+  answer=$(ask --header "x-aws-ec2-metadata-token: $ticket" "$at/meta-data/iam/security-credentials/${role%%$'\n'*}") || return 1
+  [[ -n "$(field AccessKeyId)" && -n "$(field Token)" ]] || return 1
+  printf 'user = "%s:%s"\nheader = "x-amz-security-token: %s"\n' "$(field AccessKeyId)" "$(field SecretAccessKey)" "$(field Token)"
+}
+
+{ cd "${BACKUPS:-/backups}" && [[ -w . ]]; } 2>/dev/null || fail 'The folder for the backups cannot be written to.'
+# Never while another backup or a restore is going on.
+{ exec 9>.lock; } 2>/dev/null || fail 'The file .lock in the folder for the backups belongs to somebody else. The whole folder needs one owner.'
+flock --wait 1800 9 || { echo 'Another backup or restore is still running.' >&2; exit 1; }
+
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+file="nerv-$stamp.dump"
+part=".$file.part"
+trap 'rm -f "$part" "$part.gpg" .error' EXIT
+
+# Recorded questions are left out: they are made again when needed. So is the sound of
+# answers: students are told that it is gone after 30 days, and copies live longer.
+pg_dump --format=custom --compress=zstd:9 --exclude-table-data=voice_clips --exclude-table-data=answer_sounds --file "$part" 2>.error || fail "$(why)"
+holds=$(pg_restore --list "$part" 2>.error) || fail "The copy cannot be read: $(why)"
+[[ "$holds" == *'TABLE DATA public users '* ]] || fail 'The copy does not hold the accounts.'
+sync "$part"
+mv "$part" "$file"
+size=$(numfmt --to=iec --suffix=B "$(stat -c %s "$file")")
+detail="$size"
+
+if [[ -n "${S3_BUCKET:-}" ]]; then
+  [[ -n "${BACKUP_PASSPHRASE:-}" ]] || stays 'not sent away: BACKUP_PASSPHRASE is empty.'
+  export GNUPGHOME=/tmp/gnupg
+  mkdir -p -m 700 "$GNUPGHOME"
+  gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --compress-algo none \
+    --output "$part.gpg" "$file" 3<<<"$BACKUP_PASSPHRASE" 2>.error || stays "it could not be encrypted: $(why)"
+  may=$(pass) || stays 'not sent away: S3_ACCESS_KEY is empty, and this server has no role at AWS.'
+  # The keys go in through standard input, where no process list shows them. The
+  # service compares what arrives with the checksum.
+  curl --config - --header "x-amz-content-sha256: $(sha256sum "$part.gpg" | cut -d ' ' -f 1)" --fail --silent --show-error --retry 4 --retry-all-errors --max-time 1800 \
+    --aws-sigv4 "aws:amz:${S3_REGION:-auto}:s3" --upload-file "$part.gpg" "${S3_ENDPOINT%/}/$S3_BUCKET/$file.gpg" \
+    >/dev/null 2>.error <<<"$may" || stays "not sent away: $(why)"
+  detail="$size, copy sent off the server"
+fi
+
+note backup true "$detail"
+echo "Backup $file: $detail"

@@ -1,0 +1,144 @@
+/* The front page is a city at night. Without `.moves` everything simply stands one below the other: for people who
+   ask for less motion, and for screens too low to hold a scene. With it, journey.ts drives one pinned stage. */
+
+.lp {
+  --night: #120f55;
+  @apply text-white;
+  font-family: 'Instrument Serif', 'Times New Roman', serif;
+  /* The typeface has one weight. Nothing here may be thickened by the browser. */
+  font-synthesis: none;
+  background: var(--night);
+  font-feature-settings: 'lnum';
+}
+.lp ::selection { background: rgb(240 124 192 / 0.45); color: #fff; }
+.lp :focus-visible { outline-color: #ffb7c9; outline-offset: 4px; }
+.lp .big {
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 0.94;
+  text-wrap: balance;
+}
+.lp .title { font-size: clamp(38px, min(4.9vw, 9svh), 74px); }
+.lp .soft { color: #cfc4f2; }
+.lp .rose { color: #ffb0c4; }
+
+/* The bar on top. It gets a ground of its own once something can pass under it. */
+.lp-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -28px;
+  z-index: -1;
+  background: linear-gradient(rgb(13 13 72 / 0.97) 58%, rgb(13 13 72 / 0));
+  pointer-events: none;
+  opacity: var(--bar, 1);
+}
+
+/* Sheets of the city. */
+.sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0a1152, #1c1264 36%, #33197a 60%, #7a2f8e 86%);
+}
+.city { position: relative; aspect-ratio: 16 / 9; width: max(100%, 1000px); left: 50%; translate: -50% 0; }
+/* An upright screen gets the closer arrangement. The same sum is TALL in journey.ts. */
+@media (max-aspect-ratio: 3/4) { .city { width: max(192vw, min(259.46vw, 120.9svh)); } }
+.sheet { position: absolute; inset: 0; }
+.sheet[data-sheet='home'] { left: 42.708%; top: 48.148%; right: auto; bottom: auto; width: 16.667%; height: 51.852%; }
+.sheet > picture > img { display: block; width: 100%; height: 100%; max-width: none; }
+/* The lit room, where nobody goes in. */
+.lamp { position: absolute; left: 13.75%; top: 32.86%; width: 60%; height: 21.07%; background: linear-gradient(#ffd0b8, #ff9fb0 55%, #d65aa8); }
+
+.wrap-j { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 20px; }
+
+/* ---------- standing still ---------- */
+.stage-j { position: relative; overflow: clip; }
+.stage-j .sky { background: linear-gradient(#0a1152, #1c1264 20%, #33197a 60%, var(--night)); }
+.scene { position: relative; padding-block: 72px; }
+.journey:not(.moves) .asks-list { margin-top: 48px; }
+.scene-hero { padding-top: 130px; padding-bottom: 0; text-align: center; }
+.room { position: relative; height: 420px; overflow: hidden; background: #190e52; }
+.room-window { position: absolute; inset: 0 5% 0; background: linear-gradient(#241469, #6a2b92 55%, #e0689f 86%); overflow: hidden; }
+.room-window img { position: absolute; left: 50%; bottom: -4%; width: max(100%, 900px); max-width: none; translate: -50% 0; }
+[data-j='view'] { position: absolute; inset: 0; }
+.room-window i { position: absolute; top: 0; bottom: 0; width: 7px; background: #190e52; }
+.people { position: absolute; inset: auto 0 72px; height: 270px; }
+.person { position: absolute; bottom: 0; width: 30%; max-width: 250px; translate: -50% 0; transform-origin: 50% 100%; }
+/* Whoever is not asking sits in the shade. */
+.shade { position: absolute; inset: 0; background: #24105e; opacity: 0; -webkit-mask: var(--who) center / 100% 100%; mask: var(--who) center / 100% 100%; }
+.table-top { position: absolute; inset: auto 0 0; height: 72px; background: linear-gradient(#3b1f92, #150b45); border-top: 3px solid #ff9fc0; }
+.asks-list { display: grid; gap: 40px; }
+.mood { padding-block: 26px; border-top: 1px solid rgb(255 255 255 / 0.16); }
+.thread, .city-j, .dim, .ground-j { display: none; }
+.street { display: none; }
+.kinds-list { display: flex; flex-wrap: wrap; gap: 10px 26px; justify-content: center; margin-top: 28px; }
+.tower-box { display: none; }
+/* The last picture, for those who do not take the ride. */
+.end-j { display: block; position: relative; width: 100%; height: 100vh; height: 100svh; }
+.moves .end-j { display: none; }
+.backdrop, .pane, .glass, .veil { display: none; }
+@media (min-width: 768px) { .journey:not(.moves) .climb-words { max-width: none; } .journey:not(.moves) .weeks { columns: 2; column-gap: 56px; } }
+.week { break-inside: avoid; padding-block: 12px; border-bottom: 1px solid rgb(255 255 255 / 0.14); }
+.week .week-n { font-size: 20px; color: #ffb0c4; }
+.week .week-t { font-size: 23px; line-height: 1.2; }
+
+/* ---------- moving ---------- */
+.journey.moves { height: calc(var(--screens) * 100vh); height: calc(var(--screens) * 100lvh); }
+.moves .stage-j { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; contain: paint; }
+.moves .scene { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; padding: 0; }
+.moves .stage-j .sky { inset: 0 0 auto; height: 200%; will-change: transform; background:
+  radial-gradient(circle 1.4px at 12% 9%, #cbbcff 98%, transparent), radial-gradient(circle 1px at 27% 21%, #cbbcff 98%, transparent), radial-gradient(circle 1.6px at 44% 6%, #ffd3e4 98%, transparent), radial-gradient(circle 1px at 58% 17%, #cbbcff 98%, transparent), radial-gradient(circle 1.3px at 71% 27%, #cbbcff 98%, transparent), radial-gradient(circle 1.5px at 86% 12%, #ffd3e4 98%, transparent), radial-gradient(circle 1px at 93% 31%, #cbbcff 98%, transparent), radial-gradient(circle 1px at 7% 33%, #cbbcff 98%, transparent),
+  linear-gradient(#120f55, #120f55 30%, #0a1152 50%, #1c1264 68%, #33197a 80%, #7a2f8e 93%); }
+.moves .stage-j .city { position: absolute; inset: 0; width: auto; left: 0; translate: none; aspect-ratio: auto; }
+.moves .stage-j .sheet { visibility: hidden; }
+.moves .city-j { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.moves .scene-hero { z-index: 5; padding-top: clamp(84px, 24svh - 60px, 190px); }
+
+.moves .room { position: absolute; inset: 0; height: auto; will-change: transform; }
+.moves .room-window { inset: 0 6% calc(100% - var(--table)); }
+.moves .people { inset: auto 0 calc(100% - var(--table)); height: min(48svh, 460px); }
+.moves .person { width: auto; max-width: none; height: 100%; }
+.moves .person img { height: 100%; width: auto; max-width: none; }
+.moves .table-top { top: var(--table); height: auto; }
+/* The window from outside. Painted by glaze() in journey.ts. */
+.moves :is(.pane, .glass) { display: block; position: absolute; left: 0; top: 0; transform-origin: 0 0; z-index: 3; will-change: transform, opacity; }
+/* What is said on top of the window needs a quiet ground. */
+.moves .room::after { content: ''; position: absolute; inset: 0 0 auto; height: 46%; background: linear-gradient(rgb(20 12 78 / 0.92) 30%, rgb(20 12 78 / 0)); }
+.moves :is(.dim, .veil) { display: block; position: absolute; inset: 0; background: linear-gradient(#0f1058, #251270 60%, #45208a); opacity: 0; }
+.moves .veil { z-index: 4; will-change: opacity; }
+.moves .over { position: absolute; inset: clamp(84px, 13svh, 140px) 0 auto; opacity: 0; }
+.moves .asks-list { display: block; }
+
+.moves .mood { position: absolute; inset: 0; padding: 0; border: 0; }
+.moves :is(.said, .reply) { opacity: 0; }
+/* Kept ready by the graphics card, so that nothing has to be drawn when their turn comes. */
+.moves :is(.said, .reply, .asks-list > li) { will-change: transform, opacity; }
+.moves .said { position: absolute; inset: auto 20px calc(100% - var(--voice-y) + var(--amp) + 18px); }
+.moves .reply { position: absolute; inset: calc(var(--voice-y) + var(--amp) + 22px) 20px auto; }
+
+.moves .thread { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+
+.moves .backdrop { display: block; position: absolute; left: 50%; bottom: 0; width: max(100%, 1300px); max-width: none; margin-left: calc(max(100%, 1300px) / -2); visibility: hidden; }
+.moves .ground-j { display: block; position: absolute; inset: 0 0 auto; height: 100%; background: linear-gradient(#1d1060, #120a42 24%); opacity: 0; will-change: transform; }
+.moves .street { position: absolute; left: 0; top: 0; height: var(--ground); display: flex; align-items: flex-end; overflow: hidden; transform-origin: 0 100%; visibility: hidden; padding: 0; }
+.moves .house { flex: none; width: var(--plot); }
+.moves .house img { display: block; width: 92%; margin-inline: auto; }
+.moves .kinds-list { position: absolute; left: 0; top: calc(var(--ground) + 16px); margin: 0; display: flex; flex-wrap: nowrap; gap: 0; visibility: hidden; }
+.moves .kinds-list > li { flex: none; width: var(--plot); padding-inline: 5px; text-align: center; }
+.moves .tower-box { display: block; position: absolute; inset: 0; visibility: hidden; }
+.moves .tower { position: absolute; left: 0; top: 0; width: var(--tower-w); transform-origin: 0 0; }
+.moves .tower img { display: block; width: 100%; max-width: none; }
+.moves .tower img + img { position: absolute; inset: 0; }
+.moves .weeks { position: relative; height: clamp(150px, 27svh, 230px); }
+.moves .week { position: absolute; inset: 0; padding: 0; border: 0; opacity: 0; transition: opacity 0.22s, transform 0.32s cubic-bezier(0.22, 0.61, 0.21, 1); }
+.moves .week .week-n { font-size: clamp(68px, 15svh, 138px); letter-spacing: -0.03em; line-height: 0.8; }
+.moves .week .week-t { margin-top: 12px; font-size: clamp(24px, 2.4vw, 34px); line-height: 1.1; text-wrap: balance; }
+@media (max-width: 767px) {
+  .moves .person { height: 78%; }
+  .room-window i { display: none; }
+  /* The words stand above the tower, so its top fades while they are there. */
+  .moves .tower-box { --clear: 1; -webkit-mask-image: linear-gradient(rgb(0 0 0 / var(--clear)) 48%, #000 58%); mask-image: linear-gradient(rgb(0 0 0 / var(--clear)) 48%, #000 58%); }
+  .moves .weeks { height: 140px; }
+  .moves .week .week-n { font-size: clamp(60px, 11.5svh, 104px); }
+  .lp .title { font-size: clamp(31px, 9.8vw, 46px); }
+  .moves .kinds-list { font-size: 16.5px; }
+}

@@ -1,132 +1,69 @@
-# NERV app UI: the quiet rehearsal room (dashboard + chrome)
+# The quiet rehearsal room
 
-Scope: dashboard and app chrome. The landing hero is the owner's original and
-is not touched. Training and interview rounds keep their full legacy
-experience: `/training` serves the 3-pane TrainingSession (graph, chat,
-tutor/quiz), round routes serve InterviewRoom. Stack: the project's own
-React 18 + Vite + Tailwind system (existing-project rule).
+How NERV looks and reads. It is for students practising on a phone, often tired and a little nervous, and for teachers who look after many of them. Each page answers one question: what now?
 
-## Brief
+The picture behind it: a studio after hours, with the stage lamp on and the house dim. One surface is lit, and everything else is matte.
 
-- Subject: NERV, a voice-first mock interview coach. Grounded questions,
-  three rounds, evidence-based report, topic tutoring.
-- Audience: candidates preparing for interviews, on desktop and phones.
-- Job of these screens: one calm next step. Dashboard answers "what now" in
-  under 3 seconds. Training and rounds keep their dense working layout:
-  everything visible, minimal scrolling, compact type with a cursive voice
-  (Caveat) for personal annotations.
-- Complaint: visual fatigue. Every panel is the same weight card, indigo
-  everywhere, small gray text competing in grids. Fix by hierarchy, not chrome.
-- Constraints: keep near-black/indigo tone, Inter/Montserrat, 1120px dashboard
-  cap, all behavior and routes unchanged, AA contrast, reduced-motion paths.
+## Rules
 
-## Concepts (three territories)
+1. **One lit thing on a page.** The class `.stage` carries the single next step, or the answer to the page's question. Everything else is ruled rows on the dark ground. Never a grid of equal cards.
+2. **White is the only signal.** It marks the main action and what is active. Colour appears only as status: green, amber and red, always with a word beside it.
+3. **Weight and space do the work.** No glow, no gradients apart from the light on the stage, no decoration.
+4. **It settles once and then stays still.** Nothing moves for its own sake, and with reduced motion everything simply appears.
 
-A. Material, the rehearsal room. The app is a quiet studio after hours: one
-lit stage (the single next action) and dark wings (everything else, matte and
-ruled). Signature: the stage settles once on load, a thin light hairline
-carries status. Anchor: the product is literally interview rehearsal.
-Scores (originality/fit/feasibility/portability): 4/5/5/2.
+## Values
 
-B. Process, the setlist. Prep as a gig setlist: tonight's set, played,
-encore. Signature: rows that play through with a progress hairline. Anchor:
-three rounds plus practice map naturally to a set. Scores: 3/4/4/3. Legible
-but gig language fights a nervous candidate's calm.
+They live in `tailwind.config.js` and `src/index.css`.
 
-C. Formal, one column one job. A strict single reading column; each block owns
-exactly one typographic job. Signature: nothing moves except the stage light.
-Anchor: none from the subject, pure system. Scores: 3/3/5/4. Portable to
-anyone, so it fails the swap test.
+| | |
+| --- | --- |
+| Ground, stage, card, dialog | `#080808`, `#121218`, `#101013`, `#1D1D23` |
+| Text, second text, small notes | `#F5F5F6`, `#A9ABB4`, `#878A94` (small notes from 12px up) |
+| Lines | White at 8 to 16% |
+| Status | Green `#22C55E`, amber `#F59E0B`, red `#F87171` for words and `#DC2626` behind white words |
+| Corners | 14px for surfaces, 10px for controls |
+| Movement | `cubic-bezier(0.22, 0.61, 0.21, 1)`, 180ms for small things, 320ms for panels |
 
-Pick A. One line reason: only the rehearsal room comes from what the product
-is, and it directly prescribes the fatigue fix (one lit thing, dark wings).
+**Type:** Montserrat 700 for page titles and the title of the stage, tight. Inter for everything else, 14 to 15px, lines of at most about 60 characters. Caveat only for something personal: the name in the greeting, a teacher's note. Digits in tables and clocks have one width.
 
-```
-Idea:        the app is a quiet rehearsal room, one lit stage, dark wings
-Metaphor:    a studio after hours, the stage lamp on, the house dim
-Signature:   the stage panel settles once on load, a hairline carries status
-Emotion:     first 3 seconds feel like walking into a calm empty studio
-Motion verb: settle like a lamp warming up, quick and once, then still
-Screenshot:  dashboard stage with the single CTA under a soft top light
-```
+## The front page is different
 
-Runner-up steal: none. The 404 keeps its useful form.
+It is one ride through a city at night, driven by the scroll bar. Everything behind the sign-in stays the quiet room above.
 
-## System
+- **One thing leads to the next.** Over the roofs and in at the lit window, where the panel sits. The edge of their table is a line of light: it becomes the student's voice, then the ground of a street. The one tower with its lights on is the module that is open, and going up it is the course, a floor a week. From its roof the camera goes back, the tower takes its place in the city, and the sun comes up behind the name.
+- **Turns pass over, they do not switch.** From one of the panel to the next, and from mood to mood, one number with weight (`glide`) moves everything. The voice is one wave that changes its pace. The city is in place from the first moment, and the panel's window is lit glass until we come up to it.
+- **How it moves:** `src/pages/landing/journey.ts` works everything out from one number, how many screens were scrolled. No library. The timetable is at the top of the file. Add a scene there, never as a separate effect.
+- **The city is one canvas**, painted whole every frame. Do not go back to sheets scaled by the browser: it dropped parts of them when somebody scrolled back up. An upright phone gets its own arrangement, `towers-tall` and `near-tall`.
+- **The light at the end** is worked out in `src/pages/landing/sunrise.ts`: the sun, minus the letters and the houses, smeared outwards. Move the sun or the name and it follows. Yellow and purple, like an old poster: the name in gold, the sun in bands.
+- **The panel** are photographs of made-up people in `src/assets/panel` (`manager`, `lead`, `officer`, cut out, .webp). Never real ones. Without them the drawn ones in `public/art` are shown.
+- **The mark** is `public/favicon.svg`. The app icons are made from it on the ground colour.
+- **Standing still:** with reduced motion, or on a screen lower than 540px, nothing is pinned and the same scenes stand one below the other. Check both.
+- **Colours:** sky `#0A1152` to `#7A2F8E`, ground `#120F55`, walls `#5B2CB6` to `#2A1470`, light `#FFB0C4` and `#FFC9C0`. Light means something is on: a room, a voice, a week that is done.
+- **Type:** Instrument Serif only, in its one weight, large and set tight, in sentence case. Italic for the part of a title that matters and for what people say. It is narrow, so nothing under 16px. The NERV in the sunrise is the same letters. Few words: a title and at most one short line.
+- **Pictures:** ours, made by `scripts/art/city.mjs` and kept in `public/art`. No company's logo, ever. A tower has its lights on only when a student can really open that kind of interview (`KINDS` in `src/pages/Landing.tsx`).
+- **Truth:** no ratings, no praise and no number of users until there are real ones. Whatever is made up says that it is an example.
 
-Palette (roles, all AA on ground unless noted):
-- ground `#080808` (page), stage `#121218` (the one lit surface, top light)
-- ink `#F5F5F6`, muted `#A9ABB4` (body secondary, 7+:1 on ground)
-- faint `#7E818B` (meta only, 4.6:1, 12px and up)
-- line `rgba(255,255,255,0.09)` hairlines, signal `#F5F5F6` (the primary
-  action and active states ONLY, never decoration), curtain `#050506`.
-- No hue anywhere in chrome. Status keeps its own hues (green/amber/red);
-  graph evidence keeps supported green and needs-practice amber, discussed
-  is light gray. Visual language is carried by weight and spacing.
+## Shape of the pages
 
-Type: Montserrat 700 display (greeting, stage title, topic), tight tracking
--0.02em, leading 1.04 to 1.08. Inter for everything else, 14-15px body in
-app screens (compact post-sign-in scale), 1.5 leading, measure under 60ch.
-Caveat carries the personal voice: the greeted name, margin notes
-("pause anytime, no pressure", "signed in as …"). System mono
-(`font-mono`) speaks for the machine: 12px uppercase eyebrows, ledger
-labels, status hairlines. Tabular numerals for counts and timers. No new
-families beyond Caveat: the tone stays the project's.
+- **Student:** greeting, the stage with today's interview, then rows: work from the teacher, this week, recent reports. A bar with five places at the bottom of a phone (Home, Course, Practice, Test, Reports), a row of links on a laptop.
+- **Interview:** the interviewer fills the screen, the question stands at the bottom, and the student's own words appear as they are heard. No score and no hint of one while talking. Near the question stands how the student comes across: a word, why, and three thin bars, because the interviewer goes by it. All of it is white like everything else, never red or green, and it can be hidden.
+- **A company's room:** three people, the one who speaks has a white border, and the one who asked keeps a soft one while the student answers.
+- **Written test:** one question at a time, the clock, and a sheet of all numbers. No right or wrong before the end, except in practice.
+- **Report:** one sentence of verdict first, then answer by answer: asked, said, missing, better. The words a mark was given for stand beside it.
+- **Teacher and owner:** the people who need somebody come first, each with the reason. Then tables.
+- **Administrator:** what needs a person now, then tables.
 
-Type: Montserrat 600 display (greeting, stage title, topic), tight tracking
--0.02em, leading 1.05. Inter for everything else, 15-16px body, 1.55 leading,
-measure under 60ch. Tabular numerals for counts and timers. No new families:
-the tone stays the project's.
+Charts use one colour, name the last value at its point, and have a table for screen readers.
 
-Grid and rhythm: dashboard max 960 centered (inside the 1120 cap), one column.
-Stage full width. Wings as ruled rows, never a 2x2 card grid. Training max 860
-single column, composer sticky at the bottom. Moods: stage airy (32px inside),
-wings tight (12px rows), disclosures normal.
+## Words
 
-Shape: one radius rule, 14px surfaces, 10px controls. Hairline borders only,
-no glow shadows except the stage top light (static gradient, not a shadow).
+- Sentence case. Buttons say what happens: "Start interview", "Erase it".
+- No em or en dashes in visible text. No exclamation marks.
+- Simple English that a Class 12 student understands. "You have practised 3 days in a row", never "3-day streak!"
+- When something fails, say what to do next. Never blame the person, and never show a code.
+- Numbers only when they are true and mean something. An interview with fewer than half its questions answered has no score.
+- Never say that a student will be selected, or is fit or unfit.
 
-Motion: one ease `cubic-bezier(0.22, 0.61, 0.21, 1)`. Micro 180ms, panels
-320ms, stagger 40ms. The stage settles once (opacity, translateY 6px). Nothing
-else animates on load. Reduced motion: everything simply appears.
+## Before it is done
 
-Composition plan (ASCII, one family per block):
-- Dashboard: poster greeting (display line with cursive name + one status
-  sentence) / stage (spotlit panel, title left, CTA bottom-left, status
-  hairline + cursive margin note under) / ledger (ruled rows: resume,
-  report, sessions, practice) / disclosure (skill map, mounts on demand) /
-  cursive small print (signed-in line). Compact rhythm so the whole page
-  nearly fits one viewport.
-- Training: legacy 3-pane room (graph, chat, tutor/quiz), untouched layout.
-- Rounds: legacy InterviewRoom (chat/code, interviewer video, self video),
-  untouched layout.
-
-Genericness test: a generic model would ship a 2x2 SaaS card grid, indigo glow
-on every panel, eyebrow labels and gradient washes. Changed: wings are ruled
-ledger rows, the single signal is white and fires once per screen, surfaces
-matte, section titles are plain sentences, no glow, no wash, no hue in chrome.
-Machine-mono labels plus weight contrast (700 display vs 400 meta) carry the
-futuristic interviewer voice instead of color.
-
-Copy rules: sentence case, no em or en dashes in visible text, specific nouns,
-numbers only when true. Placeholders: none added (all content is real app
-state); demo fixtures remain clearly labelled dev-only.
-
-## QA (two critic passes, production-feel harness)
-
-Harness: `scripts/shots.mjs` (desktop 1440, phone 390, reduced-motion phone,
-keyboard-focus frames) over 7 routes on a demo-mode build. Zero console
-errors, zero overflow on every route after fixes. Checks: typecheck (3 trees),
-lint 0 errors, 15 vitest green, vite build green.
-
-Bugs the screenshots caught and fixed: History crash in demo (envelope not
-unwrapped), mobile home overflow (toast viewport + reveal transforms),
-topic chips gated on user (now fetch without identity), "there." orphan,
-wrapping mode tab, hairline SetupNotice, dead training/history/404 states,
-icon-only mobile menu.
-
-Critic pass 1: 5.7 (hero collision, env dump, dead ends). Critic pass 2 after
-the monochrome turn: 6.8, idea reads as "a calm, monochrome voice-first
-coach". Hero findings declined: the hero is out of scope for this pass and
-stays as the owner left it. Remaining lift sits with real user data (reports,
-topics, imagery) and the hero, both outside this brief.
+Look at it on a phone 390 wide and on a laptop. Go through it with the keyboard alone. Make sure that nothing widens the page, that a menu opened in the header lies above the next card, and that the empty page, the loading page and the page after an error each say something useful.
