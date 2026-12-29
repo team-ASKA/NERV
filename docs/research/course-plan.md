@@ -1,6 +1,6 @@
 # The 13-week interview course, as it is built
 
-Written on 28 December 2026, after the first plan of the same day. Everything here is in the software unless it says otherwise. The money comes from [course-model.mjs](course-model.mjs): run `node docs/research/course-model.mjs`, change its inputs, and all tables follow. Facts about the interviews are in [imu-cet.md](imu-cet.md). Since 30 December thinking, voice and hearing come from Amazon: prices in the first table and the model are the new ones, tables of earnings further down are printed fresh by the model.
+Written on 28 December 2026, after the first plan of the same day. Everything here is in the software unless it says otherwise. The money comes from [course-model.mjs](course-model.mjs): run `node docs/research/course-model.mjs`, change its inputs, and all tables follow. Facts about the interviews are in [imu-cet.md](imu-cet.md). Since 30 December thinking, voice and hearing come from Amazon: prices and earnings here are the new ones.
 
 **Name it correctly.** IMU CET has no interview. Sell this as "sponsorship interview preparation for IMU CET students". The fundamentals rounds go over the same Class 12 subjects as the test, so they help with both.
 
@@ -83,7 +83,7 @@ Before you sell the marks as fair, let the person with sea experience mark 50 re
 
 ## 6. Price and profit
 
-Services for each student: **₹418 if everything is done, ₹251 at 60%, ₹125 at 30%.** How much students really do is a guess until the pilot.
+Services for each student: **₹494 if everything is done, ₹297 at 60%, ₹148 at 30%.** How much students really do is a guess until the pilot.
 
 Left over for a whole course, after the services, the server, 15% for surprises, the fees of the payment company and your own hours of support. Not taken off: building it, selling it, the fee of the person with sea experience, income tax.
 
@@ -91,30 +91,30 @@ Left over for a whole course, after the services, the server, 15% for surprises,
 
 | Students | ₹2,000 | ₹2,500 | ₹3,000 |
 |---|---:|---:|---:|
-| 40 | 34,584 (43%) | 54,027 (54%) | 73,470 (61%) |
-| 100 | 1,21,924 (61%) | 1,70,532 (68%) | 2,19,139 (73%) |
-| 200 | 2,67,491 (67%) | 3,64,706 (73%) | 4,61,922 (77%) |
-| 300 | 4,13,058 (69%) | 5,58,881 (75%) | 7,04,704 (78%) |
+| 40 | 28,291 (35%) | 47,734 (48%) | 67,177 (56%) |
+| 100 | 1,12,490 (56%) | 1,61,097 (64%) | 2,09,705 (70%) |
+| 200 | 2,52,820 (63%) | 3,50,035 (70%) | 4,47,250 (75%) |
+| 300 | 3,93,150 (66%) | 5,38,973 (72%) | 6,84,796 (76%) |
 
 **Price plus GST, everybody does everything (worst case)**
 
 | Students | ₹2,000 | ₹2,500 | ₹3,000 |
 |---|---:|---:|---:|
-| 40 | 26,887 (34%) | 46,330 (46%) | 65,773 (55%) |
-| 100 | 1,02,682 (51%) | 1,51,290 (61%) | 1,99,897 (67%) |
-| 200 | 2,29,007 (57%) | 3,26,222 (65%) | 4,23,437 (71%) |
-| 300 | 3,55,331 (59%) | 5,01,154 (67%) | 6,46,977 (72%) |
+| 40 | 19,198 (24%) | 38,641 (39%) | 58,084 (48%) |
+| 100 | 89,756 (45%) | 1,38,364 (55%) | 1,86,971 (62%) |
+| 200 | 2,07,353 (52%) | 3,04,568 (61%) | 4,01,784 (67%) |
+| 300 | 3,24,950 (54%) | 4,70,773 (63%) | 6,16,596 (69%) |
 
 **Price with GST inside, everybody does everything**
 
 | Students | ₹2,000 | ₹2,500 | ₹3,000 |
 |---|---:|---:|---:|
-| 100 | 73,023 (43%) | 1,14,216 (54%) | 1,55,409 (61%) |
-| 200 | 1,69,689 (50%) | 2,52,075 (59%) | 3,34,460 (66%) |
-| 300 | 2,66,355 (52%) | 3,89,933 (61%) | 5,13,512 (67%) |
+| 100 | 60,097 (35%) | 1,01,290 (48%) | 1,42,483 (56%) |
+| 200 | 1,48,035 (44%) | 2,30,421 (54%) | 3,12,807 (62%) |
+| 300 | 2,35,974 (46%) | 3,59,552 (57%) | 4,83,131 (63%) |
 
-- **Students needed to cover the cost,** price plus GST: 19 at ₹2,000, 14 at ₹2,500, 11 at ₹3,000 when everybody finishes.
-- **All three prices work.** Quote ₹3,000 plus GST, and accept ₹2,500 for 200 students or more, or for payment in advance. Even ₹2,000 leaves more than half from 100 students on.
+- **Students needed to cover the cost,** price plus GST: 24 at ₹2,000, 17 at ₹2,500, 13 at ₹3,000 when everybody finishes.
+- **All three prices work.** Quote ₹3,000 plus GST, and accept ₹2,500 for 200 students or more, or for payment in advance. At ₹2,000 plus GST, 100 students leave between 45% and 56%.
 - **A talking face** (Simli, about ₹0.85 a minute) adds about ₹135 to 145 for each student if it is used in the 13 full mocks only, and about ₹450 if it is used everywhere. It is not built.
 
 ## 7. The pilot
@@ -123,10 +123,9 @@ Left over for a whole course, after the services, the server, 15% for surprises,
 
 | | |
 |---|---|
-| Sarvam | about ₹660 to 680 |
-| Language model | about ₹260 at Groq, under a dollar at Amazon Bedrock |
-| Server | about ₹520 for the week at AWS before tax, or nothing extra on a server you have |
-| **In all** | **about ₹1,500, that is ₹50 a student** |
+| Voice, hearing and thinking, all at Amazon | about 12 dollars, perhaps twice that if they talk long |
+| Server | about 6 dollars for the week |
+| **In all** | **about 18 dollars of the AWS credit** |
 
 The pilot should tell you five things: how many sessions students really do, how long they talk, how the marks compare with those of a person, how often a phone has to be changed, and what fair play notices when nobody is cheating.
 

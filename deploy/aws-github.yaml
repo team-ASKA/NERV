@@ -47,7 +47,7 @@ Resources:
               runCommand:
                 - exec 9>/run/nerv-update.lock
                 - flock -w 1800 9 || exit 1
-                - sudo -iu nerv bash -c 'cd ~/nerv && git fetch -q origin {{ Commit }} && git checkout -q -B live {{ Commit }} && bash deploy/nerv.sh update'
+                - sudo -iu nerv bash -c 'cd ~/nerv && git fetch -q origin {{ Commit }} && git checkout -q --force -B live {{ Commit }} && bash deploy/nerv.sh update'
 
   Role:
     Type: AWS::IAM::Role

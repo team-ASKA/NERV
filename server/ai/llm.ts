@@ -240,7 +240,8 @@ export class Llm implements Model {
           return { first: r.value, rest };
         } catch (err) {
           // Not when the student simply went on speaking, or when another was quicker before this one had a fair chance.
-          const slow = performance.now() - began >= LIVE.hedge;
+          // A timer may ring a moment early, so not to the millisecond.
+          const slow = performance.now() - began >= LIVE.hedge * 0.9;
           if (!o.signal?.aborted && !(err instanceof Refusal) && (slow || !stop.aborted)) this.missed(seat);
           throw err;
         }
