@@ -1,14 +1,14 @@
 /** An interview from the door to the last question: get ready, each round, the pause between them. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { ArrowRight, Check, Mic, Video } from 'lucide-react';
+import { ArrowRight, Check, Video } from 'lucide-react';
 import type { WatchLevel } from '../../../shared/watch';
 import { ROUND_COPY, type Round } from '../../../shared/rounds';
 import { PANEL, type Panelist } from '../../../shared/panel';
 import { companyById } from '../../../shared/companies';
 import type { MeView, OpenInterview } from '../../../shared/views';
 import { ApiProblem, api, words } from '../../api/client';
-import { Loading, PageTitle, Problem, ROUND, Stage, Wrong, kindOf, plural } from '../../components/parts';
+import { Loading, PageTitle, Problem, ROUND, Stage, kindOf, plural } from '../../components/parts';
 import { useFaces } from '../../avatar/useFaces';
 import { Shell } from '../../components/Shell';
 import { Button } from '../../components/ui';
@@ -17,7 +17,8 @@ import { liveUrl } from '../../voice/line';
 import { Room } from '../../voice/room';
 import { warmUp } from '../../voice/sound';
 import { useGear } from '../../voice/useGear';
-import { MicLevel, RoomScreen } from './RoomScreen';
+import { MicCheck } from './MicCheck';
+import { RoomScreen } from './RoomScreen';
 import { useCamera, type Camera } from './useCamera';
 import { useMoods, type Moods } from './useMoods';
 import { useWatch, type Watch } from './useWatch';
@@ -160,7 +161,7 @@ function Lobby({ opened: { interview }, round, part, gear, camera, watch, moods,
   const face = moods.on || checked;
   return (
     <Shell width="read" title={kindOf(plan.kind, plan.company)}>
-      <PageTitle back={{ to: '/dashboard', label: 'Home' }} note={`${plan.rounds.length > 1 ? `${plan.rounds.length} rounds` : ROUND[round]}, ${plural(questions, 'question')}. ${STYLE[plan.style]}`}>
+      <PageTitle back={{ to: '/interviews', label: 'Interviews' }} note={`${plan.rounds.length > 1 ? `${plan.rounds.length} rounds` : ROUND[round]}, ${plural(questions, 'question')}. ${STYLE[plan.style]}`}>
         {kindOf(plan.kind, plan.company)}{plan.benchmark && ', progress test'}
       </PageTitle>
 
@@ -274,26 +275,6 @@ function CameraCheck({ camera, watch }: { camera: Camera; watch: Watch }) {
     <Picture camera={camera}>
       <p role="status" className={`flex items-start gap-2 text-[15px] leading-[1.5] ${good ? 'text-white' : 'text-calm'}`}>{good && <Check size={20} className="mt-0.5 shrink-0 text-success" aria-hidden />}{says}</p>
     </Picture>
-  );
-}
-
-function MicCheck({ gear }: { gear: ReturnType<typeof useGear> }) {
-  if (gear.mic === 'off' || gear.mic === 'problem') {
-    return (
-      <>
-        <p className="mt-2 max-w-[56ch] text-[15px] leading-[1.55] text-calm">Your browser will ask for permission. Choose Allow.</p>
-        <Wrong className="mt-3">{gear.problem}</Wrong>
-        <Button className="mt-4" variant="secondary" leftIcon={<Mic size={16} aria-hidden />} onClick={() => void gear.openMic()}>{gear.mic === 'problem' ? 'Try again' : 'Turn on my microphone'}</Button>
-      </>
-    );
-  }
-  return (
-    <div className="mt-4 flex items-center gap-3 text-[15px]" role="status">
-      {gear.heard ? <Check size={20} className="shrink-0 text-success" aria-hidden /> : <MicLevel gear={gear} on={gear.mic === 'ready'} className="!min-w-0 !flex-none !px-0 [&]:text-white" />}
-      <p className={gear.heard ? 'text-white' : 'text-calm'}>
-        {gear.mic === 'opening' ? 'Turning on your microphone' : gear.heard ? 'We can hear you.' : gear.dead ? 'Nothing is coming through. Check that the microphone is not muted.' : 'Say your name, to check that we can hear you.'}
-      </p>
-    </div>
   );
 }
 

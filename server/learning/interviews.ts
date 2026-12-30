@@ -20,6 +20,7 @@ import { watchLevel, type WatchLevel } from '../../shared/watch.js';
 import type { Content } from './content.js';
 import { settleFairPlay } from './fairplay.js';
 import { loadForm } from './form.js';
+import { knownOn, loadIdeas, loadMind } from './mind.js';
 import { loadMastery } from './record.js';
 import { keepsSound } from './sound.js';
 import type { Half } from './turns.js';
@@ -253,16 +254,18 @@ export async function startInterview(db: Db, content: Content, c: Caller, o: Sta
   const room = kind === 'panel' ? companyById(company) ?? (await nextRoom(db, c.user.id)) : undefined;
 
   const courseId = courseIdOf(c);
-  const [bank, mastery, asked, { form }] = await Promise.all([
+  const [bank, mastery, asked, { form }, mind, ideas] = await Promise.all([
     content.bank(),
     loadMastery(db, c.user.id),
     lastAsked(db, c.user.id),
     loadForm(db, c.user.id),
+    loadMind(db, c.user.id),
+    loadIdeas(db, c.user.id),
   ]);
   let plan: SessionPlan;
   try {
     plan = buildPlan({
-      kind, courseId, week, bank, mastery, focusTopic, lastAsked: asked, form, company: room,
+      kind, courseId, week, bank, mastery, focusTopic, lastAsked: asked, form, company: room, focus: mind?.focus.map((f) => f.topicId), notes: mind?.brief, known: knownOn(ideas),
       seed: Math.floor(Math.random() * 2 ** 31),
     });
   } catch (err) {

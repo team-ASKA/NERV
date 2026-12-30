@@ -106,3 +106,17 @@ export async function importContent(db: Db, f: ContentFile) {
   });
   return out;
 }
+
+/**
+ * Approves every draft at once, after somebody has read them away from this site. Nobody signed in for it, so no name
+ * stands beside a question: the log says on whose word it was done. Rejected ones, and ones without marking points, stay.
+ */
+export const approveAll = (db: Db, onTheWordOf: string): Promise<{ questions: number; tests: number; left: number }> =>
+  db.tx(async (t) => {
+    const q = await t.many(sql`update questions set status = 'approved', reviewed_at = now(), updated_at = now() where status = 'draft' and length(trim(key)) > 0 returning id`);
+    const c = await t.many(sql`update cet_questions set status = 'approved', reviewed_at = now(), updated_at = now() where status = 'draft' returning id`);
+    for (const [action, count] of [['question.approved', q.length], ['cet.approved', c.length]] as const)
+      if (count) await t.run(sql`insert into audit_log (actor_name, action, detail) values ('Command line', ${action}, ${json({ count, onTheWordOf })})`);
+    const left = await t.one<{ n: number }>(sql`select count(*)::int as n from questions where status = 'draft'`);
+    return { questions: q.length, tests: c.length, left: left!.n };
+  });

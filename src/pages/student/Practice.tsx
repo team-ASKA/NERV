@@ -122,6 +122,7 @@ export default function Practice() {
   return (
     <Shell width="narrow" title="Practice">
       <PageTitle
+        back={{ to: '/training', label: 'Training ground' }}
         note="Answer aloud or type. You are marked at once, and each answer decides what comes next."
         actions={
           <Select aria-label="What to practise" value={mistakes ? '#mistakes' : topic} onChange={(e) => setParams(e.target.value === '#mistakes' ? { mode: 'mistakes' } : e.target.value ? { topic: e.target.value } : {})} className="max-w-[260px]">
@@ -147,6 +148,7 @@ export default function Practice() {
         <Stage key={question.id} className="mt-6">
           <p className="text-[14px] text-calm">{sentence(question.topic)}{question.lastMark !== null && !result && `, you scored ${question.lastMark} of 4 last time`}</p>
           <h2 className="mt-2 max-w-[34ch] font-montserrat text-[22px] font-bold leading-[1.3] tracking-[-0.01em]">{question.text}</h2>
+          {question.remember && !result && <p className="mt-3 max-w-[58ch] border-l-2 border-warning/70 pl-3 text-[14px] leading-[1.5] text-calm"><span className="font-semibold text-white">On this topic before: </span>{question.remember}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" leftIcon={saying ? <Square size={13} aria-hidden /> : <Volume2 size={15} aria-hidden />} disabled={speech.state !== 'off'} onClick={() => void hear()}>{saying ? 'Stop' : 'Hear it'}</Button>
             <Button size="sm" variant="ghost" aria-expanded={Boolean(shown?.data)} loading={Boolean(shown && !shown.data && !shown.problem)} onClick={() => void teach()}>{shown?.data ? 'Hide the lesson' : 'Teach me first'}</Button>

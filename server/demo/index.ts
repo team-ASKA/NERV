@@ -81,7 +81,7 @@ const EVENING: Sketch[] = [
   { name: 'Devansh Gupta', start: 0.44, gain: 0.3, pace: 5, course: 'dns' },
   { name: 'Tenzin Dorjee', start: 0.56, gain: 0.3, pace: 6, course: 'bsc-nautical' },
   { name: 'Kavya Menon', start: 0.52, gain: 0.3, pace: 5, course: 'dns', guardian: 'pending', parent: 'Latha Menon' },
-  { name: 'Imran Ansari', start: 0.38, gain: 0.3, pace: 4, course: 'dns', idle: true },
+  { name: 'Imran Ansari', start: 0.38, gain: 0.3, pace: 4, course: 'dns', idle: true, ready: true },
   { name: 'Ritika Sharma', start: 0.6, gain: 0.3, pace: 5.5, course: 'btech-marine', unsafe: 'core.fire-on-board' },
 ];
 
@@ -239,6 +239,7 @@ export async function seedDemo(db: Db, cfg: Config, log: FastifyBaseLogger, o: {
   return `Made "${NAME}". Everyone in it is invented.
 
   Student   arjun@example.com
+  First day imran@example.com
   Teacher   teacher@example.com
   Owner     owner@example.com
   Password  ${password}

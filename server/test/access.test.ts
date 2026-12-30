@@ -124,6 +124,8 @@ describe('every route', () => {
     const field = (await one.person.post('/field-reports', told)).body.id as string;
     const live = (await two.person.post('/interviews', { kind: 'drill' })).body.interview.id as string;
 
+    const idea = (await w.db.one<{ id: string }>(sql`insert into learner_ideas (user_id, topic_id, name, strength, first) select user_id, 'technical.electricity', 'series and parallel', 0.1, 0.1 from members where id = ${one.id} returning id`))!.id;
+
     // A finished written test, and one that is still open.
     const test = (await one.person.post('/cet/attempts', { what: 'subject:maths' })).body.id as string;
     await one.person.put(`/cet/attempts/${test}/answers`, { rev: 1, answers: '0'.repeat(25) });
@@ -170,6 +172,7 @@ describe('every route', () => {
       'DELETE /reports/:id/sound': [['DELETE', `/reports/${interviewId}/sound`]],
       'PATCH /field-reports/:id': [['PATCH', `/field-reports/${field}`, { ...told, outcome: 'next' }]],
       'DELETE /field-reports/:id': [['DELETE', `/field-reports/${field}`]],
+      'DELETE /learn/ideas/:id': [['DELETE', `/learn/ideas/${idea}`]],
       'GET /cet/attempts/:id': [['GET', `/cet/attempts/${test}`], ['GET', `/cet/attempts/${paper}`]],
       'PUT /cet/attempts/:id/answers': [['PUT', `/cet/attempts/${paper}/answers`, { rev: 1, answers: '1'.repeat(25) }]],
       'POST /cet/attempts/:id/check': [['POST', `/cet/attempts/${drill}/check`, { n: 0, choice: 1 }]],
@@ -207,6 +210,7 @@ describe('every route', () => {
         await rows(sql`select id, interview_id, body from report_comments where interview_id = ${interviewId} order by id`),
         await rows(sql`select id, status, attempt from jobs where key in (${interviewId}, ${live}) order by id`),
         await rows(sql`select * from field_reports where institute_id = ${a.id} order by id`),
+        await rows(sql`select * from learner_ideas where user_id in ${users} order by id`),
         await rows(sql`select * from cet_attempts where user_id in ${users} order by id`),
         await rows(sql`select turn_id, ms from answer_sounds where interview_id = ${interviewId}`),
         await rows(sql`select id from audit_log where institute_id = ${a.id} order by id`),

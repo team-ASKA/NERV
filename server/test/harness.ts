@@ -42,6 +42,10 @@ export class FakeModel implements Model {
   /** The mark for each answer, by its id in the report. */
   mark: (id: string) => number = () => 3;
   unsafe: (id: string) => boolean = () => false;
+  /** What the learning agent notices. */
+  observe: (said: Array<{ id: string; text: string }>) => unknown = (said) => ({
+    ideas: said.map((x) => ({ answer: x.id, name: 'giving the reason', state: 'shaky', note: 'You name it, but not why.', quote: '', alsoTopic: '' })), habits: [],
+  });
   readonly prompts: Array<{ system: string; user: string }> = [];
 
   async *stream(system: string, user: string, o: AskOptions = {}): AsyncGenerator<string, void> {
@@ -59,6 +63,18 @@ export class FakeModel implements Model {
     const lesson = {
       idea: 'What this topic is about.', points: ['The first point.', 'The second point.', 'The third point.'], example: 'A bucket in a pond.', trap: 'Guessing.',
     };
+    const said = [...user.matchAll(/<said id="([^"]+)">[\s\S]*?THEY SAID: ([\s\S]*?)\n<\/said>/g)];
+    if (said.length) {
+      const value = parse(this.observe(said.map(([, id, text]) => ({ id: id!, text: text! }))));
+      if (value === null) throw new ModelError('Refused.');
+      return { value, provider: 'fake', model: 'fake' };
+    }
+    if (user.includes('\nCANDIDATES:\n')) {
+      const topics = [...user.slice(user.indexOf('\nCANDIDATES:\n')).matchAll(/^- ([^\s:]+:[^\s:]+|[^\s:]+): /gm)].map((m) => m[1]!).filter((x) => x !== 'none');
+      const value = parse({ brief: 'Press on the reason.', message: 'You give facts well. Next, say why.', focus: topics.slice(0, 2).map((topicId) => ({ topicId, why: 'It holds up the others.' })) });
+      if (value === null) throw new ModelError('Refused.');
+      return { value, provider: 'fake', model: 'fake' };
+    }
     const raw = ids.length
       ? { answers: ids.map((id) => ({ id, ...one(id) })), summary: 'A steady interview.', communication: 'Clear.', strengths: ['Clear.'], priorities: [{ id: ids[0], action: 'Practise.' }] }
       : one('practice');

@@ -8,7 +8,7 @@ import { LineChart } from '../../components/charts';
 import { LinksOnce, type Links } from '../../components/LinksOnce';
 import { logWords } from '../../components/logWords';
 import { Shell } from '../../components/Shell';
-import { Figures, PageTitle, Quiet, READY, ROUND, Rows, STANDING, STANDING_ORDER, STATUS, Score, Section, Stale, Wrong, ago, day, due, kindOf, missingWords, mobile, moment, pending, plural, sentence, textLink } from '../../components/parts';
+import { Figures, PageTitle, Quiet, READY, ROUND, Rows, STANDING, IDEA, STANDING_ORDER, STATUS, Score, Section, Stale, Wrong, ago, day, due, kindOf, missingWords, mobile, moment, pending, plural, sentence, textLink } from '../../components/parts';
 import { Badge, Button, Input, Menu, Modal, Textarea, useConfirm, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -182,7 +182,24 @@ function Content({ d, answer }: { d: StudentDetail; answer: Answer<StudentDetail
         </Section>
       )}
 
-      <Section title="Interview topics" note="A topic needs three answers before it is judged.">
+      {d.mind && (
+        <Section title="What NERV has learned" note={`Worked out by an AI from ${plural(d.mind.answers, 'answer')}, last ${ago(d.mind.at).toLowerCase()}. The next interviews go by it. It can be wrong, and it never changes a mark.`}>
+          {d.mind.brief && <p className="max-w-[66ch] text-[15px] leading-[1.55]"><span className="text-calm">What the interviewer is told: </span>{d.mind.brief}</p>}
+          {d.mind.habits.length > 0 && <p className="mt-2 max-w-[66ch] text-[14px] leading-[1.55] text-calm">How they answer: {d.mind.habits.map((h) => h.text).join('; ')}.</p>}
+          {d.ideas.some((i) => i.state !== 'solid') && (
+            <Rows className="mt-4">
+              {d.ideas.filter((i) => i.state !== 'solid').slice(0, 8).map((i) => (
+                <li key={i.id} className="py-3 text-[14px] leading-[1.5]">
+                  <span className="text-[15px] font-medium">{sentence(i.name)}</span> <span className={IDEA[i.state].className}>{IDEA[i.state].label.toLowerCase()}</span>
+                  <span className="block text-calm">{i.note}{i.quote && <> They said: “{i.quote}”</>}</span>
+                </li>
+              ))}
+            </Rows>
+          )}
+        </Section>
+      )}
+
+      <Section title="Interview topics"  note="A topic needs three answers before it is judged.">
         {STANDING_ORDER.map((k) => {
           const topics = d.topics.filter((t) => t.standing === k);
           if (!topics.length) return null;

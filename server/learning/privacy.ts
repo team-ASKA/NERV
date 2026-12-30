@@ -5,7 +5,7 @@ import { sql, type Db } from '../db/index.js';
 import { conflict } from '../errors.js';
 
 export async function exportUser(db: Db, userId: string): Promise<Record<string, unknown>> {
-  const [account, membership, devices, interviews, turns, reports, answers, topics, lessons, comments, notices, camera, usual, form, field, tests, met, sounds] = await Promise.all([
+  const [account, membership, devices, interviews, turns, reports, answers, topics, lessons, comments, notices, camera, usual, form, field, tests, met, sounds, ideas, mind] = await Promise.all([
     db.one(sql`select name, email, phone, created_at, last_login_at from users where id = ${userId}`),
     db.many(sql`select i.name as institute, m.role, m.status, m.name, m.email, m.phone, m.roll_no, m.guardian_name, m.guardian_contact,
                        m.consent_status, m.consent_version, m.consent_at, m.joined_at
@@ -28,8 +28,10 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
     db.many(sql`select question_id, topic_id, times, rights, last, last_at from cet_met where user_id = ${userId} order by last_at`),
     // The sound itself can be heard in each report. Here is what there is of it.
     db.many(sql`select s.interview_id, s.turn_id, s.ms, s.created_at from answer_sounds s join interviews i on i.id = s.interview_id where i.user_id = ${userId} order by s.created_at`),
+    db.many(sql`select topic_id, name, strength, note, quote, times, dismissed, first_at, last_at from learner_ideas where user_id = ${userId} order by topic_id, name`),
+    db.one(sql`select brief, message, habits, focus, updated_at from learner_minds where user_id = ${userId}`),
   ]);
-  return { exportedAt: new Date().toISOString(), account, membership, devices, interviews, transcripts: turns, reports, answers, topics, lessons, comments, fairPlay: { notices, camera }, usualVoiceAndFace: usual, form, realInterviews: field, recordings: sounds, writtenTests: tests, writtenQuestions: met };
+  return { exportedAt: new Date().toISOString(), account, membership, devices, interviews, transcripts: turns, reports, answers, topics, lessons, comments, fairPlay: { notices, camera }, usualVoiceAndFace: usual, form, realInterviews: field, recordings: sounds, writtenTests: tests, writtenQuestions: met, learningMap: { ideas, summary: mind } };
 }
 
 /** Who did it, in the log, once their name is gone. */

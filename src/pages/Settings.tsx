@@ -9,6 +9,7 @@ import { PASSWORD_HINT } from './door/Door';
 import { Shell } from '../components/Shell';
 import { Loading, PageTitle, Quiet, Rows, Section, Wrong, ago, day, pending, textLink } from '../components/parts';
 import { Badge, Button, Input, Modal, PasswordInput, useConfirm, useToast } from '../components/ui';
+import { largeText, setLargeText } from '../lib/textSize';
 import { useSession } from '../session/SessionContext';
 
 export default function Settings() {
@@ -19,6 +20,7 @@ export default function Settings() {
     <Shell width="narrow" title="Settings">
       <PageTitle note={me.institute ? `${me.institute.name}${me.batch ? `, ${me.batch.name}` : ''}` : undefined}>Settings</PageTitle>
       <Details />
+      <Reading />
       <Password staff={staff} />
       {staff && <Authenticator />}
       {me.role === 'student' && <Devices />}
@@ -56,6 +58,17 @@ function Details() {
         {!['name', 'phone', 'email', 'password'].includes(go.field ?? '') && <Wrong>{go.problem}</Wrong>}
         <Button type="submit" variant="secondary" loading={go.busy} disabled={!changed}>Save</Button>
       </form>
+    </Section>
+  );
+}
+
+function Reading() {
+  const [on, setOn] = useState(largeText);
+  return (
+    <Section title="Reading" note="For this device only.">
+      <label className="flex w-fit cursor-pointer items-center gap-2.5 py-1 text-[15px]">
+        <input type="checkbox" className="h-4 w-4 accent-white" checked={on} onChange={(e) => { setOn(e.target.checked); setLargeText(e.target.checked); }} />Larger text
+      </label>
     </Section>
   );
 }

@@ -17,6 +17,7 @@ import { acrossOf, stepsOf } from '../../shared/across.js';
 import { MARK_LABELS, PLAN_ROUNDS, bandOf, percentOf, planRounds, roundTitle, scoreOf, topicById, weakest, type SessionPlan } from '../../shared/learning.js';
 import type { Purpose, StoredTurn } from '../../shared/plannedTurn.js';
 import type { ReportStatus } from '../../shared/views.js';
+import { enqueue } from '../jobs/queue.js';
 import { settleAssignments } from './assignments.js';
 import { readFairPlay } from './fairplay.js';
 import { interviewTurns, type InterviewRow } from './interviews.js';
@@ -203,6 +204,8 @@ export async function writeReport(db: Db, model: Model, interviewId: string, sti
   });
   if (percent === undefined) return;
   await rebuildLearner(db, i.user_id);
+  // The learning agent reads it next. The report does not wait for that.
+  await enqueue(db, 'mind', i.user_id, {}, { again: true });
   // Work that was set is not done by answering one question and leaving.
   await settleAssignments(db, i.user_id, percent === null ? undefined : i);
 }

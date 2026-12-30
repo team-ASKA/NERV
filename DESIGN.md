@@ -45,7 +45,8 @@ It is one ride through a city at night, driven by the scroll bar. Everything beh
 
 ## Shape of the pages
 
-- **Student:** greeting, the stage with today's interview, then rows: work from the teacher, this week, recent reports. A bar with five places at the bottom of a phone (Home, Course, Practice, Test, Reports), a row of links on a laptop.
+- **Student:** greeting, the stage with today's plan (the next step is the lit one; on the first day three first steps instead), then rows: work from the teacher, what is worth another look, the course, recent reports. A bar with five places at the bottom of a phone (Home, Interviews, Training, Written test, More), a row of links on a laptop.
+- **Training ground:** the coach's words on the stage, then the map. Colour on the map is status only, with its words below. Everything in the picture is also in the list and the panel, and the arrow keys go from topic to topic.
 - **Interview:** the interviewer fills the screen, the question stands at the bottom, and the student's own words appear as they are heard. No score and no hint of one while talking. Near the question stands how the student comes across: a word, why, and three thin bars, because the interviewer goes by it. All of it is white like everything else, never red or green, and it can be hidden.
 - **A company's room:** three people, the one who speaks has a white border, and the one who asked keeps a soft one while the student answers.
 - **Written test:** one question at a time, the clock, and a sheet of all numbers. No right or wrong before the end, except in practice.

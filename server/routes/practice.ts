@@ -8,6 +8,8 @@ import { settleAssignments } from '../learning/assignments.js';
 import { courseIdOf, weekOf } from '../learning/interviews.js';
 import { isMistake, lastMarks, loadMastery, rebuildLearner, type MarkRow } from '../learning/record.js';
 import { MARKING_RULES, parseJudgement, quoted, settle } from '../learning/reports.js';
+import { PRACTICE_EVERY, loadIdeas, loadMind, think, unread } from '../learning/mind.js';
+import { stateOf } from '../../shared/graph.js';
 import { loadForm } from '../learning/form.js';
 import { block } from '../lib/contact.js';
 import { DAY } from '../lib/time.js';
@@ -45,7 +47,8 @@ export function practiceRoutes(app: App, s: Services): void {
   }, async (req): Promise<{ question: V.PracticeQuestion | null; left: number }> => {
     const c = who(req);
     const { topic, skip, mode } = req.query;
-    const [all, mastery, last, { form }] = await Promise.all([content.bank(), loadMastery(db, c.user.id), lastMarks(db, c.user.id), loadForm(db, c.user.id)]);
+    const [all, mastery, last, { form }, mind, ideas] = await Promise.all([content.bank(), loadMastery(db, c.user.id), lastMarks(db, c.user.id), loadForm(db, c.user.id), loadMind(db, c.user.id), loadIdeas(db, c.user.id)]);
+    const focus = new Set(mind?.focus.map((f) => f.topicId));
     // Questions with a blank in them are for those whose form fills it. Without a room there is no company to ask about.
     const bank = all.flatMap((q) => {
       const filled = fillIn(q.text, form);
@@ -70,14 +73,16 @@ export function practiceRoutes(app: App, s: Services): void {
           if (due && topicById(q.topicId)?.safety && m!.score < 0.5) cost -= 5;
           else if (due) cost -= 2.5;
           if (theme.has(q.topicId)) cost -= 2;
+          if (focus.has(q.topicId)) cost -= 4;
           if (standing(m) === 'weak') cost -= 2;
         }
         return { q, cost, before: seen?.mark ?? null };
       })
       .sort((x, y) => x.cost - y.cost);
     const best = scored[0];
+    const gap = best && ideas.find((i) => i.topic_id === best.q.topicId && !i.dismissed && stateOf(i.strength) !== 'solid');
     return {
-      question: best ? { id: best.q.id, topicId: best.q.topicId, topic: topicById(best.q.topicId)!.name, text: best.q.text, level: best.q.level, lastMark: best.before } : null,
+      question: best ? { id: best.q.id, topicId: best.q.topicId, topic: topicById(best.q.topicId)!.name, text: best.q.text, level: best.q.level, lastMark: best.before, remember: gap ? gap.note : null } : null,
       left: scored.length,
     };
   });
@@ -122,6 +127,10 @@ export function practiceRoutes(app: App, s: Services): void {
       on conflict (id) do nothing`);
     await rebuildLearner(db, uid);
     await settleAssignments(db, uid);
+    if ((await unread(db, uid)) >= PRACTICE_EVERY) {
+      await think(db, uid);
+      s.jobs.kick();
+    }
     const m = (await loadMastery(db, uid)).get(q.topicId);
     return { ...result({ id: req.body.attemptId, ...j }), points: q.key, standing: standing(m), counted: counts };
   });

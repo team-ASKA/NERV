@@ -3,6 +3,7 @@
 import type { Services } from '../services.js';
 import { sql, type Db } from '../db/index.js';
 import { closeStale } from '../learning/interviews.js';
+import { learnAbout } from '../learning/mind.js';
 import { eraseUser } from '../learning/privacy.js';
 import { writeReport } from '../learning/reports.js';
 import { dropOldSounds } from '../learning/sound.js';
@@ -13,6 +14,7 @@ import { enqueue } from './queue.js';
 export function registerJobs(s: Services): void {
   s.jobs
     .on('report', (job, stillMine) => writeReport(s.db, s.model, job.key, stillMine))
+    .on('mind', (job) => learnAbout(s.db, s.model, job.key))
     .on('lesson', async (job) => void (await s.content.lesson(job.key, null)))
     // Records an interview's questions before they are needed, so they play without a wait.
     .on('clips', async (job) => {

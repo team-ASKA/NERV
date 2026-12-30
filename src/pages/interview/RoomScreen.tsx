@@ -166,7 +166,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
           )}
         </div>
 
-        <div className="flex min-h-0 flex-col lg:max-h-full lg:self-center">
+        <div className="room-words flex min-h-0 flex-col lg:max-h-full lg:self-center">
           <div aria-live="polite" className="min-h-[4.5rem]">
             {v.followUp && !saying && shown && <p className="mb-1.5 text-[13px] text-calm">{STAYED[v.purpose ?? 'probe']}</p>}
             {shown

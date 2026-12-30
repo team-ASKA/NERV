@@ -13,7 +13,7 @@ export default function Form() {
   const d = answer.data;
   return (
     <Shell width="narrow" title="Your form">
-      <PageTitle back={{ to: '/rooms', label: 'Company rooms' }} note={`The interviewers read this and ask about it, as a real panel does. It never changes a mark. Leave out anything you do not want to talk about.${d?.updatedAt ? ` Last changed: ${ago(d.updatedAt)}.` : ''}`}>Your form</PageTitle>
+      <PageTitle back={{ to: '/interviews', label: 'Interviews' }} note={`The interviewers read this and ask about it, as a real panel does. It never changes a mark. Leave out anything you do not want to talk about.${d?.updatedAt ? ` Last changed: ${ago(d.updatedAt)}.` : ''}`}>Your form</PageTitle>
       {pending(answer) ?? <Fields key={d!.updatedAt} form={d!.form} onSaved={(f) => answer.set(() => f)} />}
     </Shell>
   );

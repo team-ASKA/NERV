@@ -28,6 +28,8 @@ People and content
   reset <email or mobile> [--second-factor]   a new password link
   content-import <file>   questions and lessons approved elsewhere
   content-export <file>
+  approve-all <who>       approves every draft question, once somebody has read them all
+  prepare                 writes the lessons and records the questions ahead of time
   demo [--remove]         a sample institute to show people
 
 Backups
@@ -223,7 +225,7 @@ case "$command" in
   stop) need_docker; compose stop ;;
   restart) need_docker; compose restart "${@:-app}" ;;
   logs) need_docker; compose logs --follow --tail 200 "$@" ;;
-  admin | reset | demo | check | migrate) need_docker; cli "$command" "$@" ;;
+  admin | reset | demo | check | migrate | approve-all | prepare) need_docker; cli "$command" "$@" ;;
   content-import) need_docker; [[ -f "${1:-}" ]] || die 'Which file?'; cli content-import - <"$1" ;;
   content-export) need_docker; [[ -n "${1:-}" ]] || die 'Which file?'; cli content-export - >"$1"; echo "Wrote $1." ;;
   backup) need_docker; here; compose exec -T backup nerv-backup ;;

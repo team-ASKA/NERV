@@ -1,7 +1,7 @@
 /** The frame of every signed-in page. Menus show what a person may use; the server decides. */
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { BookOpen, Building2, ClipboardList, FilePenLine, FileText, GraduationCap, HeartPulse, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, ScrollText, Settings, UserCog, Users, type LucideIcon } from 'lucide-react';
+import { BookOpen, BrainCircuit, Building2, ClipboardList, FilePenLine, FileText, HeartPulse, HelpCircle, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, Mic, MoreHorizontal, ScrollText, Settings, UserCog, Users, type LucideIcon } from 'lucide-react';
 import type { Me } from '../../shared/views';
 import { cn } from '../lib/cn';
 import { useInstitute } from '../lib/institute';
@@ -19,12 +19,17 @@ interface Item {
 
 const STUDENT: Item[] = [
   { to: '/dashboard', label: 'Home', icon: Home },
+  { to: '/interviews', label: 'Interviews', icon: Mic },
   { to: '/course', label: 'Course', icon: BookOpen },
-  { to: '/practice', label: 'Practice', icon: GraduationCap },
-  { to: '/test', label: 'Test', icon: FilePenLine },
+  { to: '/training', label: 'Training', icon: BrainCircuit },
+  { to: '/test', label: 'Written test', icon: FilePenLine },
   { to: '/reports', label: 'Reports', icon: FileText },
   { to: '/progress', label: 'Progress', icon: LineChart },
 ];
+/** At the bottom of a phone. Everything else is one tap further, under More. */
+const PHONE: Item[] = [...STUDENT.filter((i) => !['/course', '/reports', '/progress'].includes(i.to)), { to: '/more', label: 'More', icon: MoreHorizontal }];
+/** What stands under More, where that is lit. */
+const UNDER_MORE = /^\/(more|course|lessons|reports|progress|asked|form|help|settings)(\/|$)/;
 const TEACHER: Item[] = [
   { to: '/teach', label: 'Overview', icon: LayoutDashboard, exact: true },
   { to: '/teach/students', label: 'Students', icon: Users },
@@ -75,7 +80,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
   const items = menuFor(me, pathname);
   const student = items === STUDENT;
   const teaching = items[0]?.to === '/teach';
-  const active = (i: Item) => pathname === i.to || (!i.exact && pathname.startsWith(`${i.to}/`)) || (i.to === '/reports' && pathname.startsWith('/reports')) || (i.to === '/course' && pathname.startsWith('/lessons')) || (i.to === '/reports' && pathname === '/asked') || (i.to === '/dashboard' && /^\/(rooms|form)/.test(pathname)) || (i.to === '/admin/questions' && pathname === '/admin/reported');
+  const active = (i: Item) => pathname === i.to || (!i.exact && pathname.startsWith(`${i.to}/`)) || (i.to === '/reports' && pathname.startsWith('/reports')) || (i.to === '/course' && pathname.startsWith('/lessons')) || (i.to === '/reports' && pathname === '/asked') || (i.to === '/training' && pathname === '/practice') || (i.to === '/interviews' && /^\/(rooms|form)/.test(pathname)) || (i.to === '/admin/questions' && pathname === '/admin/reported');
   const link = (i: Item) => (teaching ? on(i.to) : i.to);
   const initials = (me?.name || me?.email || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
@@ -101,6 +106,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
               button={<span className="flex h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface-raised text-[12px] font-semibold text-white">{initials}</span>}
               items={[
                 { label: me?.name ? `Settings for ${me.name.split(' ')[0]}` : 'Settings', icon: <Settings size={16} aria-hidden />, onSelect: () => navigate('/settings') },
+                student && { label: 'Help and microphone test', icon: <HelpCircle size={16} aria-hidden />, onSelect: () => navigate('/help') },
                 { label: 'Sign out', icon: <LogOut size={16} aria-hidden />, onSelect: () => void signOut() },
               ]}
             />
@@ -122,13 +128,15 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
       <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 pt-7 outline-none sm:px-6 sm:pt-9', student ? 'pb-28 md:pb-16' : 'pb-16', WIDTH[width])}>{children}</main>
       {student && (
         <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-primary/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden" aria-label="Main">
-          {/* Five fit. Progress is reached from Reports. */}
-          {items.filter((i) => i.to !== '/progress').map((i) => (
-            <Link key={i.to} to={i.to} aria-current={active(i) ? 'page' : undefined} className={cn('flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-medium', active(i) ? 'text-white' : 'text-calm-faint')}>
-              <i.icon size={20} strokeWidth={active(i) ? 2.2 : 1.8} aria-hidden />
+          {PHONE.map((i) => {
+            const here = i.to === '/more' ? UNDER_MORE.test(pathname) : i.to === '/interviews' && pathname.startsWith('/form') ? false : active(i);
+            return (
+            <Link key={i.to} to={i.to} aria-current={here ? (pathname === i.to ? 'page' : 'true') : undefined} className={cn('flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-medium', here ? 'text-white' : 'text-calm-faint')}>
+              <i.icon size={20} strokeWidth={here ? 2.2 : 1.8} aria-hidden />
               {i.label}
             </Link>
-          ))}
+            );
+          })}
         </nav>
       )}
     </div>

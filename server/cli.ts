@@ -8,6 +8,9 @@
  *   content-export <file>              approved and rejected questions of both kinds, and lessons, to a file
  *   content-import <file>              the same, into this database; newer decisions are kept
  *                                      (- instead of a file name means standard output or input)
+ *   approve-all <who approved them>    marks every draft question of both kinds as approved, after a person has read them.
+ *                                      The log keeps who that was
+ *   prepare                            writes the missing lessons and records the questions, so that no student waits
  *   demo [--remove]                    a sample institute with invented students, or takes it away again.
  *                                      On a live site it also needs --live-site.
  */
@@ -15,13 +18,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { issueLink } from './auth/accounts.js';
 import { ConfigError, loadConfig } from './config.js';
-import { exportContent, importContent, type ContentFile } from './learning/transfer.js';
+import { approveAll, exportContent, importContent, type ContentFile } from './learning/transfer.js';
 import { FolderInUse, openDb, sql } from './db/index.js';
 import { migrate } from './db/migrate.js';
 import { cleanEmail, cleanLogin, line } from './lib/contact.js';
 import { makeLog } from './log.js';
 import { checkAll } from './ops/check.js';
 import { makeServices } from './services.js';
+import { TOPICS } from '../shared/learning.js';
 
 const [command, ...args] = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -102,6 +106,35 @@ async function main(): Promise<number> {
         say(`Interview questions: ${r.questions} saved, ${r.questionsKept} already newer here. Written test: ${r.tests} saved, ${r.testsKept} already newer here. Lessons: ${r.lessons} saved, ${r.lessonsKept} already newer here.\nA running server picks this up within a minute.`);
         return 0;
       }
+      case 'approve-all': {
+        const said = line([first ?? '', ...rest].join(' '), 200);
+        if (said.length < 3) return usage('approve-all needs to know who approved the questions');
+        const done = await approveAll(db, said);
+        say(`Approved ${done.questions} interview questions and ${done.tests} written-test questions.${done.left ? ` ${done.left} have no marking points and stay drafts.` : ''}\nA running server picks this up within a minute.`);
+        return 0;
+      }
+      case 'prepare': {
+        const s = makeServices(cfg, db, makeLog('warn'));
+        try {
+          let failed = 0;
+          const todo = TOPICS.map((t) => t.id);
+          const work = async () => {
+            for (let id = todo.shift(); id; id = todo.shift())
+              await s.content.lesson(id, null).catch((err: Error) => {
+                failed += 1;
+                say(`No lesson for ${id}: ${err.message}`);
+              });
+          };
+          await Promise.all([work(), work(), work()]);
+          const texts = (await s.content.bank()).map((q) => q.text).filter((t) => !t.includes('{'));
+          if (s.speech.ready) await s.clips.prepare(texts);
+          say(`Lessons: ${TOPICS.length - failed} of ${TOPICS.length} ready.${s.speech.ready ? ` Questions recorded: ${texts.length}.` : ''}`);
+          return failed ? 1 : 0;
+        } finally {
+          await s.usage.flush();
+          s.speech.close();
+        }
+      }
       case 'demo': {
         const { removeDemo, seedDemo } = await import('./demo/index.js');
         if (flags.has('--remove')) {
@@ -113,6 +146,20 @@ async function main(): Promise<number> {
           return 1;
         }
         say(await seedDemo(db, cfg, makeLog('warn')));
+        // The learning agent reads what the two main students said, as it would have done day by day.
+        const s = makeServices(cfg, db, makeLog('silent'));
+        if (s.model.ready) {
+          const { learnAbout } = await import('./learning/mind.js');
+          await Promise.all(['arjun', 'sneha'].map(async (who) => {
+            const u = await db.one<{ id: string }>(sql`select id from users where email = ${`${who}@example.com`}`);
+            await learnAbout(db, s.model, u!.id).then(
+              () => say(`Training ground filled for ${who}@example.com.`),
+              (err: Error) => say(`The training ground of ${who}@example.com is not filled yet: ${err.message}`),
+            );
+          }));
+          await s.usage.flush();
+        }
+        s.speech.close();
         return 0;
       }
       default:
@@ -131,6 +178,8 @@ function usage(problem?: string): number {
   check
   content-export <file>
   content-import <file>
+  approve-all <who approved them>
+  prepare
   demo [--remove]`);
   return 1;
 }

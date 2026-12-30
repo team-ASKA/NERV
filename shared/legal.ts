@@ -8,12 +8,13 @@
  * teacher confirms a new form.
  */
 
-export const CONSENT_VERSION = '2027-01.4';
+export const CONSENT_VERSION = '2027-01.5';
 
 /** What a student reads before their first interview. */
 export const CONSENT_POINTS: readonly string[] = [
   'You talk to an AI interviewer, not a person. It can make mistakes, and your teacher can correct its marks.',
   'Your voice is sent to a speech service to be turned into text. NERV keeps the text. It keeps the sound of your answers only if your institute has switched this on, only for full interviews, and for 30 days. The page tells you before such an interview begins, and you can remove the sound in the report.',
+  'An AI also keeps a map of what you know: which ideas you have understood, which you mix up, and how you usually answer. The next interviews and your practice go by it. You and your teachers can see it, and you can take out anything that is not right.',
   'Your teachers can read your answers, marks and reports.',
   'You can fill in a form about yourself, as companies ask for: school, marks, hobbies, family. The interviewers ask about what is in it. Your teachers do not see the form, but they can read your answers.',
   'The interviewer goes by how you come across: whether you sound keen, sure, unsure or nervous. Your own device works this out from your voice and, when your camera is on, from your face. It is an estimate and can be wrong. It never changes your marks. Your teachers see it in the report, and you can switch it off before any interview.',
@@ -33,6 +34,7 @@ export const KEPT: ReadonlyArray<{ title: string; points: readonly string[] }> =
     points: [
       'Your name, your mobile number or email, your roll number and your batch. If you are under 18, also the name of a parent or guardian and how to reach them.',
       'The words of your answers, the marks and reports made from them, and what your teacher writes about them.',
+      'A map of what you know, made by an AI from your answers: ideas you have understood or mix up, with a few of your own words, how you usually answer, and what to practise next. It never changes a mark, and you can take out what is not right on the page Training.',
       'What you write in the form about yourself, if you fill it in. You can change or empty it at any time.',
       'If you tell us after a real interview what a company asked you: the company, the date and the questions. Your teachers see that it came from you. Whoever looks after the questions sees it without your name, and a question from it may later be asked in practice.',
       'Your answers in written tests, with the time and the result.',

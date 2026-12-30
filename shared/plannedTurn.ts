@@ -321,6 +321,7 @@ export function plannedUserPrompt(input: {
   if (last) {
     const slot = slots[last.slot ?? 0];
     if (slot) lines.push(`MARKING POINTS FOR THE ANSWER THEY JUST GAVE (${slot.topic}): ${slot.key || 'a specific, honest answer'}`);
+    if (slot?.known) lines.push(`WHAT YOU KNOW FROM EARLIER ABOUT THIS STUDENT ON THIS SUBJECT: ${slot.known}\nIf this answer shows the same problem, make your follow-up about exactly that. If they have it right now, you may say in a few words that it is better than last time. Never tell them the missing point.`);
     const asked = [...turns].reverse().find((t) => t.role === 'interviewer');
     if (asked?.purpose === 'return') lines.push('This was their second try at a question from earlier. If it was better than the first, say so in a few words.');
     if (asked?.purpose === 'deeper') lines.push('Your last question went deeper than those points. Judge that answer on correct fact.');

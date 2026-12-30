@@ -5,7 +5,8 @@
  * Everything here is pure and replayable. Mastery is never edited in place: it
  * is recomputed from the list of marks, so a teacher's correction, a retried
  * report or a late practice answer all give the same result as if they had
- * arrived in order. No model decides any of this.
+ * arrived in order. No model decides any of this. The learning agent may suggest
+ * a topic for the next session, and it is one voice among the others.
  *
  * Same constraints as the rest of `shared/`: no dependencies, no Node, no DOM.
  */
@@ -245,6 +246,8 @@ export interface PlanSlot {
   by?: Panelist;
   /** Something from the student's form is in the words, so no recording of it is kept. */
   personal?: true;
+  /** What this student got wrong here before, for the interviewer's follow-ups. Never sent to the browser. */
+  known?: string;
 }
 
 export interface SessionPlan {
@@ -296,6 +299,11 @@ export interface PlanInput {
   form?: Form | null;
   /** For a company room. */
   company?: Company;
+  /** What the learning agent suggests, best first, and what it tells the interviewer. Never used where progress is measured. */
+  focus?: readonly string[];
+  notes?: string;
+  /** Topic to the idea this student still gets wrong in it. */
+  known?: ReadonlyMap<string, string>;
 }
 
 /** A question heard within this many days comes back for revision only. */
@@ -400,6 +408,7 @@ export function buildPlan(input: PlanInput): SessionPlan {
       ...(input.kind === 'mock' || input.kind === 'panel' ? { by: ASKS[topic.round] } : {}),
       safety: topic.safety,
       reason,
+      ...(!benchmark && input.known?.has(topic.id) ? { known: input.known.get(topic.id)! } : {}),
     };
   };
 
@@ -439,6 +448,8 @@ export function buildPlan(input: PlanInput): SessionPlan {
     } else {
       // Urgent safety revision always comes back in the very next session.
       add(pool.filter((t) => t.safety && isDue(t.id) && isWeak(t.id)), 'due');
+      // Then what the learning agent found: the idea that carries the most others.
+      add((input.focus ?? []).flatMap((id) => pool.filter((t) => t.id === id)), 'weak', size.main > 4 ? 2 : 1);
       add(pool.filter((t) => theme.has(t.id)), 'theme', Math.ceil(size.main * 0.5));
       add(pool.filter((t) => isWeak(t.id)), 'weak', Math.ceil(size.main * 0.3));
       add(pool.filter((t) => isDue(t.id)), 'due', Math.ceil(size.main * 0.2));
@@ -477,7 +488,7 @@ export function buildPlan(input: PlanInput): SessionPlan {
     week: input.week,
     benchmark,
     style: input.company?.style ?? week?.style ?? 'standard',
-    brief: benchmark ? '' : studentBrief(input.mastery),
+    brief: benchmark ? '' : [studentBrief(input.mastery), input.notes].filter(Boolean).join(' '),
     rounds: out,
     ...(input.company ? { company: input.company.id } : {}),
     ...(input.form && Object.keys(input.form).length && !benchmark ? { form: input.form } : {}),

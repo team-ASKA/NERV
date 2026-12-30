@@ -141,6 +141,23 @@ export class Sound {
     return (this.ctx.outputLatency || this.ctx.baseLatency || 0) * 1000 + this.held;
   }
 
+  /** Two notes, to find out whether sound comes out at all. */
+  async chime(): Promise<void> {
+    await this.resume();
+    [523.25, 783.99].forEach((hz, i) => {
+      const at = this.ctx.currentTime + 0.05 + i * 0.28;
+      const note = this.ctx.createOscillator();
+      const loud = this.ctx.createGain();
+      note.frequency.value = hz;
+      loud.gain.setValueAtTime(0, at);
+      loud.gain.linearRampToValueAtTime(0.25, at + 0.02);
+      loud.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+      note.connect(loud).connect(this.ctx.destination);
+      note.start(at);
+      note.stop(at + 0.55);
+    });
+  }
+
   // The interviewer's voice --------------------------------------------------
 
   private tell(m: object, transfer: Transferable[] = []): void {

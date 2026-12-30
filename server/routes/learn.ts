@@ -6,6 +6,12 @@ import { sql, type Db } from '../db/index.js';
 import { ApiError, notFound } from '../errors.js';
 import { openAssignments, settleAssignments, type AssignmentRow } from '../learning/assignments.js';
 import { allowance, courseIdOf, doneThisWeek, doneRounds, liveInterview, publicPlan, weekOf } from '../learning/interviews.js';
+import { needsCet, topicTallies } from '../learning/cet.js';
+import { PRACTICE_EVERY, ideaView, loadIdeas, loadMind, mindView, think, unread } from '../learning/mind.js';
+import { BUILDS_ON } from '../../shared/graph.js';
+import { loadForm } from '../learning/form.js';
+import { indiaDayStart } from '../lib/time.js';
+import { CET_TOPICS, CET_WEEKS } from '../../shared/cet/topics.js';
 import { averageOf, interviewHistory, isMistake, lastMarks, loadMastery, scored, streak } from '../learning/record.js';
 import type { App, Services } from '../services.js';
 import {
@@ -53,12 +59,29 @@ export function learnRoutes(app: App, s: Services): void {
         select c.interview_id, c.author_name as author, c.created_at as at from report_comments c join interviews i on i.id = c.interview_id
          where i.user_id = ${uid} and c.read_at is null and c.author_id is distinct from ${uid}::uuid order by c.created_at desc limit 10`),
     ]);
+    const today = indiaDayStart();
+    const [reads, did, form, tallies] = await Promise.all([
+      db.many<{ topic_id: string; today: boolean }>(sql`select topic_id, read_at >= ${today}::timestamptz as today from lesson_reads where user_id = ${uid} order by read_at desc`),
+      db.one<{ practice: number; written: number }>(sql`select
+        (select count(*)::int from answer_marks where user_id = ${uid} and source = 'practice' and created_at >= ${today}::timestamptz) as practice,
+        (select coalesce(sum(answered), 0)::int from cet_attempts where user_id = ${uid} and coalesce(finished_at, started_at) >= ${today}::timestamptz) as written`),
+      loadForm(db, uid), topicTallies(db, uid),
+    ]);
     const week = weekOf(c);
     const plan = COURSE_WEEKS.find((w) => w.week === week) ?? null;
     const theme = new Set(plan?.topics ?? []);
     const own = courseTopics(courseIdOf(c));
     const mine = new Set(own.map((t) => t.id));
     const now = Date.now();
+    const readNow = reads.find((r) => r.today && mine.has(r.topic_id))?.topic_id;
+    const seen = new Set(reads.map((r) => r.topic_id));
+    const unread = [...(plan?.topics ?? []).filter((t) => mine.has(t)), ...own.map((t) => t.id)].find((t) => !seen.has(t));
+    const lesson = own.find((t) => t.id === (readNow ?? unread));
+    const tally = new Map(tallies.map((t) => [t.topic_id, t]));
+    const weekTopics = CET_WEEKS.find((w) => w.week === (week ?? 1))?.topics ?? [];
+    // The one of this week they have answered least, or none in the weeks without new topics.
+    const least = [...weekTopics].sort((a, b) => answers(tally.get(a)) - answers(tally.get(b)))[0];
+    const cetTopic = CET_TOPICS.find((t) => t.id === least);
     const kind = recommendKind(done, plan?.benchmark ?? false, week);
     return {
       week: plan ? { number: plan.week, of: COURSE_WEEKS.length, title: plan.title, benchmark: plan.benchmark, done } : null,
@@ -76,6 +99,12 @@ export function learnRoutes(app: App, s: Services): void {
           due: Boolean(m?.dueAt && Date.parse(m.dueAt) <= now), thisWeek: theme.has(t.id),
         };
       }),
+      today: {
+        lesson: lesson ? { id: lesson.id, name: lesson.name, read: Boolean(readNow) } : null,
+        practice: { done: did!.practice, of: 3 },
+        written: needsCet(courseIdOf(c)) ? { done: did!.written, of: 10, topic: cetTopic ? { id: cetTopic.id, name: cetTopic.name } : null } : null,
+      },
+      formFilled: Object.keys(form.form).length > 0,
       history: history.slice(-20),
       // Counted as the practice page does, so that it has as many as this promises.
       mistakes: bank.filter((q) => mine.has(q.topicId) && isMistake(last.get(q.id))).length,
@@ -125,6 +154,48 @@ export function learnRoutes(app: App, s: Services): void {
     };
   });
 
+  /** The training ground: every topic, the ideas found under it, and what the agent suggests. */
+  app.get('/learn/map', { config: learner }, async (req): Promise<V.KnowledgeView> => {
+    const c = who(req);
+    const uid = c.user.id;
+    const [mastery, ideas, mind, reads, waiting, job] = await Promise.all([
+      loadMastery(db, uid), loadIdeas(db, uid), loadMind(db, uid),
+      db.many<{ topic_id: string }>(sql`select topic_id from lesson_reads where user_id = ${uid}`),
+      unread(db, uid),
+      db.one<{ status: string }>(sql`select status from jobs where kind = 'mind' and key = ${uid}`),
+    ]);
+    let thinking = job?.status === 'queued' || job?.status === 'running';
+    // Answers from before there was a map, or from a time when the model was away.
+    if (!thinking && waiting >= PRACTICE_EVERY && s.model.ready && job?.status !== 'failed') {
+      await think(db, uid);
+      s.jobs.kick();
+      thinking = true;
+    }
+    const read = new Set(reads.map((r) => r.topic_id));
+    const theme = new Set(COURSE_WEEKS.find((w) => w.week === weekOf(c))?.topics ?? []);
+    const own = courseTopics(courseIdOf(c));
+    const mine = new Set(own.map((t) => t.id));
+    return {
+      topics: own.map((t) => {
+        const m = mastery.get(t.id);
+        return {
+          id: t.id, name: t.name, round: t.round, safety: t.safety, standing: standing(m), attempts: m?.attempts ?? 0,
+          due: Boolean(m?.dueAt && Date.parse(m.dueAt) <= Date.now()), thisWeek: theme.has(t.id), read: read.has(t.id),
+        };
+      }),
+      links: BUILDS_ON.filter(([a, b]) => mine.has(a) && mine.has(b)).map(([a, b]) => [a, b]),
+      ideas: ideas.filter((i) => !i.dismissed && mine.has(i.topic_id)).map(ideaView),
+      mind: mindView(mind), thinking, unread: waiting,
+    };
+  });
+
+  /** "This is not right." It is not used any more, and does not come back. */
+  app.delete('/learn/ideas/:id', { config: learner, schema: { params: IdParams } }, async (req) => {
+    const done = await db.one(sql`update learner_ideas set dismissed = true, quote = '', note = '' where id = ${req.params.id} and user_id = ${who(req).user.id} returning id`);
+    if (!done) throw notFound('That idea');
+    return { done: true };
+  });
+
   app.post('/learn/lessons/:topicId/read', { config: learner, schema: { params: TopicParams } }, async (req) => {
     const c = who(req);
     const topic = ownTopic(c, req.params.topicId);
@@ -170,6 +241,8 @@ export function learnRoutes(app: App, s: Services): void {
     return { done: true };
   });
 }
+
+const answers = (t: { right: number; wrong: number } | undefined): number => (t ? t.right + t.wrong : 0);
 
 /** Added up by rebuildLearner after every report and practice answer. */
 const summary = async (db: Db, userId: string): Promise<{ days: string[]; practice: number }> =>

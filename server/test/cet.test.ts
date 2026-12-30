@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from '../db/index.js';
 import { housekeeping } from '../jobs/index.js';
 import { Cet } from '../learning/cet.js';
-import { exportContent, importContent } from '../learning/transfer.js';
+import { approveAll, exportContent, importContent } from '../learning/transfer.js';
 import { checkAll } from '../ops/check.js';
 import { day, makeInstitute, makeWorld, type Person, type World } from './harness.js';
 import { packAnswers } from '../../shared/cet/engine.js';
@@ -235,6 +235,20 @@ describe('the bank', () => {
     delete file.tests;
     expect(await importContent(w.db, file)).toMatchObject({ tests: 0, testsKept: 0 });
     await w.db.run(sql`update cet_questions set status = 'draft', reviewed_at = null`);
+    w.s.cet.forget();
+  });
+
+  it('approves every draft on somebody’s word, and leaves alone what was turned down', async () => {
+    const [no] = await w.db.many<{ id: string }>(sql`update cet_questions set status = 'rejected' where id = (select min(id) from cet_questions) returning id`);
+    const [bare] = await w.db.many<{ id: string; key: string }>(sql`select id, key from questions order by id limit 1`);
+    await w.db.run(sql`update questions set status = 'draft', key = case when id = ${bare!.id} then '' else key end`);
+    const done = await approveAll(w.db, 'The teacher');
+    expect(done).toMatchObject({ left: 1 });
+    expect(done.questions).toBeGreaterThan(100);
+    expect(await w.db.many(sql`select id from cet_questions where status <> 'approved'`)).toEqual([{ id: no!.id }]);
+    expect(await w.db.one(sql`select detail from audit_log where action = 'cet.approved' and actor_name = 'Command line'`)).toEqual({ detail: { count: done.tests, onTheWordOf: 'The teacher' } });
+    await w.db.run(sql`update cet_questions set status = 'draft', reviewed_at = null`);
+    await w.db.run(sql`update questions set status = 'draft', reviewed_at = null, key = case when id = ${bare!.id} then ${bare!.key} else key end`);
     w.s.cet.forget();
   });
 

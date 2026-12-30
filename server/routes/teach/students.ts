@@ -1,5 +1,6 @@
 /** Students: the list, one student, adding, importing, moving, pausing, links, devices, export. */
 
+import { ideaView, loadIdeas, loadMind, mindView } from '../../learning/mind.js';
 import { Type } from 'typebox';
 import { audit, batchIn, consentOf, inScope, ownsSignIn, scopeOf, stillHere, studentIn, who, type Member, type Scope } from '../../access.js';
 import { eraseMember } from '../../learning/privacy.js';
@@ -162,7 +163,7 @@ export function studentRoutes(app: App, s: Services): void {
     const scope = await scopeOf(db, req);
     const m = await studentIn(db, scope, req.params.id);
     const uid = m.status === 'left' ? null : m.user_id;
-    const [batch, stats, mastery, interviews, devices, sessions, timeline, lessons, assignments, tests] = await Promise.all([
+    const [batch, stats, mastery, interviews, devices, sessions, timeline, lessons, assignments, tests, mind, ideas] = await Promise.all([
       m.batch_id ? db.one<{ id: string; name: string; course: string | null; starts_on: string }>(sql`select id, name, course, starts_on from batches where id = ${m.batch_id}`) : null,
       uid ? db.one<{ sessions_done: number; practice_done: number; average_percent: number | null; last_percent: number | null; last_active_at: string | null; benchmarks: Array<{ at: string; percent: number }>; safety_flags: number; written_done: number; written_last: number | null; written_best: number | null; scored_done: number; recent: number[]; full_recent: number[]; weak_safety: number }>(sql`select * from learner_stats where user_id = ${uid}`) : null,
       uid ? loadMastery(db, uid) : new Map(),
@@ -184,6 +185,8 @@ export function studentRoutes(app: App, s: Services): void {
         select a.id, a.title, a.due_on, d.done_at from assignments a left join assignment_done d on d.assignment_id = a.id and d.user_id = ${uid}
          where a.institute_id = ${m.institute_id} and a.closed_at is null and (a.batch_id = ${m.batch_id} or ${m.id} = any(a.member_ids)) order by d.done_at is not null, a.due_on limit 40`),
       uid ? db.many<Parameters<typeof pastView>[0]>(sql`select ${PAST} from cet_attempts where user_id = ${uid} and institute_id = ${m.institute_id} and finished_at is not null and kind <> 'practice' order by finished_at desc limit 60`) : [],
+      uid ? loadMind(db, uid) : null,
+      uid ? loadIdeas(db, uid) : [],
     ]);
     const course = m.course ?? batch?.course ?? null;
     const read = new Set(lessons.map((l) => l.topic_id));
@@ -204,6 +207,8 @@ export function studentRoutes(app: App, s: Services): void {
         const x = mastery.get(t.id);
         return { id: t.id, name: t.name, round: t.round, safety: t.safety, standing: standing(x), attempts: x?.attempts ?? 0, lastMark: x?.lastMark ?? null, read: read.has(t.id) };
       }),
+      mind: mind && { ...mindView(mind)!, brief: mind.brief },
+      ideas: ideas.filter((i) => !i.dismissed).map(ideaView),
       tests: tests.map(pastView),
       interviews: interviews.map((i) => ({
         id: i.id, kind: i.kind, company: i.company, date: i.counted_at, percent: i.percent, answered: i.answered, unsafe: i.unsafe, benchmark: i.benchmark === true, comments: i.comments,

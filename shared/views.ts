@@ -158,6 +158,16 @@ export interface LearnHome {
   allowance: { today: number; perDay: number; total: number; limit: number | null };
   active: { id: string; startedAt: Moment; plan: PlanView } | null;
   topics: Array<TopicState & { due: boolean; thisWeek: boolean }>;
+  /** The day's plan: one lesson, a few answers, ten written questions, then the interview. */
+  today: {
+    /** Read today, or the next one to read. Null when nothing is left to read. */
+    lesson: { id: string; name: string; read: boolean } | null;
+    practice: { done: number; of: number };
+    /** Null when their course needs no written test. */
+    written: { done: number; of: number; topic: { id: string; name: string } | null } | null;
+  };
+  /** They have filled in the form the panel reads. */
+  formFilled: boolean;
   history: InterviewPoint[];
   mistakes: number;
   practiceDone: number;
@@ -165,6 +175,47 @@ export interface LearnHome {
   assignments: AssignmentForStudent[];
   announcements: Announcement[];
   comments: Array<{ interviewId: string; author: string; at: Moment }>;
+}
+
+/** One idea under a topic, found in what the student said. */
+export interface Idea {
+  id: string;
+  topicId: string;
+  name: string;
+  state: 'solid' | 'shaky' | 'gap';
+  /** How it stood when it was first seen. */
+  first: 'solid' | 'shaky' | 'gap';
+  /** To the student. */
+  note: string;
+  /** Their own words, or empty. */
+  quote: string;
+  /** Another topic the same misunderstanding touches. */
+  also: string | null;
+  times: number;
+  at: Moment;
+}
+
+/** What the learning agent makes of it all. */
+export interface Mind {
+  message: string;
+  habits: Array<{ text: string; good: boolean }>;
+  focus: Array<{ topicId: string; topic: string; why: string }>;
+  /** Answers it has read. */
+  answers: number;
+  at: Moment;
+}
+
+/** The training ground: a map of what this student knows. */
+export interface KnowledgeView {
+  topics: Array<TopicState & { due: boolean; thisWeek: boolean; read: boolean }>;
+  /** [what comes first, what builds on it]. */
+  links: Array<[string, string]>;
+  ideas: Idea[];
+  mind: Mind | null;
+  /** New answers are being read right now. */
+  thinking: boolean;
+  /** Answers not read yet. */
+  unread: number;
 }
 
 export interface CourseView {
@@ -205,6 +256,8 @@ export interface PracticeQuestion {
   text: string;
   level: number;
   lastMark: number | null;
+  /** What they mixed up on this topic before, from the learning agent. */
+  remember: string | null;
 }
 
 export interface PracticeResult {
@@ -629,6 +682,9 @@ export interface StudentDetail {
   };
   stats: { sessions: number; practice: number; average: number | null; last: number | null; lastActiveAt: Moment | null; benchmarks: Benchmark[]; safetyFlags: number; ready: Ready; written: StudentLine['written'] };
   topics: Array<TopicState & { lastMark: number | null; read: boolean }>;
+  /** What the learning agent knows. The brief for the interviewer is among it, so that nothing is hidden from a teacher. */
+  mind: (Mind & { brief: string }) | null;
+  ideas: Idea[];
   /** Written tests and papers taken here, newest first. */
   tests: CetPast[];
   interviews: Array<{

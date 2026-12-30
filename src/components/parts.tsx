@@ -1,7 +1,7 @@
 /** Small pieces shared by the student, teacher and admin screens. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
-import { ArrowLeft, Check, Copy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy } from 'lucide-react';
 import type { MemberStatus, ReportStatus } from '../../shared/views';
 import { companyById } from '../../shared/companies';
 import type { Round } from '../../shared/rounds';
@@ -49,6 +49,19 @@ export const Stage = ({ children, className }: { children: ReactNode; className?
 
 export const Rows = ({ children, className }: { children: ReactNode; className?: string }) => (
   <ul className={cn('divide-y divide-white/10 border-y border-white/10', className)}>{children}</ul>
+);
+
+/** A row that leads somewhere. */
+export const Go = ({ to, title, detail }: { to: string; title: string; detail: string }) => (
+  <li>
+    <Link to={to} className="flex items-center justify-between gap-4 py-3.5 hover:bg-white/[0.03]">
+      <span className="min-w-0">
+        <span className="block text-[15px] font-medium">{title}</span>
+        <span className="block text-[13px] text-calm">{detail}</span>
+      </span>
+      <ArrowRight size={16} className="shrink-0 text-calm" aria-hidden />
+    </Link>
+  </li>
 );
 
 export const Quiet = ({ children, className }: { children: ReactNode; className?: string }) => <p className={cn('max-w-[62ch] text-[14px] leading-[1.55] text-calm', className)}>{children}</p>;
@@ -164,6 +177,13 @@ const MISSING: Record<Missing, string> = {
 };
 /** What stands between them and ready, in words. */
 export const missingWords = (m: readonly Missing[]): string => m.map((x) => MISSING[x]).join(', ');
+
+/** One idea on the student's map. */
+export const IDEA: Record<'solid' | 'shaky' | 'gap', { label: string; className: string }> = {
+  solid: { label: 'Solid', className: 'text-success' },
+  shaky: { label: 'Shaky', className: 'text-warning' },
+  gap: { label: 'Missing', className: 'text-danger' },
+};
 
 export const STANDING_ORDER: Standing[] = ['weak', 'building', 'early', 'strong', 'unseen'];
 

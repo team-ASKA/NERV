@@ -16,6 +16,32 @@ beforeEach(() => {
   w.model.unsafe = () => false;
 });
 
+describe('the plan for today', () => {
+  it('begins empty and ticks off what was read, practised, written and filled in', async () => {
+    const { students } = await makeInstitute(w, boss, { name: 'Today Academy' });
+    const p = students[0]!.person;
+    const now = async () => (await p.get('/learn')).body;
+    const first = await now();
+    expect(first.formFilled).toBe(false);
+    expect(first.today).toMatchObject({ lesson: { read: false }, practice: { done: 0, of: 3 }, written: { done: 0, of: 10, topic: { id: expect.any(String) } } });
+
+    const lesson = first.today.lesson.id as string;
+    await p.get(`/learn/lessons/${encodeURIComponent(lesson)}`);
+    await p.post(`/learn/lessons/${encodeURIComponent(lesson)}/read`);
+    await p.put('/form', { town: 'Kochi' });
+    const { question } = (await p.get('/practice')).body;
+    await p.post('/practice', { attemptId: uuid(), questionId: question.id, answer: LONG_ANSWER });
+    expect(await now()).toMatchObject({ formFilled: true, today: { lesson: { id: lesson, read: true }, practice: { done: 1 } } });
+
+    // Tomorrow it starts again, with the next lesson.
+    await w.db.run(sql`update lesson_reads set read_at = read_at - interval '1 day'`);
+    await w.db.run(sql`update answer_marks set created_at = created_at - interval '1 day' where source = 'practice'`);
+    const next = (await now()).today;
+    expect(next).toMatchObject({ lesson: { read: false }, practice: { done: 0 } });
+    expect(next.lesson.id).not.toBe(lesson);
+  });
+});
+
 describe('an interview', () => {
   it('is planned on the server and never shows the questions or marking points ahead', async () => {
     const { students } = await makeInstitute(w, boss, { name: 'Plan Academy' });

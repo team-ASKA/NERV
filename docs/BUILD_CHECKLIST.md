@@ -286,3 +286,18 @@ morning. The licence is known and accepted for the free demonstration. For paid 
 - [x] Reports: the model on Bedrock often opened its JSON twice, and about half of its answers were thrown away. Now they are read
 - [ ] Real phones: only a phone-sized window was tried
 - [ ] **Before anybody pays:** other heads. LAM and FLAME are for non-commercial use
+
+## The student's way through, and the learning agent, 30 December (evening)
+
+**Asked:** "reimagine and think it through as a student, when he enters and how he can navigate, make it accessible"; a knowledge graph as
+in the first NERV, kept by a LangGraph agent that learns across interviews, inside the training ground; everything ready for a demo.
+
+- [x] First day: three first steps. After that a plan for today, with the next step lit. Interviews, More and Help are pages of their own
+- [x] Larger text (Settings), a test for microphone, sound and camera (Help), a chime when it is the student's turn
+- [x] The learning agent, `server/learning/mind.ts`: gather, observe, check, again if most was made up, merge, reflect, save. It runs after
+      every report and after three practice answers. Code checks every quote, the mark limits what may be said, private things are refused
+- [x] It decides with the marks: the plan of the next interview, what the interviewer presses on, what practice asks. Benchmarks never use it
+- [x] The training ground: the map, the ideas with the student's own words, the coach, "Not right?". The teacher sees it on the student's page
+- [x] In the download of one's data, gone with the account, and in the consent text (version 2027-01.5: everybody is asked again)
+- [x] `approve-all` records an approval given outside NERV, `prepare` writes the lessons and records the questions
+- [ ] A teacher has not checked the lessons. They say so

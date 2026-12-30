@@ -6,7 +6,7 @@ About half an hour, with the sample institute. Everybody in it is invented, and 
 
 1. **Decide where it runs.** Your own laptop is enough: `npm run demo`, then `npm run dev`, and open http://localhost:5173. To let people hold it on their own phones it has to be on the server, because a phone gives its microphone only to a site with HTTPS. There the command is `bash deploy/nerv.sh demo --live-site`.
 2. **Check the services.** `npm run cli -- check` on the laptop, before `npm run dev`, and `bash deploy/nerv.sh check` on the server. Two things stop a demo most often: the AWS sign-in on the laptop has run out (`aws login --profile nerv`), and `AI_DAILY_LIMIT` is reached.
-3. **On the server, approve questions,** on the pages Questions and Test questions. A live site asks only approved ones. A laptop also asks drafts.
+3. **On the server, approve questions,** on the pages Questions and Test questions. A live site asks only approved ones. When a teacher has approved them all outside NERV, record it once: `bash deploy/nerv.sh approve-all "who approved them"`. Then `bash deploy/nerv.sh prepare` writes every lesson and records the questions, so nobody waits.
 4. **Do one whole drill** as the student, on the same device, with the same headset and in the same browser. Chrome or Edge is best. Allow the microphone and the camera when it asks.
 5. **Take your own internet:** a phone with a hotspot, in case their network blocks something.
 
@@ -15,6 +15,7 @@ The command prints the accounts and the password. Use three separate browser pro
 | | |
 | --- | --- |
 | Student | `arjun@example.com`, in week 9 of 13 |
+| First day | `imran@example.com`, who has done nothing yet |
 | Teacher | `teacher@example.com` |
 | Owner | `owner@example.com` |
 
@@ -24,7 +25,7 @@ To start everything afresh, run the demo command again. On a laptop stop the sit
 
 ## What to show
 
-**1. The student talks (5 minutes).** Sign in as Arjun on a phone, or make the window narrow. Choose **Daily drill**, start it, turn on the camera, and let somebody from the institute answer. The room shows how they come across, and why, and the interviewer goes by it. This is what sets NERV apart, so take your time here:
+**1. The student talks (5 minutes).** Sign in as Arjun on a phone, or make the window narrow. Home shows the plan for today: a lesson, three practice answers, ten written questions, an interview. Start the **Daily drill**, turn on the camera, and let somebody from the institute answer. The room shows how they come across, and why, and the interviewer goes by it. This is what sets NERV apart, so take your time here:
 
 - **Answer one with real enthusiasm,** correctly and with a lively voice. The interviewer digs deeper into what you said.
 - **Answer one unsurely:** "Um, I am not sure… maybe because of the air?" It says what was right and gives a hint. Its voice becomes calmer.
@@ -42,11 +43,13 @@ Answer at least three of the five questions, or the report says that it was too 
 
 Open Arjun's older reports too. Beside every mark stand **the exact words it was given for**, so a teacher can agree or disagree. One report is a second try: the three weakest answers once more, before and after side by side.
 
-**3. A company's room (4 minutes).** On Home, open the company rooms and choose the company your visitors know best. Show the page first: what is official, what candidates report, and what is our guess. Then start it. A captain, a chief engineer and an HR officer ask in turn, and they have read Arjun's form. It is a long interview, so stop after a few answers. It uses one of the two interviews a day.
+**3. The training ground (3 minutes).** Open **Training**. A learning agent has read Arjun's answers and drawn a map of what they know: green is strong, amber needs work, and the lines show what builds on what. Choose a topic: every idea has a state and Arjun's own words beside it. The coach at the top says what to do next, and why. Practise one: the page remembers what went wrong last time, and so does the interviewer in the next interview. An idea that is wrong goes with **Not right?**. The teacher sees the same on the student's page.
 
-**4. The written test (2 minutes).** Open **Test**. IMU-CET has 200 questions in three hours and takes off 0.25 for a wrong answer. Show one topic with its solutions, and a result with what the wrong answers cost.
+**4. A company's room (4 minutes).** Open **Interviews**, go down to the company rooms, and choose the company your visitors know best. Show the page first: what is official, what candidates report, and what is our guess. Then start it. A captain, a chief engineer and an HR officer ask in turn, and they have read Arjun's form. It is a long interview, so stop after a few answers. It uses one of the two interviews a day.
 
-**5. The teacher's morning (5 minutes).** Sign in as the teacher. "Who is ready" and "What the whole class misses" say what to teach tomorrow. "Needs you" says whom to talk to:
+**5. The written test (2 minutes).** Open **Written test**. IMU-CET has 200 questions in three hours and takes off 0.25 for a wrong answer. Show one topic with its solutions, and a result with what the wrong answers cost.
+
+**6. The teacher's morning (5 minutes).** Sign in as the teacher. "Who is ready" and "What the whole class misses" say what to teach tomorrow. "Needs you" says whom to talk to:
 
 - Gurpreet gave an unsafe answer about enclosed spaces. Open it, and write a comment.
 - Joseph has not practised for eight days.
@@ -55,11 +58,11 @@ Open Arjun's older reports too. Beside every mark stand **the exact words it was
 
 Change a mark in a report and give a reason. The student sees that a person has looked. Then open **Real interviews**: what companies asked their students, with company and date. This grows with every batch, and nobody else has it for your institute.
 
-**6. The owner's half hour (2 minutes).** Sign in as the owner, open Students, then **Bring in a list**, and paste a few lines from Excel. Everybody gets a link of their own to send on WhatsApp. Then Staff and Institute: who may see what, and how many places are left.
+**7. The owner's half hour (2 minutes).** Sign in as the owner, open Students, then **Bring in a list**, and paste a few lines from Excel. Everybody gets a link of their own to send on WhatsApp. Then Staff and Institute: who may see what, and how many places are left.
 
-**7. Fair play (2 minutes).** Still as the teacher, open Sai Kiran. The latest full mock says "look at fair play": the page was left twice, and somebody else was in the picture. To show it live, start a **Full mock** as Arjun, turn on the camera and do three things: change to another tab and back, let somebody look over your shoulder, and look at the wall for a while. The page says each of them at once. It never stops the interview.
+**8. Fair play (2 minutes).** Still as the teacher, open Sai Kiran. The latest full mock says "look at fair play": the page was left twice, and somebody else was in the picture. To show it live, start a **Full mock** as Arjun, turn on the camera and do three things: change to another tab and back, let somebody look over your shoulder, and look at the wall for a while. The page says each of them at once. It never stops the interview.
 
-**8. Whose questions are these? (1 minute).** The question they will ask. Every question has a marking key, a person with sea experience approves it, and nothing else is ever asked on a live site.
+**9. Whose questions are these? (1 minute).** The question they will ask. Every question has a marking key, a person approves it, and nothing else is ever asked on a live site. The lessons are written by an AI and say so until a teacher has checked them.
 
 ## Say it correctly
 
@@ -72,6 +75,7 @@ Change a mark in a report and give a reason. The student sees that a person has 
 - The marks come from an AI. The teacher can change every one of them.
 - The interviewers' living faces are drawn on the student's own device too. Where it cannot, a photograph of the same person stands there. These heads are for the free demonstration: replace them before anybody pays (`vendor/avatarz/NERV.md`).
 - The camera's picture is looked at on the student's own device. It is never sent or kept, and nobody is recognised by their face.
+- The map in the training ground is an AI's reading of the student's words. It can be wrong, and it never changes a mark.
 - How somebody comes across is **an estimate, not a fact**. It reads enthusiasm well and nerves less well, and it takes unsureness mostly from the words and the pauses. It never changes a mark, and a student can switch it off. Do not call it a lie detector, or a test of character.
 - Fair play catches the simple ways of cheating. It cannot notice an earphone, or a second phone beside the screen. Say this before they ask.
 

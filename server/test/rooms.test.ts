@@ -86,7 +86,7 @@ describe('a company room', () => {
     const report = (await p.get(`/reports/${id}`)).body.report;
     expect(report).toMatchObject({ kind: 'panel', company: 'synergy', rounds: [{ title: 'Synergy style panel', asked: 10, answered: 10 }], weak: 1 });
     expect(report.answers.map((x: { by: string }) => x.by)).toEqual(slots.map((s) => s.by));
-    const marker = w.model.prompts[w.model.prompts.length - 1]!.user;
+    const marker = w.model.prompts.filter((x) => x.user.includes('<answer id=')).at(-1)!.user;
     expect(marker).toContain("THE STUDENT'S FORM");
     expect(marker).toContain('Interviewer (coming back to it at the end of the interview):');
     expect((await p.get('/learn/progress')).body.rounds.map((x: { round: string; marked: number }) => [x.round, x.marked > 0])).toEqual([['technical', true], ['core', true], ['hr', true]]);

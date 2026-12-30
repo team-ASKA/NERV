@@ -20,12 +20,15 @@ const NotFound = page(() => import('./pages/NotFound'));
 const StudentHome = page(() => import('./pages/student/Home'));
 const Course = page(() => import('./pages/student/Course'));
 const Lesson = page(() => import('./pages/student/Lesson'));
+const Training = page(() => import('./pages/student/Training'));
 const Practice = page(() => import('./pages/student/Practice'));
 const Reports = page(() => import('./pages/student/Reports'));
 const Report = page(() => import('./pages/student/Report'));
 const Progress = page(() => import('./pages/student/Progress'));
-const Rooms = page(() => import('./pages/student/Rooms').then((m) => ({ default: m.Rooms })));
-const CompanyRoom = page(() => import('./pages/student/Rooms').then((m) => ({ default: m.CompanyRoom })));
+const Interviews = page(() => import('./pages/student/Interviews'));
+const CompanyRoom = page(() => import('./pages/student/CompanyRoom'));
+const More = page(() => import('./pages/student/More'));
+const Help = page(() => import('./pages/student/Help'));
 const Form = page(() => import('./pages/student/Form'));
 const Asked = page(() => import('./pages/student/Asked'));
 const TestHome = page(() => import('./pages/test/Home'));
@@ -56,7 +59,7 @@ const Health = page(() => import('./pages/admin/Health'));
 const Usage = page(() => import('./pages/admin/Usage'));
 const Log = page(() => import('./pages/admin/Log'));
 
-const STUDENT = [Course, Lesson, Practice, Reports, Report, Progress, Interview, Rooms, CompanyRoom, Form, Asked, TestHome, TestTopic, Sit];
+const STUDENT = [Course, Lesson, Training, Practice, Reports, Report, Progress, Interviews, Interview, CompanyRoom, Form, Asked, TestHome, TestTopic, Sit, More, Help];
 const STAFF = [Students, Student, TeachReport, Batches, Batch, Work, Tests, TestReport];
 const ADMIN = [Questions, TestQuestions, Lessons, People, Health];
 
@@ -117,14 +120,18 @@ export default function App() {
                 <Route path="/reports/:id" element={<Home student={<Report />} />} />
                 <Route path="/test/:id" element={<Home student={<Sit />} />} />
                 <Route path="/progress" element={<Home student={<Progress />} />} />
+                <Route path="/more" element={<Home student={<More />} />} />
+                <Route path="/help" element={<Home student={<Help />} />} />
                 <Route path="/dashboard" element={<Home student={<Learner><StudentHome /></Learner>} />} />
                 <Route element={<Learner><Outlet /></Learner>}>
                   <Route path="/course" element={<Course />} />
                   <Route path="/lessons/:topicId" element={<Lesson />} />
+                  <Route path="/training" element={<Training />} />
                   <Route path="/practice" element={<Practice />} />
                   <Route path="/test" element={<TestHome />} />
                   <Route path="/test/topics/:id" element={<TestTopic />} />
-                  <Route path="/rooms" element={<Rooms />} />
+                  <Route path="/interviews" element={<Interviews />} />
+                  <Route path="/rooms" element={<Navigate to="/interviews#companies" replace />} />
                   <Route path="/rooms/:id" element={<CompanyRoom />} />
                   <Route path="/form" element={<Form />} />
                   <Route path="/asked" element={<Asked />} />

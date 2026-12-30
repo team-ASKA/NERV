@@ -131,3 +131,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Settings, "Larger text": every signed-in page, and the interview from the words down. */
+.large-text #main,
+.large-text .room-words {
+  zoom: 1.2;
+}
+
+/* The map of topics: a ring for the keyboard, and a light one under the pointer. */
+.map-topic:focus-visible .map-ring { stroke: #fff; stroke-width: 2.5; }
+.map-topic:hover .map-ring { stroke: rgba(255, 255, 255, 0.4); }
