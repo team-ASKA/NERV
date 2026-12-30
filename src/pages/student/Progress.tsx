@@ -99,7 +99,7 @@ function Days({ active }: { active: string[] }) {
     <div>
       <div className="grid w-fit grid-cols-7 gap-1.5" role="img" aria-label={`Practised on ${done} of the last 28 days`}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="pb-0.5 text-center text-[12px] text-calm-faint">{d}</span>)}
-        {days.map((d) => <span key={d} title={day(d)} className={cn('flex h-8 w-8 items-center justify-center rounded-md text-[12px]', on.has(d) ? 'bg-white font-semibold text-black' : d > now ? 'text-calm-faint' : 'bg-white/[0.06] text-calm-faint', d === now && 'ring-1 ring-white/60 ring-offset-2 ring-offset-primary')}>{Number(d.slice(8))}</span>)}
+        {days.map((d) => <span key={d} title={day(d)} className={cn('flex h-8 w-8 items-center justify-center rounded-md text-[12px]', on.has(d) ? 'bg-accent font-semibold text-accent-on' : d > now ? 'text-calm-faint' : 'bg-white/[0.06] text-calm-faint', d === now && 'ring-1 ring-white/60 ring-offset-2 ring-offset-primary')}>{Number(d.slice(8))}</span>)}
       </div>
       <p className="mt-3 text-[14px] text-calm">{done === 0 ? 'None in the last four weeks.' : `${plural(done, 'day')} in the last four weeks.`}</p>
     </div>

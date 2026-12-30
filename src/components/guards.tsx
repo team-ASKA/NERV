@@ -105,13 +105,19 @@ function DeviceGate({ children }: { children: ReactNode }) {
     if (me?.block?.code === 'device_required') void check();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.block?.code]);
+  // The teacher may be approving it at this moment: nobody should have to press a button to find out.
+  useEffect(() => {
+    if (state !== 'pending') return;
+    const t = setInterval(() => void check(), 6_000);
+    return () => clearInterval(t);
+  }, [state, check]);
 
   if (state === 'checking') return <Shell><Loading label="Checking this device" /></Shell>;
   if (state === 'active' || state === 'not_needed') return <>{children}</>;
   if (state === 'error') return <Notice title="We could not check this device" action="Try again" onAction={check}>{problem}</Notice>;
   return (
     <Notice title={state === 'pending' ? 'This is a new device' : 'This device was removed'} action="Check again" onAction={check}>
-      Your course works on the device you registered first. {state === 'pending' ? 'Your teacher has been shown this one. If you changed phones, ask them to approve it. The old one then stops working.' : 'Ask your teacher if you need to use it again.'} You can still read your reports here.
+      Your course works on the device you registered first. {state === 'pending' ? 'Your teacher sees a request for this one now, on every page they open. As soon as they allow it, your course opens here by itself, and the old device stops working.' : 'Ask your teacher if you need to use it again.'} You can still read your reports here.
       {onIphoneIcon && <span className="mt-3 block">On an iPhone the icon on the home screen counts as a device of its own. If you used NERV in Safari before, open it there again.</span>}
     </Notice>
   );
@@ -142,8 +148,8 @@ function Consent() {
         <fieldset className="mt-7">
           <legend className="text-[15px] font-semibold text-white">How old are you?</legend>
           <div className="mt-3 flex flex-wrap gap-5 text-[15px]">
-            <label className="flex items-center gap-2"><input type="radio" name="age" className="h-4 w-4 accent-white" checked={adult === true} onChange={() => setAdult(true)} />18 or older</label>
-            <label className="flex items-center gap-2"><input type="radio" name="age" className="h-4 w-4 accent-white" checked={adult === false} onChange={() => setAdult(false)} />Under 18</label>
+            <label className="flex items-center gap-2"><input type="radio" name="age" className="h-4 w-4 accent-accent" checked={adult === true} onChange={() => setAdult(true)} />18 or older</label>
+            <label className="flex items-center gap-2"><input type="radio" name="age" className="h-4 w-4 accent-accent" checked={adult === false} onChange={() => setAdult(false)} />Under 18</label>
           </div>
         </fieldset>
         {adult === false && (
@@ -154,7 +160,7 @@ function Consent() {
           </div>
         )}
         <label className="mt-6 flex items-start gap-3 text-[15px] leading-[1.5]">
-          <input type="checkbox" className="mt-1 h-4 w-4 accent-white" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+          <input type="checkbox" className="mt-1 h-4 w-4 accent-accent" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           I have read this and I agree.
         </label>
         <Wrong className="mt-4">{go.problem}</Wrong>

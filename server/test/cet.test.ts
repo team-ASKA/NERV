@@ -280,8 +280,8 @@ describe('the bank', () => {
     const id = (await w.db.one<{ q: string }>(sql`select items->0->>'q' as q from cet_attempts where id = ${t.id}`))!.q;
     const k = await keys(t.id);
     await p.post(`/cet/attempts/${t.id}/check`, { n: 0, choice: k[0] });
-    const v = (await w.db.one<{ version: number }>(sql`select version from cet_questions where id = ${id}`))!.version;
-    expect((await boss.call('PATCH', `/admin/cet/${id}`, { version: v, answer: 2 })).status).toBe(200);
+    const was = (await w.db.one<{ version: number; answer: number }>(sql`select version, answer from cet_questions where id = ${id}`))!;
+    expect((await boss.call('PATCH', `/admin/cet/${id}`, { version: was.version, answer: (was.answer + 1) % 4 })).status).toBe(200);
     const now = (await p.get(`/cet/attempts/${t.id}`)).body.questions[0];
     expect(now.corrected).toBe(true);
     expect(now.right).not.toBe(k[0]);

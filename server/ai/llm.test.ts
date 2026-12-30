@@ -327,6 +327,7 @@ describe('Amazon Bedrock', () => {
 describe('the JSON in a reply', () => {
   it('is found when the model opens it twice, talks around it, or puts braces inside', () => {
     expect(objectIn('{\n{"a": {"b": 1}}')).toEqual({ a: { b: 1 } });
+    expect(objectIn('{"{"a": "b"}')).toEqual({ a: 'b' });
     expect(objectIn('{ {\n "a": 1 }\n}'.slice(0, -2))).toEqual({ a: 1 });
     expect(objectIn('Here: ```json\n{"a": "x } {"}\n```')).toEqual({ a: 'x } {' });
   });

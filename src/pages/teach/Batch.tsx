@@ -161,7 +161,7 @@ function Grid({ d, round }: { d: BatchDetail; round: string }) {
 }
 
 const Cell = ({ value, title, faint }: { value: number | null; title: string; faint?: boolean }) => (
-  <td title={title} className={cn('tnum h-8 w-10 min-w-[40px] rounded-[3px] text-center', value === null ? 'bg-white/[0.02]' : value >= 48 ? 'font-medium text-black' : 'text-white', faint && 'italic')} style={value === null ? undefined : { backgroundColor: `rgba(245,245,246,${shade(value)})` }}>
+  <td title={title} className={cn('tnum h-8 w-10 min-w-[40px] rounded-[3px] text-center', value === null ? 'bg-white/[0.02]' : value >= 48 ? 'font-medium text-black' : 'text-white', faint && 'italic')} style={value === null ? undefined : { backgroundColor: `rgb(var(--ink) / ${shade(value)})` }}>
     {value === null ? <span className="sr-only">Not asked yet</span> : value}
   </td>
 );

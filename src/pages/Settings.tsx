@@ -10,6 +10,7 @@ import { Shell } from '../components/Shell';
 import { Loading, PageTitle, Quiet, Rows, Section, Wrong, ago, day, pending, textLink } from '../components/parts';
 import { Badge, Button, Input, Modal, PasswordInput, useConfirm, useToast } from '../components/ui';
 import { largeText, setLargeText } from '../lib/textSize';
+import { setTheme, useTheme } from '../lib/theme';
 import { useSession } from '../session/SessionContext';
 
 export default function Settings() {
@@ -64,10 +65,17 @@ function Details() {
 
 function Reading() {
   const [on, setOn] = useState(largeText);
+  const look = useTheme();
   return (
     <Section title="Reading" note="For this device only.">
+      <fieldset className="mb-3 flex flex-wrap gap-x-6 gap-y-1">
+        <legend className="mb-1 text-[14px] text-calm">Colours</legend>
+        {(['light', 'dark'] as const).map((t) => (
+          <label key={t} className="flex cursor-pointer items-center gap-2.5 py-1 text-[15px]"><input type="radio" name="look" className="h-4 w-4 accent-accent" checked={look === t} onChange={() => setTheme(t)} />{t === 'light' ? 'Light' : 'Dark'}</label>
+        ))}
+      </fieldset>
       <label className="flex w-fit cursor-pointer items-center gap-2.5 py-1 text-[15px]">
-        <input type="checkbox" className="h-4 w-4 accent-white" checked={on} onChange={(e) => { setOn(e.target.checked); setLargeText(e.target.checked); }} />Larger text
+        <input type="checkbox" className="h-4 w-4 accent-accent" checked={on} onChange={(e) => { setOn(e.target.checked); setLargeText(e.target.checked); }} />Larger text
       </label>
     </Section>
   );

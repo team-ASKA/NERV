@@ -157,7 +157,7 @@ function QuestionForm({ question: q, topics, topic, onClose, onSaved }: { questi
           <div className="space-y-2">
             {options.map((o, i) => (
               <div key={i} className="flex items-center gap-3">
-                <input type="radio" name="right" className="h-4 w-4 shrink-0 accent-white" aria-label={`${LETTER[i]} is the right answer`} checked={answer === i} onChange={() => setAnswer(i)} />
+                <input type="radio" name="right" className="h-4 w-4 shrink-0 accent-accent" aria-label={`${LETTER[i]} is the right answer`} checked={answer === i} onChange={() => setAnswer(i)} />
                 <div className="flex-1"><Input aria-label={`Answer ${LETTER[i]}`} value={o} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} required maxLength={300} /></div>
               </div>
             ))}

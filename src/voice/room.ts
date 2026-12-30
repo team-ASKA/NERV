@@ -9,7 +9,7 @@
 
 import { FACE_PARTS, type Look, type Mood, type Tone } from '../../shared/mood';
 import type { Panelist } from '../../shared/panel';
-import type { Purpose } from '../../shared/plannedTurn';
+import { askOf, remarkOf, type Purpose } from '../../shared/plannedTurn';
 import type { Round } from '../../shared/rounds';
 import { CLOSE, YIELD_MS, type FromBrowser, type FromServer, type SayKind } from '../../shared/voice';
 import type { Seen } from '../../shared/watch';
@@ -21,6 +21,8 @@ export interface Turn {
   id: string;
   role: 'interviewer' | 'candidate';
   text: string;
+  /** What of it is about the answer before. */
+  remark?: string;
 }
 
 /** What a round needs of the sound. `Sound` does this in a browser. */
@@ -29,7 +31,7 @@ export interface Voice {
   begin(id: number, held: boolean): void;
   play(message: Uint8Array): void;
   say(id: number, text: string, pace?: number, by?: Panelist): void;
-  mark(id: number, by: Panelist): void;
+  mark(id: number, by: Panelist, opens?: boolean): void;
   end(id: number): void;
   hold(id: number): void;
   carryOn(id: number): void;
@@ -52,8 +54,10 @@ export interface RoomView {
   /** When the round's clock stood at zero, in `Date.now()` time. */
   since: number | null;
   limitMs: number;
-  /** The question on the record. */
+  /** The question on the record, without what was said about the answer before it. */
   question: string;
+  /** What was said about the answer before it. */
+  remark: string;
   followUp: boolean;
   /** Why the interviewer stayed on the subject, when they did. */
   purpose: Purpose | null;
@@ -62,7 +66,7 @@ export interface RoomView {
   /** The question on the record is what the interviewer made of that mood. False again as soon as there is something new to go by. */
   answered: boolean;
   /** What the interviewer is saying at this moment. */
-  saying: { kind: SayKind; text: string } | null;
+  saying: { kind: SayKind; text: string; /** About the last answer. */ remark: string; /** That part is over, or there was none. */ asking: boolean } | null;
   /** The student's words so far. */
   hearing: string;
   turns: Turn[];
@@ -95,6 +99,9 @@ interface Said {
   kind: SayKind;
   reply: boolean;
   text: string;
+  /** Where the question begins in the words. */
+  cut: number | null;
+  asking: boolean;
   startedAt: number | null;
   held: boolean;
   played: boolean;
@@ -150,10 +157,10 @@ export class Room {
 
   constructor(private readonly o: RoomOptions) {
     this.view = {
-      state: 'opening', floor: 'nobody', by: o.by ?? 'hr', talking: false, title: o.title, at: 1, questions: 0, since: null, limitMs: 0, question: '', followUp: false, purpose: null, mood: null, answered: false, saying: null,
+      state: 'opening', floor: 'nobody', by: o.by ?? 'hr', talking: false, title: o.title, at: 1, questions: 0, since: null, limitMs: 0, question: '', remark: '', followUp: false, purpose: null, mood: null, answered: false, saying: null,
       hearing: '', turns: o.turns ?? [], notice: null, why: null, next: null,
     };
-    if (o.voice) o.voice.on = { first: (id, at) => this.first(id, at), played: (id) => this.played(id), by: (id, by) => this.speaks(id, by) };
+    if (o.voice) o.voice.on = { first: (id, at) => this.first(id, at), played: (id) => this.played(id), by: (id, by, opens) => this.speaks(id, by, opens) };
     this.line = new Line(o.url, { up: () => this.up(), text: (raw) => this.told(raw), sound: (b) => o.voice?.play(b), down: (code, failures) => this.down(code, failures) }, o.connect);
     this.line.open();
   }
@@ -345,23 +352,24 @@ export class Room {
         return this.opened(m);
       case 'say': {
         const held = m.reply && this.view.talking && this.falseAlarms < FALSE_ALARMS;
-        this.said = { id: m.id, kind: m.kind, reply: m.reply, text: '', startedAt: null, held, played: false, turnId: null };
+        this.said = { id: m.id, kind: m.kind, reply: m.reply, text: '', cut: null, asking: false, startedAt: null, held, played: false, turnId: null };
         this.o.voice?.begin(m.id, held);
         return this.set({ floor: 'nobody' });
       }
       case 'text': {
         const s = this.said;
         if (s?.id !== m.id) return;
+        if (m.ask) s.cut = s.text.length;
         s.text += m.text;
         if (!this.o.voice) this.first(m.id, performance.now());
-        if (s.startedAt !== null) this.set({ saying: { kind: s.kind, text: s.text } });
+        if (s.startedAt !== null) this.set({ saying: this.saying(s) });
         return;
       }
       case 'voiceless':
         return this.o.voice?.say(m.id, m.text, m.pace, m.by);
       case 'by':
         // The words arrive long before they are heard, so the sound says when.
-        return this.o.voice ? this.o.voice.mark(m.id, m.by) : this.speaks(m.id, m.by);
+        return this.o.voice ? this.o.voice.mark(m.id, m.by, m.opens) : this.speaks(m.id, m.by, m.opens);
       case 'end':
         if (this.o.voice) return this.o.voice.end(m.id);
         this.first(m.id, performance.now());
@@ -379,8 +387,8 @@ export class Room {
           this.spoken = this.spoken.filter((x) => x.from >= this.taken);
         }
         return this.set({
-          question: m.text, at: m.at, followUp: m.followUp, purpose: m.purpose ?? null, answered: this.view.mood !== null, hearing: '',
-          turns: known ? this.view.turns : [...this.view.turns, { id: m.turnId, role: 'interviewer', text: m.text }],
+          question: askOf(m.text, m.remark), remark: m.remark, at: m.at, followUp: m.followUp, purpose: m.purpose ?? null, answered: this.view.mood !== null, hearing: '',
+          turns: known ? this.view.turns : [...this.view.turns, { id: m.turnId, role: 'interviewer', text: m.text, remark: m.remark }],
         });
       }
       case 'stop':
@@ -480,8 +488,20 @@ export class Room {
 
   // The interviewer's voice -------------------------------------------------------
 
-  private speaks(id: number, by: Panelist): void {
-    if (this.said?.id === id && by !== this.view.by) this.set({ by });
+  private speaks(id: number, by: Panelist, opens = false): void {
+    const s = this.said;
+    if (s?.id !== id) return;
+    if (opens) s.asking = true;
+    if (by !== this.view.by || opens) this.set({ by, ...(s.startedAt === null ? {} : { saying: this.saying(s) }) });
+  }
+
+  /** The words on the screen: first what is about the last answer, then the question. */
+  private saying(s: Said): NonNullable<RoomView['saying']> {
+    if (s.kind !== 'question') return { kind: s.kind, text: s.text, remark: '', asking: true };
+    // A follow-up has no approved question in it. What it asks is its last sentence.
+    const remark = s.cut === null ? remarkOf(s.text) : remarkOf(s.text, s.text.slice(s.cut));
+    const text = s.cut === null ? askOf(s.text, remark) : s.text.slice(s.cut).trim();
+    return { kind: s.kind, text, remark, asking: s.cut === null || s.asking || !remark };
   }
 
   private first(id: number, at: number): void {
@@ -492,7 +512,7 @@ export class Room {
       const gap = s.reply && this.lastVoice !== null ? Math.min(600_000, Math.max(0, at - this.lastVoice)) : null;
       this.tell({ t: 'first', id, gap });
     }
-    this.set({ floor: 'them', saying: { kind: s.kind, text: s.text } });
+    this.set({ floor: 'them', saying: this.saying(s) });
   }
 
   private played(id: number): void {

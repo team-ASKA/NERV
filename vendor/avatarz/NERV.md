@@ -9,7 +9,8 @@ reader, needs 14 kB and holds the voice back by 0.12 seconds.
 
 Changed, each marked with `NERV:` in `src/render/splat.ts` and `src/life/mouth.ts`: several heads at once, no style attribute (our page policy refuses it),
 the picture in a narrow seat, fewer pictures of those who sit still, less detail on a slow device, the head kept
-in place when the seat changes size, lips that press together more softly, and graphics memory
+in place when the seat changes size, lips that press together more softly, lips that hold still at
+any number of pictures a second and rest between words, no swallowing, and graphics memory
 that is given back when the interview is left.
 
 ## The three heads

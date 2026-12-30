@@ -3,9 +3,34 @@
 @tailwind utilities;
 
 @layer base {
+  /* The dark look, for the front page, the picture of an interviewer, and whoever chooses it. */
+  :root, .on-dark {
+    color-scheme: dark;
+    --ink: 255 255 255; --paper: 0 0 0;
+    --ground: 8 8 8; --card: 16 16 19; --raised: 23 23 27; --overlay: 29 29 35; --stage: 18 18 24; --input: 20 20 20;
+    --calm: 169 171 180; --faint: 135 138 148;
+    --line: 0.08; --line-strong: 0.16;
+    --signal: 245 245 246; --signal-hover: 217 217 222; --on-signal: 0 0 0;
+    --success: 34 197 94; --warning: 245 158 11; --warning-soft: 245 158 11 / 0.14; --danger: 248 113 113; --info: 56 189 248;
+    --sea: 13 16 30; --shoal-1: 18 22 40; --shoal-2: 24 29 51; --land: 33 38 62; --sea-mid: 203 209 236;
+    --lamp: 255 255 255; --lamp-strength: 0.055; --lift: none;
+  }
+  /* The same room in the morning: the violet of the front page, thinned to paper. */
+  :root.light {
+    color-scheme: light;
+    --ink: 27 19 64; --paper: 255 255 255;
+    --ground: 243 242 250; --card: 255 255 255; --raised: 255 255 255; --overlay: 255 255 255; --stage: 255 255 255; --input: 255 255 255;
+    --calm: 80 75 110; --faint: 100 95 130;
+    --line: 0.12; --line-strong: 0.24;
+    --signal: 84 38 178; --signal-hover: 68 28 148; --on-signal: 255 255 255;
+    --success: 17 112 56; --warning: 158 72 4; --warning-soft: 255 240 214; --danger: 190 24 38; --info: 3 105 161;
+    --sea: 214 222 246; --shoal-1: 224 230 250; --shoal-2: 235 239 253; --land: 255 255 255; --sea-mid: 96 116 190;
+    --lamp: 120 80 230; --lamp-strength: 0.07; --lift: 0 1px 2px rgb(27 19 64 / 0.05), 0 18px 40px -28px rgb(27 19 64 / 0.35);
+  }
+  .on-dark { color: rgb(var(--ink)); }
+
   html {
     -webkit-text-size-adjust: 100%;
-    color-scheme: dark;
     /* Nothing may widen the page. `clip` keeps sticky working, unlike `hidden`. */
     overflow-x: clip;
   }
@@ -24,17 +49,16 @@
 
   /* One visible ring, for people who use a keyboard. */
   :focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.75);
+    outline: 2px solid rgb(var(--ink) / 0.75);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: rgba(255, 255, 255, 0.28);
-    color: #fff;
+    background: rgb(var(--ink) / 0.24);
   }
 
   /* Dates are typed into a dark field: the browser's own picker icon is black. */
-  input[type='date']::-webkit-calendar-picker-indicator {
+  :root:not(.light) input[type='date']::-webkit-calendar-picker-indicator {
     filter: invert(0.7);
   }
 
@@ -52,9 +76,10 @@
   /* The one lit surface of a page: a still light from above on a matte panel. */
   .stage {
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 34%),
-      #121218;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+      linear-gradient(180deg, rgb(var(--lamp) / var(--lamp-strength)), rgb(var(--lamp) / 0) 34%),
+      rgb(var(--stage));
+    border: 1px solid rgb(var(--ink) / 0.12);
+    box-shadow: var(--lift);
   }
 
   /* It settles once on arriving, then stays still. `backwards`, not `both`: an animation that keeps its end
@@ -95,13 +120,13 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--ink) / 0.16);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgb(var(--ink) / 0.3);
   background-clip: content-box;
 }
 
@@ -138,6 +163,22 @@
   zoom: 1.2;
 }
 
-/* The map of topics: a ring for the keyboard, and a light one under the pointer. */
-.map-topic:focus-visible .map-ring { stroke: #fff; stroke-width: 2.5; }
-.map-topic:hover .map-ring { stroke: rgba(255, 255, 255, 0.4); }
+/* The map of topics, drawn like a sea chart: water, two depths, land. */
+.map-sea { background: rgb(var(--sea)); }
+.map-topic .map-ring { stroke: transparent; }
+.map-topic:hover .map-ring { stroke: rgb(var(--ink) / 0.35); }
+.map-topic:focus-visible .map-ring { stroke: rgb(var(--ink)); }
+@media (prefers-reduced-motion: no-preference) {
+  .map-topic { animation: map-in 0.5s ease-out backwards; }
+  .map-flow { animation: map-flow 1.6s linear infinite; }
+  .map-hot { animation: map-hot 1.8s ease-in-out infinite; }
+}
+@keyframes map-in { from { opacity: 0; } }
+@keyframes map-flow { to { stroke-dashoffset: -36; } }
+@keyframes map-hot { 50% { opacity: 0.35; } }
+
+/* The next question comes in after the remark on the last answer, so that the eye goes to it. */
+@media (prefers-reduced-motion: no-preference) {
+  .room-question { animation: question-in 0.35s ease-out; }
+}
+@keyframes question-in { from { opacity: 0; transform: translateY(8px); } }

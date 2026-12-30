@@ -147,15 +147,15 @@ class Refusal extends ModelError {
 
 const asModelError = (err: unknown): ApiError => (err instanceof ApiError ? err : new ModelError((err as Error).message));
 
-/** The JSON object in a reply. Asked for JSON, the models on Bedrock often open it twice: `{ {"answers": ...}`. */
+/** The JSON object in a reply. Asked for JSON, the models on Bedrock often open it twice: `{ {"answers": ...}`, or `{"{"answers": ...}`. */
 export function objectIn(text: string): unknown {
   const to = text.lastIndexOf('}') + 1;
   for (let from = text.indexOf('{'), tries = 0; from >= 0 && from < to && tries < 2; from = text.indexOf('{', from + 1), tries++) {
     try {
       return JSON.parse(text.slice(from, to));
     } catch {
-      // A second brace after nothing but white space is the real beginning. Any other is a part of the answer.
-      if (!/^\{\s*\{/.test(text.slice(from))) return undefined;
+      // A second brace after nothing but white space, or a stray quotation mark, is the real beginning. Any other is a part of the answer.
+      if (!/^\{\s*"?\s*\{/.test(text.slice(from))) return undefined;
     }
   }
   return undefined;

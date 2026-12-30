@@ -1,12 +1,14 @@
 /** The frame of every signed-in page. Menus show what a person may use; the server decides. */
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { BookOpen, BrainCircuit, Building2, ClipboardList, FilePenLine, FileText, HeartPulse, HelpCircle, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, Mic, MoreHorizontal, ScrollText, Settings, UserCog, Users, type LucideIcon } from 'lucide-react';
+import { BookOpen, BrainCircuit, Building2, ClipboardList, FilePenLine, FileText, HeartPulse, HelpCircle, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, Mic, Moon, MoreHorizontal, ScrollText, Settings, Sun, UserCog, Users, type LucideIcon } from 'lucide-react';
 import type { Me } from '../../shared/views';
 import { cn } from '../lib/cn';
 import { useInstitute } from '../lib/institute';
+import { setTheme, useTheme } from '../lib/theme';
 import { usePageTitle } from '../lib/usePageTitle';
 import { homeOf, useSession } from '../session/SessionContext';
+import { NewDevices } from './NewDevices';
 import { Menu } from './ui';
 
 interface Item {
@@ -63,7 +65,7 @@ function menuFor(me: Me | null, path: string): Item[] {
   return me.role === 'student' && me.memberStatus !== 'requested' ? STUDENT : [];
 }
 
-const WIDTH = { page: 'max-w-[960px]', wide: 'max-w-[1080px]', read: 'max-w-[860px]', narrow: 'max-w-[760px]' };
+const WIDTH = { broad: 'max-w-[1320px]', page: 'max-w-[960px]', wide: 'max-w-[1080px]', read: 'max-w-[860px]', narrow: 'max-w-[760px]' };
 
 /** On a phone the staff menu is wider than the screen: bring the page you are on into view. */
 const showCurrent = (nav: HTMLElement | null) => {
@@ -76,6 +78,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { id: viewing, on } = useInstitute();
+  const look = useTheme();
   usePageTitle(title);
   const items = menuFor(me, pathname);
   const student = items === STUDENT;
@@ -99,7 +102,10 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
-            {me?.institute && <span className="hidden max-w-[220px] truncate text-[13px] text-calm-faint lg:block">{me.institute.name}</span>}
+            {me?.institute && !student && <span className="hidden max-w-[220px] truncate text-[13px] text-calm-faint xl:block">{me.institute.name}</span>}
+            <button type="button" onClick={() => setTheme(look === 'light' ? 'dark' : 'light')} aria-label={look === 'light' ? 'Use dark colours' : 'Use light colours'} className="flex h-8 w-8 items-center justify-center rounded-full text-calm hover:bg-white/5 hover:text-white">
+              {look === 'light' ? <Moon size={17} aria-hidden /> : <Sun size={17} aria-hidden />}
+            </button>
             <Menu
               // The visible letters come first, so that "click AN" works for somebody who steers by voice.
               label={`${initials}, your account`}
@@ -125,6 +131,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
           You are looking at this institute as an administrator. Everything you change is logged. <Link to="/admin" className="font-medium text-white underline underline-offset-4">Back to admin</Link>
         </p>
       )}
+      {teaching && <NewDevices className={WIDTH.wide} />}
       <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 pt-7 outline-none sm:px-6 sm:pt-9', student ? 'pb-28 md:pb-16' : 'pb-16', WIDTH[width])}>{children}</main>
       {student && (
         <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-primary/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden" aria-label="Main">

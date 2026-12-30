@@ -46,6 +46,8 @@ export class FakeModel implements Model {
   observe: (said: Array<{ id: string; text: string }>) => unknown = (said) => ({
     ideas: said.map((x) => ({ answer: x.id, name: 'giving the reason', state: 'shaky', note: 'You name it, but not why.', quote: '', alsoTopic: '' })), habits: [],
   });
+  /** What the coach makes of a reply. */
+  verdict: (said: string) => string = () => 'right';
   readonly prompts: Array<{ system: string; user: string }> = [];
 
   async *stream(system: string, user: string, o: AskOptions = {}): AsyncGenerator<string, void> {
@@ -69,9 +71,15 @@ export class FakeModel implements Model {
       if (value === null) throw new ModelError('Refused.');
       return { value, provider: 'fake', model: 'fake' };
     }
+    const reply = /THE COACH ASKED: [\s\S]*<reply>\n([\s\S]*)\n<\/reply>/.exec(user);
+    if (reply || user.includes('\nNOW: ')) {
+      const value = parse(reply ? { verdict: this.verdict(reply[1]!), missing: 'You left out the reason.' } : { idea: 'giving the reason', say: 'A bucket in a pond floats.', ask: `What happens in case ${this.prompts.length}?`, keep: 'A ship floats because it pushes water aside.' });
+      if (value === null) throw new ModelError('Refused.');
+      return { value, provider: 'fake', model: 'fake' };
+    }
     if (user.includes('\nCANDIDATES:\n')) {
       const topics = [...user.slice(user.indexOf('\nCANDIDATES:\n')).matchAll(/^- ([^\s:]+:[^\s:]+|[^\s:]+): /gm)].map((m) => m[1]!).filter((x) => x !== 'none');
-      const value = parse({ brief: 'Press on the reason.', message: 'You give facts well. Next, say why.', focus: topics.slice(0, 2).map((topicId) => ({ topicId, why: 'It holds up the others.' })) });
+      const value = parse({ brief: 'Press on the reason.', message: 'You give facts well. Next, say why.', focus: topics.slice(0, 2).map((topicId) => ({ topicId, why: 'It holds up the others.' })), pattern: { text: 'You leave out the reason.', ideas: ['i1', 'i2', 'i99'] } });
       if (value === null) throw new ModelError('Refused.');
       return { value, provider: 'fake', model: 'fake' };
     }

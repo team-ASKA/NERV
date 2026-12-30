@@ -171,7 +171,7 @@ export default function Students() {
               <table className="w-full min-w-[340px] text-[14px]">
                 <thead>
                   <tr className={tableHead}>
-                    <th className="w-9 py-2.5"><input type="checkbox" aria-label="Choose everyone shown" className="h-4 w-4 accent-white align-middle" disabled={!choosable.length} checked={chosen.length > 0 && chosen.length === choosable.length} ref={(el) => { if (el) el.indeterminate = chosen.length > 0 && chosen.length < choosable.length; }} onChange={() => setPicked(chosen.length === choosable.length ? new Set() : new Set(choosable.map((s) => s.id)))} /></th>
+                    <th className="w-9 py-2.5"><input type="checkbox" aria-label="Choose everyone shown" className="h-4 w-4 accent-accent align-middle" disabled={!choosable.length} checked={chosen.length > 0 && chosen.length === choosable.length} ref={(el) => { if (el) el.indeterminate = chosen.length > 0 && chosen.length < choosable.length; }} onChange={() => setPicked(chosen.length === choosable.length ? new Set() : new Set(choosable.map((s) => s.id)))} /></th>
                     <th className="py-2.5 pr-4 font-normal">Student</th>
                     <th className="hidden py-2.5 pr-4 font-normal md:table-cell">Batch</th>
                     <th className="hidden py-2.5 pr-4 text-right font-normal sm:table-cell">Interviews</th>
@@ -187,7 +187,7 @@ export default function Students() {
                     const note = noteOn(s);
                     return (
                       <tr key={s.id} className={cn('border-b border-white/[0.07] align-top hover:bg-white/[0.03]', picked.has(s.id) && 'bg-white/[0.05]')}>
-                        <td className="py-3">{!s.erased && <input type="checkbox" aria-label={`Choose ${s.name || s.request?.name}`} className="mt-0.5 h-4 w-4 accent-white" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />}</td>
+                        <td className="py-3">{!s.erased && <input type="checkbox" aria-label={`Choose ${s.name || s.request?.name}`} className="mt-0.5 h-4 w-4 accent-accent" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />}</td>
                         <td className="py-3 pr-4">
                           <Link to={on(`/teach/students/${s.id}`)} className="text-[15px] font-medium text-white underline-offset-4 hover:underline">{s.name || s.request?.name || 'No name'}</Link>
                           <span className="block text-[13px] text-calm">{s.rollNo || mobile(s.phone) || s.email}</span>

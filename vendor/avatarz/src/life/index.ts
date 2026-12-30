@@ -77,7 +77,7 @@ export class Life {
     this.mouth.apply(w, v, dt, t, this.speechEnv < 0.3, st === 'thinking');
     if (this.level >= 1) this.eyes.apply(w, dt, t, st, this.viewer, this.head.yaw, this.head.pitch, this.speechEnv, this.mouth.modelFace, this.modelFaceMix);
     else { for (const n of Object.keys(w)) if (/^eye|^brow|^cheek|^nose/.test(n)) w[n] = 0; }
-    if (this.level === 3 || this.level === 4) this.emotion.apply(w, dt);
+    if (this.level === 3 || this.level === 4) this.emotion.apply(w, dt, 1 - 0.75 * this.speechEnv);
     this.mouth.limit(w, dt);
   }
 

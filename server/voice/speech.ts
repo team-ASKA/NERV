@@ -156,6 +156,8 @@ class Inflow {
   }
 }
 
+const SLOW = 'no sound came in time';
+
 export class AmazonSpeech implements Speech {
   private readonly aws: Aws | null;
   /** The account, and each of its two services. */
@@ -189,9 +191,12 @@ export class AmazonSpeech implements Speech {
   private lost(voice: Voice, by: Panelist | undefined, err: Error): void {
     const id = nameOf(voice);
     let b = this.people.get(id);
-    if (!b) this.people.set(id, (b = new Breaker({ after: 1, restMs: PATIENCE.person })));
+    if (!b) this.people.set(id, (b = new Breaker({ after: 2, restMs: PATIENCE.person })));
     if (b.resting) return;
     b.missed();
+    // One slow answer is no reason for the captain to sound like somebody else for ten minutes. Anything else is.
+    if (err.message !== SLOW) b.missed();
+    if (!b.resting) return;
     this.tell(PLACE, `The voice "${id}" for ${by ? PANEL[by].name : 'the panel'} did not work (${err.message}). ${PANEL.hr.name}'s voice is used instead. Choose another one in the settings file: POLLY_VOICE_CAPTAIN or POLLY_VOICE_CHIEF.`);
   }
 
@@ -261,6 +266,7 @@ export class AmazonSpeech implements Speech {
         if (o.signal?.aborted) return;
         if (!spoke) throw new SpeechError('no sound came');
         this.speaking.worked();
+        if (!first) this.people.get(nameOf(voice))?.worked();
         if (first && !first.full) {
           if (nameOf(voice) !== nameOf(usual)) this.lost(voice, o.by, first);
           else if (manner) this.manners.missed();
@@ -283,7 +289,7 @@ export class AmazonSpeech implements Speech {
   private async *sound(words: string, voice: Voice, made: () => void, signal?: AbortSignal): AsyncGenerator<Buffer, void> {
     await this.enter('polly', 1_500);
     const stuck = new AbortController();
-    const wait = (ms: number) => setTimeout(() => stuck.abort(new SpeechError('no sound came in time')), ms);
+    const wait = (ms: number) => setTimeout(() => stuck.abort(new SpeechError(SLOW)), ms);
     let limit = wait(PATIENCE.firstSound);
     try {
       const faster = new Faster();

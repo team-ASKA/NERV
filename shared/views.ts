@@ -189,6 +189,10 @@ export interface Idea {
   note: string;
   /** Their own words, or empty. */
   quote: string;
+  /** One sentence to remember, from a sitting with the coach, or empty. */
+  keep: string;
+  /** 0 is missing, 1 is certain. */
+  strength: number;
   /** Another topic the same misunderstanding touches. */
   also: string | null;
   times: number;
@@ -202,6 +206,39 @@ export interface Mind {
   focus: Array<{ topicId: string; topic: string; why: string }>;
   /** Answers it has read. */
   answers: number;
+  /** One misunderstanding behind several ideas. */
+  pattern: { text: string; ideas: string[] } | null;
+  /** What it did, newest first. */
+  log: Array<{ at: Moment; text: string }>;
+  at: Moment;
+}
+
+/** What the coach does next: explain another way, ask something smaller, a new situation, the end. */
+export type CoachMove = 'explain' | 'question' | 'apply' | 'hint' | 'simpler' | 'show' | 'correct' | 'answer' | 'back' | 'end';
+export type CoachVerdict = 'right' | 'partly' | 'wrong' | 'asked' | 'off' | 'unsafe';
+export interface CoachStep {
+  by: 'coach' | 'you';
+  text: string;
+  /** The question at the end of what the coach says. */
+  ask: string;
+  move: CoachMove | null;
+  verdict: CoachVerdict | null;
+}
+/** A few minutes with the coach on one idea. */
+export interface CoachView {
+  id: string;
+  topicId: string;
+  topic: string;
+  ideaId: string | null;
+  idea: string;
+  state: Idea['state'] | null;
+  strength: number | null;
+  mode: 'teach' | 'test';
+  steps: CoachStep[];
+  /** Right answers. The second one, in a new situation, ends it. */
+  rights: number;
+  done: boolean;
+  keep: string;
   at: Moment;
 }
 
@@ -216,6 +253,8 @@ export interface KnowledgeView {
   thinking: boolean;
   /** Answers not read yet. */
   unread: number;
+  /** A talk with the coach that was left open today. */
+  open: { id: string; topicId: string; idea: string } | null;
 }
 
 export interface CourseView {
@@ -297,7 +336,7 @@ export interface FormView {
 
 export interface OpenInterview {
   interview: InterviewView;
-  turns: Array<{ id: string; round: Round; role: 'interviewer' | 'candidate'; text: string }>;
+  turns: Array<{ id: string; round: Round; role: 'interviewer' | 'candidate'; text: string; /** What of it is about the answer before. */ remark?: string }>;
 }
 
 export type ReportStatus = 'in_progress' | 'ready' | 'pending' | 'failed';
@@ -834,6 +873,16 @@ export interface InstituteLine {
   contactPhone: string;
   contactEmail: string;
   createdAt: Moment;
+}
+
+/** Somebody signed in on a device that nobody has approved yet. */
+export interface WaitingDevice {
+  id: string;
+  studentId: string;
+  name: string;
+  batch: string | null;
+  label: string;
+  at: Moment;
 }
 
 export interface AdminOverview {

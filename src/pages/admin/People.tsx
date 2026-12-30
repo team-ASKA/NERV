@@ -44,7 +44,7 @@ export default function People() {
       <PageTitle note="For someone who cannot get in, make them a password link. Each change here is logged." actions={<Button onClick={() => setOpen('add')}>Add a reviewer or administrator</Button>}>People</PageTitle>
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <div className="min-w-[220px] flex-1"><Input aria-label="Search by name, email or number" placeholder="Search every account by name, email or number" leftIcon={<Search size={16} aria-hidden />} value={text} onChange={(e) => setText(e.target.value)} className="!py-2" /></div>
-        <label className={cn('flex items-center gap-2 text-[14px]', q && 'opacity-40')}><input type="checkbox" className="h-4 w-4 accent-white" checked={staff} disabled={Boolean(q)} onChange={(e) => setStaff(e.target.checked)} />Staff only</label>
+        <label className={cn('flex items-center gap-2 text-[14px]', q && 'opacity-40')}><input type="checkbox" className="h-4 w-4 accent-accent" checked={staff} disabled={Boolean(q)} onChange={(e) => setStaff(e.target.checked)} />Staff only</label>
       </div>
       <Wrong className="mt-3">{go.problem}</Wrong>
       {pending(list) ?? (list.data!.people.length === 0 ? <Quiet className="mt-6">Nobody matches.</Quiet> : (

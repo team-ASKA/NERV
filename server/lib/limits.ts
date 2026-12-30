@@ -48,6 +48,8 @@ export const LIMITS = {
   voice: [{ max: 12, per: 60 }, { max: 120, per: HOUR }],
   speech: [{ max: 90, per: 60 }, { max: 1_500, per: HOUR }, { max: 3_000, per: DAY }],
   practice: [{ max: 12, per: 60 }, { max: 120, per: DAY }],
+  /** Each is two short requests to the model. */
+  coach: [{ max: 12, per: 60 }, { max: 100, per: DAY }],
   testStart: [{ max: 12, per: 60 }, { max: 200, per: DAY }],
   /** Each answer of a practice, and each save of a test. */
   testAnswer: [{ max: 90, per: 60 }, { max: 6_000, per: DAY }],

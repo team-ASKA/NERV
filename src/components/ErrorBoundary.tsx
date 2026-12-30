@@ -38,7 +38,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
             {network ? 'Check your internet, then load it again. Answers you have given are saved.' : 'Load it again. Answers you have given are saved. If it keeps happening, tell your teacher what you were doing.'}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" onClick={() => location.reload()} className={`${button} bg-white text-black hover:bg-white/85`}>Load it again</button>
+            <button type="button" onClick={() => location.reload()} className={`${button} bg-accent text-accent-on hover:bg-accent-hover`}>Load it again</button>
             {!network && <button type="button" onClick={() => location.assign('/')} className={`${button} border border-border-strong text-white hover:bg-white/5`}>Go to the start</button>}
           </div>
         </div>

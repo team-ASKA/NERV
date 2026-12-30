@@ -197,7 +197,7 @@ function Correct({ a, onCorrect, onRestore }: { a: ReportAnswer; onCorrect: (id:
     <form onSubmit={save} className="space-y-3 rounded-lg border border-border-strong p-4 print:hidden">
       <Select label="Mark" value={mark} onChange={(e) => setMark(e.target.value)}>{MARK_LABELS.map((l, i) => <option key={l} value={i}>{i}: {l}</option>)}</Select>
       <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} required minLength={4} maxLength={600} hint="The student reads this." autoFocus />
-      <label className="flex items-center gap-2.5 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-white" checked={unsafe} onChange={(e) => setUnsafe(e.target.checked)} />The answer describes something unsafe</label>
+      <label className="flex items-center gap-2.5 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-accent" checked={unsafe} onChange={(e) => setUnsafe(e.target.checked)} />The answer describes something unsafe</label>
       <Wrong>{go.problem}</Wrong>
       <div className="flex gap-2"><Button type="submit" size="sm" loading={go.busy}>Save the mark</Button><Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div>
     </form>

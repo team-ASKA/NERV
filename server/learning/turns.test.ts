@@ -27,10 +27,10 @@ async function reply(says: string, o: { down?: boolean; move?: Ask } = {}): Prom
 }
 
 describe('what the interviewer says next', () => {
-  it('reacts, then asks the approved question exactly as written', async () => {
+  it('reacts, says that something new comes, then asks the approved question exactly as written', async () => {
     const r = await reply('[N] Not quite.');
-    expect(r.text).toBe('Not quite. Second question?');
-    expect(r.outcome).toMatchObject({ type: 'said', text: 'Not quite. Second question?', slot: 1, kind: 'main' });
+    expect(r.text).toBe('Not quite. Let me ask you something else. Second question?');
+    expect(r.outcome).toMatchObject({ type: 'said', text: 'Not quite. Let me ask you something else. Second question?', slot: 1, kind: 'main' });
   });
   it('stays on the subject when the model follows up, and never speaks the tags', async () => {
     const r = await reply('[F] No. What pushes the ship up?');
@@ -56,7 +56,7 @@ describe('what the interviewer says next', () => {
     expect((await reply('[D] Lovely. Why?', { move: last })).outcome).toMatchObject({ kind: 'followup', purpose: 'deeper' });
   });
   it('drops a question the model added on its own, and carries on without the model', async () => {
-    expect((await reply('[N] Good. And what about the propeller?')).text).toBe('Good. Second question?');
+    expect((await reply('[N] Good. And what about the propeller?')).text).toBe('Good. Let me ask you something else. Second question?');
     expect((await reply('', { down: true })).outcome).toMatchObject({ text: 'Second question?', degraded: true });
   });
 });

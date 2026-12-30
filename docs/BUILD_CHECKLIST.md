@@ -301,3 +301,13 @@ in the first NERV, kept by a LangGraph agent that learns across interviews, insi
 - [x] In the download of one's data, gone with the account, and in the consent text (version 2027-01.5: everybody is asked again)
 - [x] `approve-all` records an approval given outside NERV, `prepare` writes the lessons and records the questions
 - [ ] A teacher has not checked the lessons. They say so
+
+## 30 December 2026, evening
+
+- [x] Light look inside, dark on a switch
+- [x] Training ground drawn as a sea chart, and a coach (LangGraph) that teaches and tests one idea at a time
+- [x] The teacher is asked on every page when a student signs in on another device
+- [x] The remark about the last answer and the next question are shown and spoken apart
+- [x] Interviewers with a character of their own: they react to the person, and never list what was missing
+- [x] The mouth closes between words and follows the sound; one slow answer of the speech service no longer changes a voice
+- [ ] Tried on a real phone by a person

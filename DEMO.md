@@ -19,7 +19,7 @@ The command prints the accounts and the password. Use three separate browser pro
 | Teacher | `teacher@example.com` |
 | Owner | `owner@example.com` |
 
-The first browser that signs in as Arjun becomes Arjun’s device. A second one is held back until the teacher approves it. A student can do two interviews a day. If you used up Arjun’s while practising, sign in as `sneha@example.com`: both are still left there, and no device is registered yet.
+The first browser that signs in as Arjun becomes Arjun’s device. A second one is held back until the teacher allows it: a box with **Allow** and **Refuse** stands at the top of every page of the teacher, and the student's course opens by itself a few seconds later. This is worth showing. A student can do two interviews a day. If you used up Arjun’s while practising, sign in as `sneha@example.com`: both are still left there, and no device is registered yet.
 
 To start everything afresh, run the demo command again. On a laptop stop the site first, with Ctrl+C, and start it again afterwards.
 
@@ -43,7 +43,7 @@ Answer at least three of the five questions, or the report says that it was too 
 
 Open Arjun's older reports too. Beside every mark stand **the exact words it was given for**, so a teacher can agree or disagree. One report is a second try: the three weakest answers once more, before and after side by side.
 
-**3. The training ground (3 minutes).** Open **Training**. A learning agent has read Arjun's answers and drawn a map of what they know: green is strong, amber needs work, and the lines show what builds on what. Choose a topic: every idea has a state and Arjun's own words beside it. The coach at the top says what to do next, and why. Practise one: the page remembers what went wrong last time, and so does the interviewer in the next interview. An idea that is wrong goes with **Not right?**. The teacher sees the same on the student's page.
+**3. The training ground (3 minutes).** Open **Training**. A learning agent has read Arjun's answers and drawn a map of what they know: green is strong, amber needs work, and the lines show what builds on what. Choose a topic: every idea has a state and Arjun's own words beside it. The numbered route says what to do next, and why. Press **Teach me**: the coach explains one idea, asks about it, and goes by what the student answers, until it is solid. Practise one: the page remembers what went wrong last time, and so does the interviewer in the next interview. An idea that is wrong goes with **Not right?**. The teacher sees the same on the student's page.
 
 **4. A company's room (4 minutes).** Open **Interviews**, go down to the company rooms, and choose the company your visitors know best. Show the page first: what is official, what candidates report, and what is our guess. Then start it. A captain, a chief engineer and an HR officer ask in turn, and they have read Arjun's form. It is a long interview, so stop after a few answers. It uses one of the two interviews a day.
 

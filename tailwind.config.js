@@ -1,61 +1,30 @@
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
+      // Every colour is a variable, in src/index.css: the light look and the dark one give them different values.
+      // `white` is the ink and `black` what stands on it, so that "white at 10%" is a hairline in both.
       colors: {
-        // --- Backwards-compatible base tokens (used across existing pages) ---
-        primary: '#080808', // app background (near-black)
-        secondary: '#1A1A1A', // legacy raised panel
-        'input-bg': '#141414',
-
-        // --- Signal (monochrome white). The visual language is carried by
-        // type weight and spacing, not hue. One white signal, used rarely:
-        // the primary action and active states only. Status hues
-        // (success/warning/danger) stay reserved for real status. ---
-        accent: {
-          DEFAULT: '#F5F5F6',
-          hover: '#D9D9DE',
-          soft: '#EDEDEF',
-          muted: 'rgba(255, 255, 255, 0.08)',
-        },
-
-        // --- Semantic surfaces (raised above `primary`) ---
-        surface: {
-          DEFAULT: '#101013', // card
-          raised: '#17171B', // raised card / header
-          overlay: '#1D1D23', // modal / popover
-        },
-
-        // --- Rehearsal room: the one lit stage + calm secondary text ---
-        stage: {
-          DEFAULT: '#121218', // lit stage surface (top light via CSS)
-          edge: 'rgba(255, 255, 255, 0.12)',
-        },
-        calm: {
-          DEFAULT: '#A9ABB4', // secondary body text, 7+:1 on ground
-          faint: '#878A94', // meta only, 12px+, at least 4.5:1 in dialogs and on hovered rows too
-        },
-
-        // --- Borders / hairlines ---
-        border: {
-          DEFAULT: 'rgba(255, 255, 255, 0.08)',
-          strong: 'rgba(255, 255, 255, 0.16)',
-        },
-
-        // --- Muted text ---
-        muted: {
-          DEFAULT: '#9CA3AF',
-          foreground: '#6B7280',
-        },
-
-        // --- Status ---
-        success: { DEFAULT: '#22C55E', muted: 'rgba(34, 197, 94, 0.14)' },
-        warning: { DEFAULT: '#F59E0B', muted: 'rgba(245, 158, 11, 0.14)' },
-        // Lighter for words on dark, darker behind white words: both are at least 4.8:1.
-        danger: { DEFAULT: '#F87171', solid: '#DC2626', muted: 'rgba(239, 68, 68, 0.14)' },
-        info: { DEFAULT: '#38BDF8', muted: 'rgba(56, 189, 248, 0.14)' },
+        white: v('ink'),
+        black: v('paper'),
+        primary: v('ground'), // the page
+        'input-bg': v('input'),
+        // The main action, and nothing else.
+        accent: { DEFAULT: v('signal'), hover: v('signal-hover'), on: v('on-signal') },
+        surface: { DEFAULT: v('card'), raised: v('raised'), overlay: v('overlay') },
+        // Second text, and small notes: at least 4.5:1 everywhere in both looks.
+        calm: { DEFAULT: v('calm'), faint: v('faint') },
+        border: { DEFAULT: 'rgb(var(--ink) / var(--line))', strong: 'rgb(var(--ink) / var(--line-strong))' },
+        muted: { DEFAULT: v('calm') },
+        // Status, always with a word beside it.
+        success: { DEFAULT: v('success'), muted: 'rgb(var(--success) / 0.14)' },
+        warning: { DEFAULT: v('warning'), muted: 'rgb(var(--warning-soft))' },
+        danger: { DEFAULT: v('danger'), solid: '#DC2626', muted: 'rgb(var(--danger) / 0.14)' },
+        info: { DEFAULT: v('info'), muted: 'rgb(var(--info) / 0.14)' },
       },
       fontFamily: {
         montserrat: ['"Montserrat Variable"', 'Montserrat', 'system-ui', 'sans-serif'],

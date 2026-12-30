@@ -19,7 +19,7 @@ export interface MouthEvents {
   first(id: number, at: number): void;
   played(id: number): void;
   /** From here on this person speaks. */
-  by?(id: number, by: Panelist): void;
+  by?(id: number, by: Panelist, opens: boolean): void;
 }
 
 export interface EarEvents {
@@ -81,7 +81,7 @@ export class Sound {
   private readonly mouth: AudioWorkletNode;
   private readonly volume: GainNode;
   private aloud = new Map<number, { text: string; pace?: number; by?: Panelist }>();
-  private readonly marks = new Map<number, Panelist>();
+  private readonly marks = new Map<number, { by: Panelist; opens: boolean }>();
   private keys = 0;
   private last = -1;
   private closed = false;
@@ -95,7 +95,7 @@ export class Sound {
       if (m.t === 'first') this.on.first(m.id, performance.now() + this.delay);
       else if (m.t === 'played') this.on.played(m.id);
       else if (m.t === 'aloud') this.read(m.id, m.key!);
-      else if (m.t === 'mark') this.on.by?.(m.id, this.marks.get(m.key!) ?? 'hr');
+      else if (m.t === 'mark') this.on.by?.(m.id, this.marks.get(m.key!)?.by ?? 'hr', this.marks.get(m.key!)?.opens ?? false);
     };
     ctx.onstatechange = () => {
       if (!this.closed) this.onPaused(ctx.state !== 'running');
@@ -181,9 +181,9 @@ export class Sound {
     this.tell({ t: 'aloud', id, key });
   }
   /** What follows is said by this person. */
-  mark(id: number, by: Panelist): void {
+  mark(id: number, by: Panelist, opens = false): void {
     const key = ++this.keys;
-    this.marks.set(key, by);
+    this.marks.set(key, { by, opens });
     this.tell({ t: 'mark', id, key });
   }
   end(id: number): void {

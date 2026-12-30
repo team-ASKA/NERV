@@ -65,7 +65,7 @@ function Choices({ q, value, onChoose }: { q: CetQuestion; value: number | null;
       {q.options.map((o, i) => (
         <label key={i} className={cn('flex cursor-pointer items-start gap-3 rounded-[10px] border px-4 py-3 text-[16px] leading-[1.5] transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white/75', value === i ? 'border-white bg-white/10 text-white' : 'border-border text-white/85 hover:border-border-strong')}>
           <input type="radio" name={`q${q.n}`} className="sr-only" checked={value === i} onChange={() => onChoose(i)} />
-          <span aria-hidden className={cn('mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold', value === i ? 'border-white bg-white text-black' : 'border-border-strong text-calm')}>{LETTER[i]}</span>
+          <span aria-hidden className={cn('mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold', value === i ? 'border-accent bg-accent text-accent-on' : 'border-border-strong text-calm')}>{LETTER[i]}</span>
           <span className="min-w-0 break-words">{o}</span>
         </label>
       ))}
@@ -256,7 +256,7 @@ function Map({ questions, answers, marked, at, go }: { questions: CetQuestion[];
               const done = answers[i] !== null;
               return (
                 <button key={i} type="button" onClick={() => go(i)} aria-current={i === at ? 'true' : undefined} aria-label={`Question ${i + 1}, ${done ? 'answered' : 'blank'}${marked.has(i) ? ', to look at again' : ''}`}
-                  className={cn('tnum relative h-9 rounded-md border text-[13px] font-medium', done ? 'border-white/80 bg-white/85 text-black' : 'border-border text-calm hover:border-border-strong', i === at && 'outline outline-2 outline-offset-2 outline-white')}>
+                  className={cn('tnum relative h-9 rounded-md border text-[13px] font-medium', done ? 'border-accent bg-accent text-accent-on' : 'border-border text-calm hover:border-border-strong', i === at && 'outline outline-2 outline-offset-2 outline-white')}>
                   {i + 1}
                   {marked.has(i) && <span aria-hidden className={cn('absolute right-0.5 top-0.5 h-2 w-2 rounded-full border', done ? 'border-white bg-black' : 'border-black bg-white')} />}
                 </button>

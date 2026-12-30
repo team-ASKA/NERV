@@ -13,6 +13,7 @@ import { forgetSounds, readSound } from '../learning/sound.js';
 import { SPENT } from '../lib/usage.js';
 import type { App, Services } from '../services.js';
 import { planRounds, roundTitle, type SessionKind } from '../../shared/learning.js';
+import { remarkOf } from '../../shared/plannedTurn.js';
 import { FORM_FIELDS } from '../../shared/form.js';
 import { ROUND_COPY } from '../../shared/rounds.js';
 import { IdParams, Maybe, Text, Uuid } from './schemas.js';
@@ -56,7 +57,7 @@ export function interviewRoutes(app: App, s: Services): void {
     const i = await ownInterview(db, req.params.id, who(req).user.id);
     if (!i.plan) throw notFound('That interview');
     const turns = await interviewTurns(db, i.id);
-    return { interview: await view(i as InterviewRow), turns: turns.map((t) => ({ id: t.turnId, round: t.round, role: t.role, text: t.text })) };
+    return { interview: await view(i as InterviewRow), turns: turns.map((t) => ({ id: t.turnId, round: t.round, role: t.role, text: t.text, ...(t.role === 'interviewer' ? { remark: remarkOf(t.text, t.kind === 'main' || t.purpose === 'return' ? i.plan.rounds[t.round]?.slots[t.slot ?? 0]?.question : null) } : {}) })) };
   });
 
   /** Ends it now. Whatever was answered is marked. */

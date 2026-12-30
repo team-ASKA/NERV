@@ -32,15 +32,16 @@ export class EmotionBlend {
   }
 
   /** Adds the eased offsets onto `w`. */
-  apply(w: Record<string, number>, dt: number): void {
-    const k = 1 - Math.exp(-8 * dt);
+  apply(w: Record<string, number>, dt: number, lips = 1): void {
+    const k = 1 - Math.exp(-3 * dt); // NERV: was 8
     const cur = this.current;
     const names = new Set([...Object.keys(cur), ...Object.keys(this.target)]);
     for (const n of names) {
       const target = this.target[n] ?? 0;
       cur[n] = (cur[n] ?? 0) + (target - (cur[n] ?? 0)) * k;
       if (Math.abs(cur[n]) < 0.001 && target === 0) { delete cur[n]; continue; }
-      w[n] = clamp01((w[n] ?? 0) + cur[n]);
+      // NERV: `lips`: how much of a feeling reaches the mouth. Talking and smiling at once pulls it two ways.
+      w[n] = clamp01((w[n] ?? 0) + cur[n] * (/^mouth|^jaw/.test(n) ? lips : 1));
     }
   }
 }

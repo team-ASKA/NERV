@@ -1,10 +1,11 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { ConfirmProvider, ToastProvider } from './components/ui';
 import { Shell } from './components/Shell';
 import { AdminOnly, Home, Learner, SignedIn, StaffOnly } from './components/guards';
 import { Loading } from './components/parts';
 import { fetchAhead, page } from './lib/page';
+import { dress } from './lib/theme';
 import { SessionProvider, useSession } from './session/SessionContext';
 
 const Landing = page(() => import('./pages/Landing'));
@@ -80,6 +81,7 @@ function Moves() {
   const { pathname } = useLocation();
   const how = useNavigationType();
   const last = useRef(pathname);
+  useLayoutEffect(() => dress(pathname), [pathname]);
   useEffect(() => {
     if (last.current === pathname) return;
     last.current = pathname;

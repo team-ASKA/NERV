@@ -58,15 +58,16 @@ export type FromServer =
   | { t: 'round'; round: Round; title: string; elapsedMs: number; limitMs: number; questions: number; at: number; listening: boolean; got: number | null; /** Whose question is open, or who will ask the first. */ by: Panelist }
   /** A new utterance. `reply` means it answers the student, so if they were not finished they may take the floor back. */
   | { t: 'say'; id: number; kind: SayKind; reply: boolean }
-  | { t: 'text'; id: number; text: string }
+  /** `ask`: this is the question. Whatever came before it was about the last answer. */
+  | { t: 'text'; id: number; text: string; ask?: true }
   /** No recording for these words: the browser reads them with its own voice, at this pace. */
   | { t: 'voiceless'; id: number; text: string; pace?: number; by?: Panelist }
   /** From here on in this utterance somebody else at the table is speaking. Comes in order with the sound. */
-  | { t: 'by'; id: number; by: Panelist }
+  | { t: 'by'; id: number; by: Panelist; /** What is said about the last answer is over. */ opens?: true }
   /** Nothing more is coming for this utterance. */
   | { t: 'end'; id: number }
   /** The question is on the record. */
-  | { t: 'asked'; id: number; turnId: string; text: string; at: number; followUp: boolean; purpose?: Purpose; by: Panelist }
+  | { t: 'asked'; id: number; turnId: string; text: string; /** The part of it that is about the answer before. */ remark: string; at: number; followUp: boolean; purpose?: Purpose; by: Panelist }
   /** The student was not finished: drop the rest of this utterance and listen. */
   | { t: 'stop'; id: number }
   /** It was only a cough: carry on. */

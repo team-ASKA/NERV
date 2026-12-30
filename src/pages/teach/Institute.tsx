@@ -110,7 +110,7 @@ function FairPlaySetting({ d, answer }: { d: TeachOverview; answer: Answer<Teach
             <legend className="sr-only">What is checked during an interview</legend>
             {FAIR_PLAY.map((l) => (
               <label key={l} className="flex cursor-pointer gap-3 rounded-lg px-3 py-2.5 hover:bg-white/[0.04]">
-                <input type="radio" name="fair-play" value={l} checked={level === l} onChange={() => setLevel(l)} className="mt-1 h-4 w-4 shrink-0 accent-white" />
+                <input type="radio" name="fair-play" value={l} checked={level === l} onChange={() => setLevel(l)} className="mt-1 h-4 w-4 shrink-0 accent-accent" />
                 <span><span className="block text-[15px]">{LEVEL[l].label}</span><span className="block text-[13px] leading-[1.5] text-calm">{LEVEL[l].note}</span></span>
               </label>
             ))}

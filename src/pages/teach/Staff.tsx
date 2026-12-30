@@ -98,9 +98,9 @@ function PersonForm({ person, batches, onClose, onSaved }: { person: StaffLine |
         {form.role === 'teacher' && (
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-white/90">Which students they see</legend>
-            <label className="flex items-center gap-2.5 py-1 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-white" checked={every} onChange={(e) => setEvery(e.target.checked)} />Every batch, also new ones</label>
+            <label className="flex items-center gap-2.5 py-1 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-accent" checked={every} onChange={(e) => setEvery(e.target.checked)} />Every batch, also new ones</label>
             {!every && batches.filter((b) => !b.archived).map((b) => (
-              <label key={b.id} className="flex items-center gap-2.5 py-1 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-white" checked={ids.has(b.id)} onChange={() => setIds((p) => { const n = new Set(p); if (!n.delete(b.id)) n.add(b.id); return n; })} />{b.name}</label>
+              <label key={b.id} className="flex items-center gap-2.5 py-1 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-accent" checked={ids.has(b.id)} onChange={() => setIds((p) => { const n = new Set(p); if (!n.delete(b.id)) n.add(b.id); return n; })} />{b.name}</label>
             ))}
           </fieldset>
         )}

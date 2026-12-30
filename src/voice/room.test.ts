@@ -31,7 +31,7 @@ beforeEach(async () => {
 
 /** Plays as fast as it is told to, and remembers what it was asked to do. */
 class Speaker implements Voice {
-  on = { first: (_id: number, _at: number): void => undefined, played: (_id: number): void => undefined, by: (_id: number, _by: Panelist): void => undefined };
+  on = { first: (_id: number, _at: number): void => undefined, played: (_id: number): void => undefined, by: (_id: number, _by: Panelist, _opens: boolean): void => undefined };
   log: string[] = [];
   /** How long each utterance takes to play. */
   lasts = 5;
@@ -52,8 +52,8 @@ class Speaker implements Voice {
   say() {
     this.go();
   }
-  mark(id: number, by: Panelist) {
-    if (id === this.id) this.on.by(id, by);
+  mark(id: number, by: Panelist, opens = false) {
+    if (id === this.id) this.on.by(id, by, opens);
   }
   private go() {
     if (this.sounding || this.held) return;
@@ -159,9 +159,12 @@ describe('a round on the page', () => {
     expect(room.view.hearing).toBe('');
     // The words appear when they are heard, not before.
     await until(() => room.view.floor === 'them');
-    expect(room.view.saying?.text).toMatch(/^Good\./);
+    expect(room.view.saying?.remark).toBe('Good.');
     await until(() => room.view.at === 2 && room.view.floor === 'you');
-    expect(room.view.question).toMatch(/^Good\. \S/);
+    // What was said about the last answer, and what is asked now, never run into one another.
+    expect(room.view.remark).toBe('Good.');
+    expect(room.view.question).not.toMatch(/Good\.|Let me ask you something else/);
+    expect(room.view.turns[2]!.text).toBe(`Good. Let me ask you something else. ${room.view.question}`);
     expect(voice.log).toEqual(['begin 1', 'begin 2']);
     // The time from their last word to the first sound went on the record.
     const t = await w.db.one<{ timing: { gap: number } }>(sql`select timing from interview_turns where id = ${room.view.turns[2]!.id}`);
@@ -209,7 +212,7 @@ describe('a round on the page', () => {
     const { room, voice, until } = await enter();
     await until(() => room.view.floor === 'you');
     await wait(30);
-    const question = room.view.question;
+    const question = room.view.turns[0]!.text;
     w.speech.heard.push('Because the upthrust from the water', 'equals the weight of the ship, so it stays afloat.');
     speak(room, 20);
     await until(() => room.view.hearing !== '');
@@ -306,7 +309,7 @@ describe('a round on the page', () => {
     expect(room.view.turns).toHaveLength(1);
     await until(() => room.view.at === 2);
     expect(w.speech.arrived).toEqual([20, 20]);
-    expect(room.view.turns.map((t) => t.text)).toEqual([expect.any(String), DONE, room.view.question]);
+    expect(room.view.turns.map((t) => t.text)).toEqual([expect.any(String), DONE, expect.stringContaining(room.view.question)]);
     const kept = await w.db.many<{ id: string; text: string }>(sql`select id, text from interview_turns where interview_id = ${id} order by seq`);
     expect(kept).toEqual(room.view.turns.map((t) => ({ id: t.id, text: t.text })));
   });
@@ -398,7 +401,7 @@ describe('a round on the page', () => {
       { t: 'signs', tone, face: { looks: 2, parts: expect.arrayContaining([0.4]) } },
       { t: 'signs', tone: null, face: { looks: 1, parts: expect.arrayContaining([0.6]) } },
     ]);
-    expect(room.view).toMatchObject({ mood: { kind: 'keen' }, answered: true, purpose: 'deeper', followUp: true, question: 'I like that. And in salt water?' });
+    expect(room.view).toMatchObject({ mood: { kind: 'keen' }, answered: true, purpose: 'deeper', followUp: true, remark: 'I like that.', question: 'And in salt water?' });
     // Something new to go by: the interviewer has not reacted to it yet.
     await until(() => room.view.floor === 'you');
     w.model.says = '[N] Good.';

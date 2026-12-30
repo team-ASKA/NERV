@@ -17,6 +17,7 @@ const world = vi.hoisted(() => ({
   ears: ['good'] as Mood[],
   /** Polly will not do these. */
   silent: [] as string[],
+  slow: [] as string[],
   stiff: false,
   said: [] as Array<{ words: string; voice: string }>,
   /** Bytes that each stream was sent. */
@@ -35,7 +36,7 @@ vi.mock('../ai/aws.js', async (original) => {
         world.said.push({ words, voice: voice.name });
         await new Promise((r) => setTimeout(r, 5));
         signal.throwIfAborted();
-        if (world.voice === 'hangs') await aborted(signal);
+        if (world.voice === 'hangs' || world.slow.includes(voice.name)) await aborted(signal);
         if (world.voice === 'refused') throw fail('AccessDeniedException');
         if (world.voice === 'full') throw fail('ThrottlingException');
         if (world.voice === 'broken' || world.silent.includes(voice.name) || (world.stiff && words.includes('prosody'))) throw fail('ServiceFailureException');
@@ -68,7 +69,7 @@ vi.mock('../ai/aws.js', async (original) => {
 
 const usual = { ...PATIENCE };
 beforeEach(() => {
-  Object.assign(world, { voice: 'good', ears: ['good'], silent: [], stiff: false, said: [], heard: [], stopped: 0 });
+  Object.assign(world, { voice: 'good', ears: ['good'], silent: [], slow: [], stiff: false, said: [], heard: [], stopped: 0 });
   Object.assign(PATIENCE, { firstSound: 60, nextSound: 60, lastWords: 60, again: 60, account: 150, service: 150, manner: 120, person: 200 });
 });
 afterAll(() => Object.assign(PATIENCE, usual));
@@ -134,6 +135,21 @@ describe('speaking', () => {
     expect(a.told).toEqual([expect.stringMatching(/"Arjun:generative".*POLLY_VOICE_CAPTAIN/)]);
     // Recordings made meanwhile are not taken for those of the captain.
     expect(a.speech.voiceId('captain')).toBe(a.speech.voiceId('hr'));
+  });
+
+  it('forgives a voice that was slow once, and not twice in a row', async () => {
+    const a = open();
+    world.slow = ['Arjun'];
+    expect(await a.say(undefined, 'captain')).toBe(WHOLE);
+    expect(a.speech.voiceId('captain')).not.toBe(a.speech.voiceId('hr'));
+    world.slow = [];
+    await a.say(undefined, 'captain');
+    world.slow = ['Arjun'];
+    await a.say(undefined, 'captain');
+    expect(a.told).toEqual([]);
+    await a.say(undefined, 'captain');
+    expect(a.speech.voiceId('captain')).toBe(a.speech.voiceId('hr'));
+    expect(a.told).toHaveLength(1);
   });
 
   it('counts a remark that was cut off, and makes nothing for somebody who has gone', async () => {

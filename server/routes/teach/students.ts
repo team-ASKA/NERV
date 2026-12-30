@@ -386,6 +386,16 @@ export function studentRoutes(app: App, s: Services): void {
     return { done, failed };
   });
 
+  /** Asked for every few seconds by every open staff page, so it is one small query. */
+  app.get('/teach/devices', { config: { gate: 'staff', limit: 'staffRead' }, schema: { querystring: InstituteQuery } }, async (req): Promise<{ waiting: V.WaitingDevice[] }> => {
+    const scope = await scopeOf(db, req);
+    return {
+      waiting: await db.many<V.WaitingDevice>(sql`select d.id, m.id as "studentId", m.name, b.name as batch, d.label, d.created_at as at from devices d
+        join members m on m.user_id = d.user_id and m.role = 'student' and m.status = 'active' left join batches b on b.id = m.batch_id
+        where d.status = 'pending' and ${inScope(scope)} order by d.last_seen_at desc nulls last, d.created_at desc limit 20`),
+    };
+  });
+
   app.post('/teach/students/:id/devices/:deviceId/:action', {
     config: write,
     schema: { params: Type.Object({ id: Uuid, deviceId: Uuid, action: Type.Union([Type.Literal('approve'), Type.Literal('remove')]) }), querystring: InstituteQuery },

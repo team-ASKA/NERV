@@ -3,11 +3,13 @@
 import { Type } from 'typebox';
 import { who, type Caller } from '../access.js';
 import { sql, type Db } from '../db/index.js';
-import { ApiError, notFound } from '../errors.js';
+import { ApiError, invalid, notFound } from '../errors.js';
 import { openAssignments, settleAssignments, type AssignmentRow } from '../learning/assignments.js';
 import { allowance, courseIdOf, doneThisWeek, doneRounds, liveInterview, publicPlan, weekOf } from '../learning/interviews.js';
 import { needsCet, topicTallies } from '../learning/cet.js';
 import { PRACTICE_EVERY, ideaView, loadIdeas, loadMind, mindView, think, unread } from '../learning/mind.js';
+import { beginCoach, coachView, loadCoach, readyCoach, replyToCoach } from '../learning/coach.js';
+import { block } from '../lib/contact.js';
 import { BUILDS_ON } from '../../shared/graph.js';
 import { loadForm } from '../learning/form.js';
 import { indiaDayStart } from '../lib/time.js';
@@ -19,7 +21,7 @@ import {
 } from '../../shared/learning.js';
 import { AREAS } from '../../shared/rounds.js';
 import { courseById } from '../../shared/syllabus.js';
-import { IdParams, Text } from './schemas.js';
+import { IdParams, Maybe, Text, Uuid } from './schemas.js';
 import type * as V from '../../shared/views.js';
 
 export const TopicParams = Type.Object({ topicId: Text(80, 3) });
@@ -158,19 +160,22 @@ export function learnRoutes(app: App, s: Services): void {
   app.get('/learn/map', { config: learner }, async (req): Promise<V.KnowledgeView> => {
     const c = who(req);
     const uid = c.user.id;
-    const [mastery, ideas, mind, reads, waiting, job] = await Promise.all([
+    const [mastery, ideas, mind, reads, waiting, job, open] = await Promise.all([
       loadMastery(db, uid), loadIdeas(db, uid), loadMind(db, uid),
       db.many<{ topic_id: string }>(sql`select topic_id from lesson_reads where user_id = ${uid}`),
       unread(db, uid),
       db.one<{ status: string }>(sql`select status from jobs where kind = 'mind' and key = ${uid}`),
+      db.one<{ id: string; topicId: string; idea: string }>(sql`select id, topic_id as "topicId", idea from coach_sessions where user_id = ${uid} and done_at is null and updated_at > now() - interval '12 hours' order by updated_at desc limit 1`),
     ]);
     let thinking = job?.status === 'queued' || job?.status === 'running';
     // Answers from before there was a map, or from a time when the model was away.
-    if (!thinking && waiting >= PRACTICE_EVERY && s.model.ready && job?.status !== 'failed') {
+    if (!thinking && (waiting >= PRACTICE_EVERY || mind?.stale) && s.model.ready && job?.status !== 'failed') {
       await think(db, uid);
       s.jobs.kick();
       thinking = true;
     }
+    // The first word of the coach should not wait for a library.
+    void readyCoach().catch(() => undefined);
     const read = new Set(reads.map((r) => r.topic_id));
     const theme = new Set(COURSE_WEEKS.find((w) => w.week === weekOf(c))?.topics ?? []);
     const own = courseTopics(courseIdOf(c));
@@ -185,8 +190,31 @@ export function learnRoutes(app: App, s: Services): void {
       }),
       links: BUILDS_ON.filter(([a, b]) => mine.has(a) && mine.has(b)).map(([a, b]) => [a, b]),
       ideas: ideas.filter((i) => !i.dismissed && mine.has(i.topic_id)).map(ideaView),
-      mind: mindView(mind), thinking, unread: waiting,
+      mind: mindView(mind), thinking, unread: waiting, open: open && mine.has(open.topicId) ? open : null,
     };
+  });
+
+  /** The coach: a few minutes on one idea. */
+  const payer = (c: Caller) => ({ userId: c.user.id, instituteId: c.member?.institute_id ?? null });
+  app.post('/learn/coach', {
+    config: { gate: 'learner', limit: 'coach' }, schema: { body: Type.Object({ topicId: Text(80, 3), ideaId: Maybe(Uuid), mode: Type.Union([Type.Literal('teach'), Type.Literal('test')]) }) },
+  }, async (req): Promise<V.CoachView> => {
+    const c = who(req);
+    const { topicId, ideaId, mode } = req.body;
+    return coachView(await beginCoach(s, payer(c), { topicId: ownTopic(c, topicId).id, ideaId, mode }), await loadIdeas(db, c.user.id));
+  });
+  app.get('/learn/coach/:id', { config: learner, schema: { params: IdParams } }, async (req): Promise<V.CoachView> => {
+    const { id: uid } = who(req).user;
+    return coachView(await loadCoach(db, uid, req.params.id), await loadIdeas(db, uid));
+  });
+  app.post('/learn/coach/:id', {
+    config: { gate: 'learner', limit: 'coach' }, schema: { params: IdParams, body: Type.Object({ at: Type.Integer({ minimum: 1, maximum: 60 }), said: Text(4_000, 1) }) },
+  }, async (req): Promise<V.CoachView> => {
+    const c = who(req);
+    const said = block(req.body.said, 2_000);
+    if (!said) throw invalid('Say or type an answer first.', 'said');
+    const row = await replyToCoach(s, payer(c), req.params.id, req.body.at, said);
+    return coachView(row, await loadIdeas(db, c.user.id));
   });
 
   /** "This is not right." It is not used any more, and does not come back. */

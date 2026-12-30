@@ -6,7 +6,7 @@ The picture behind it: a studio after hours, with the stage lamp on and the hous
 
 ## Rules
 
-1. **One lit thing on a page.** The class `.stage` carries the single next step, or the answer to the page's question. Everything else is ruled rows on the dark ground. Never a grid of equal cards.
+1. **One lit thing on a page.** The class `.stage` carries the single next step, or the answer to the page's question. Everything else is ruled rows on the plain ground. Never a grid of equal cards.
 2. **White is the only signal.** It marks the main action and what is active. Colour appears only as status: green, amber and red, always with a word beside it.
 3. **Weight and space do the work.** No glow, no gradients apart from the light on the stage, no decoration.
 4. **It settles once and then stays still.** Nothing moves for its own sake, and with reduced motion everything simply appears.
@@ -46,7 +46,9 @@ It is one ride through a city at night, driven by the scroll bar. Everything beh
 ## Shape of the pages
 
 - **Student:** greeting, the stage with today's plan (the next step is the lit one; on the first day three first steps instead), then rows: work from the teacher, what is worth another look, the course, recent reports. A bar with five places at the bottom of a phone (Home, Interviews, Training, Written test, More), a row of links on a laptop.
-- **Training ground:** the coach's words on the stage, then the map. Colour on the map is status only, with its words below. Everything in the picture is also in the list and the panel, and the arrow keys go from topic to topic.
+- **Light and dark:** light is the usual look inside, and the sun or moon at the top right changes it (also in Settings). The front page is always dark. Every colour is a variable in `src/index.css` (`:root` dark, `:root.light` light): `white` means ink and `black` means paper, so never write a hex colour in a page. What lies on a video or a photograph goes in `.on-dark`.
+- **Interview room:** what is said about the last answer stands alone first, in a quiet box named "About your last answer". Then the question comes, large, with its own label. The two are never shown as one text.
+- **Training ground:** a sea chart. Three islands are the three parts of the course, a dot is a topic, the small lights around it are single ideas, and the dashed line is today's route. The panel beside it (below it on a phone) holds the route, then a topic, then the coach. Colour on the map is status only, with its words below. Everything in the picture is also in the list and the panel, and the arrow keys go from topic to topic.
 - **Interview:** the interviewer fills the screen, the question stands at the bottom, and the student's own words appear as they are heard. No score and no hint of one while talking. Near the question stands how the student comes across: a word, why, and three thin bars, because the interviewer goes by it. All of it is white like everything else, never red or green, and it can be hidden.
 - **A company's room:** three people, the one who speaks has a white border, and the one who asked keeps a soft one while the student answers.
 - **Written test:** one question at a time, the clock, and a sheet of all numbers. No right or wrong before the end, except in practice.

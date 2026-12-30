@@ -1,7 +1,7 @@
 /** One round, while it is happening. */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { Captions, CaptionsOff, Keyboard, Mic, PhoneOff, RotateCcw, Video, VideoOff } from 'lucide-react';
-import type { Purpose } from '../../../shared/plannedTurn';
+import { askOf, type Purpose } from '../../../shared/plannedTurn';
 import type { Round } from '../../../shared/rounds';
 import type { Faces } from '../../avatar/useFaces';
 import { cn } from '../../lib/cn';
@@ -116,8 +116,13 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
 
   const used = v.since === null ? 0 : Math.max(0, now - v.since);
   const left = v.limitMs - used;
-  const saying = v.saying && (v.saying.kind === 'question' || v.saying.kind === 'closing') ? v.saying.text : null;
-  const question = saying || v.question;
+  const saying = v.saying && (v.saying.kind === 'question' || v.saying.kind === 'closing') ? v.saying : null;
+  const { question, remark } = saying ? { question: saying.text, remark: saying.remark } : v;
+  // First what they have to say about the last answer, alone. Then the question, and that stays small above it.
+  const remarking = saying !== null && !saying.asking && remark !== '';
+  // The welcome is not about any answer, also once they have begun to speak.
+  const greeting = v.turns.every((t) => t.role === 'interviewer') || v.turns.find((t) => t.role === 'interviewer')?.remark === remark;
+  const label = saying?.kind === 'closing' ? '' : v.followUp && !saying ? STAYED[v.purpose ?? 'probe'] : saying && !saying.asking ? '' : remark && !greeting && !v.followUp ? 'Next question' : 'Question';
   const answered = [...v.turns].reverse().find((t) => t.role === 'candidate');
   // Between their last word and the next question, what they said stays in view.
   const words = v.hearing || (v.floor === 'nobody' && v.turns[v.turns.length - 1]?.role === 'candidate' ? answered?.text ?? '' : '');
@@ -154,7 +159,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
       </header>
 
       <main className="mx-auto grid w-full max-w-[1240px] flex-1 content-start gap-5 px-4 pb-32 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:content-center lg:gap-10 lg:pb-6">
-        <div className="relative lg:self-center">
+        <div className="on-dark relative lg:self-center">
           <Table people={people} faces={faces} moment={v} />
           <p className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg bg-black/70 px-3 py-1.5 text-[14px] font-medium text-white" role="status">
             <span className={cn('h-2 w-2 rounded-full', v.state === 'away' || v.state === 'opening' ? 'animate-pulse bg-warning' : v.floor === 'you' ? 'bg-success' : 'bg-white/60')} aria-hidden />
@@ -167,11 +172,20 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
         </div>
 
         <div className="room-words flex min-h-0 flex-col lg:max-h-full lg:self-center">
-          <div aria-live="polite" className="min-h-[4.5rem]">
-            {v.followUp && !saying && shown && <p className="mb-1.5 text-[13px] text-calm">{STAYED[v.purpose ?? 'probe']}</p>}
-            {shown
-              ? <p className={cn('font-montserrat font-bold leading-[1.28] tracking-[-0.015em] text-white', question.length > 170 ? 'text-[19px] sm:text-[21px]' : 'text-[22px] sm:text-[26px]')}>{question || (v.state === 'opening' ? 'One moment.' : '')}</p>
-              : <p className="text-[15px] leading-[1.5] text-calm">Words are hidden. Listen, as you will on the day.</p>}
+          <div aria-live="polite" className="min-h-[7.5rem]">
+            {!shown && <p className="text-[15px] leading-[1.5] text-calm">Words are hidden. Listen, as you will on the day.</p>}
+            {shown && remark && (
+              <div className={cn('rounded-[12px] border-l-[3px] px-3.5 py-2.5 transition-colors duration-300', remarking ? 'border-white/70 bg-white/[0.08]' : 'border-white/25 bg-white/[0.04]')}>
+                {!greeting && <p className="text-[12px] font-semibold text-calm">About your last answer</p>}
+                <p className={cn('leading-[1.5] transition-colors duration-300', remarking ? 'text-[17px] text-white' : 'text-[14px] text-calm')}>{remark}</p>
+              </div>
+            )}
+            {shown && !remarking && (question || v.state === 'opening') && (
+              <div key={question} className={cn('room-question', remark && 'mt-4')}>
+                {label && question && <p className="mb-1.5 inline-block rounded-full bg-white px-2.5 py-0.5 text-[12px] font-bold text-black">{label}</p>}
+                <p className={cn('font-montserrat font-bold leading-[1.28] tracking-[-0.015em] text-white', question.length > 170 ? 'text-[19px] sm:text-[21px]' : 'text-[22px] sm:text-[26px]')}>{question || 'One moment.'}</p>
+              </div>
+            )}
           </div>
 
           {typing ? (
@@ -211,7 +225,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
             <details className="mt-5 text-[14px]">
               <summary className="w-fit cursor-pointer list-none rounded text-calm underline-offset-4 hover:text-white hover:underline">Earlier in this round</summary>
               <ol className="mt-3 max-h-[26dvh] space-y-2.5 overflow-y-auto pr-2 leading-[1.5]">
-                {v.turns.slice(0, -1).map((t) => <li key={t.id} className={t.role === 'interviewer' ? 'text-white' : 'border-l-2 border-white/15 pl-3 text-calm'}>{t.text}</li>)}
+                {v.turns.slice(0, -1).map((t) => <li key={t.id} className={t.role === 'interviewer' ? 'text-white' : 'border-l-2 border-white/15 pl-3 text-calm'}>{t.remark && <span className="block text-calm">{t.remark}</span>}{t.remark ? askOf(t.text, t.remark) : t.text}</li>)}
               </ol>
             </details>
           )}
@@ -231,7 +245,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
       </footer>
 
       {gear.paused && (
-        <button type="button" onClick={gear.resume} className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6 text-center text-[19px] font-semibold text-white">Sound is paused. Tap anywhere to carry on.</button>
+        <button type="button" onClick={gear.resume} className="on-dark fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6 text-center text-[19px] font-semibold text-white">Sound is paused. Tap anywhere to carry on.</button>
       )}
     </div>
   );

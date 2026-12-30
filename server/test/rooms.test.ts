@@ -54,7 +54,7 @@ describe('a company room', () => {
     // Weak on the third and the fifth.
     const { asked, next } = await line.typeRound('panel', (n) => (n === 3 || n === 5 ? THIN : LONG_ANSWER));
     expect(next).toBeNull();
-    const back = asked.filter((t) => /come back to one|One more from earlier/.test(t));
+    const back = asked.filter((t) => /another go at (?:one|it)\b/.test(t));
     expect(back).toHaveLength(2);
     expect(asked.length).toBe(12);
     const slots = (await w.db.one<{ slots: Array<{ question: string; by: 'captain' | 'chief' | 'hr'; personal?: boolean }> }>(sql`select plan->'rounds'->'panel'->'slots' as slots from interviews where id = ${id}`))!.slots;
@@ -66,7 +66,7 @@ describe('a company room', () => {
     // Each question is in the voice of whoever asks it, and Aria opens and closes.
     // A question of their own is spoken as it is made, a sentence at a time.
     slots.forEach((s) => expect(w.speech.speakers[w.speech.spoken.findIndex((t) => s.question.startsWith(t))], s.question).toBe(s.by));
-    expect(asked[0]).toContain(`With me are ${PANEL.captain.name} and ${PANEL.chief.name}`);
+    expect(asked[0]).toContain(`with me are ${PANEL.captain.name} and ${PANEL.chief.name}`);
     const said = line.got.flatMap((m) => (m.t === 'by' ? [m.by] : []));
     expect(new Set(said)).toEqual(new Set(['captain', 'chief', 'hr']));
     // Whoever asked reacts, so the model is that person at that moment.
@@ -100,15 +100,19 @@ describe('a company room', () => {
     line.send({ t: 'start', round: 'panel', typed: true });
     const first = await line.until('asked');
     expect(first.by).toBe('hr');
-    const slots = (await w.db.one<{ slots: Array<{ by: string }> }>(sql`select plan->'rounds'->'panel'->'slots' as slots from interviews where id = ${id}`))!.slots;
+    const slots = (await w.db.one<{ slots: Array<{ by: string; question: string }> }>(sql`select plan->'rounds'->'panel'->'slots' as slots from interviews where id = ${id}`))!.slots;
     const change = slots.findIndex((s, i) => i > 0 && s.by !== slots[i - 1]!.by);
     for (let n = 1; n <= change; n++) {
       const from = line.got.length;
       line.send({ t: 'type', id: uuid(), text: LONG_ANSWER });
       const asked = await line.until('asked', (m) => m.at === n + 1, from);
       expect(asked.by).toBe(slots[n]!.by);
-      const by = line.got.slice(from).flatMap((m) => (m.t === 'by' && m.id === asked.id ? [m.by] : []));
-      expect(by).toEqual([...new Set([slots[n - 1]!.by, slots[n]!.by])]);
+      const by = line.got.slice(from).flatMap((m) => (m.t === 'by' && m.id === asked.id ? [m] : []));
+      expect([...new Set(by.map((m) => m.by))]).toEqual([...new Set([slots[n - 1]!.by, slots[n]!.by])]);
+      // Where the remark on the last answer ends and the next question begins.
+      expect(by.filter((m) => m.opens)).toEqual([expect.objectContaining({ by: slots[n]!.by })]);
+      expect(asked.remark).toBe('Good.');
+      expect(line.got.slice(from).flatMap((m) => (m.t === 'text' && m.ask ? [m.text.trim()] : []))).toEqual([slots[n]!.question]);
     }
   });
 
@@ -222,7 +226,7 @@ describe('a second try', () => {
     const { asked } = await line.typeRound('panel', () => 'Now I know: the water it pushes away weighs as much as the ship, so it floats.');
     line.close();
     await w.work();
-    expect(asked[0]).toMatch(/^Welcome back\./);
+    expect(asked[0]).toMatch(/^Hello again/);
     // The unsafe one first, then the weakest.
     const order = [5, 1, 3].map((n) => before.answers[n].question);
     expect(asked.map((t, i) => t.endsWith(order[i]))).toEqual([true, true, true]);

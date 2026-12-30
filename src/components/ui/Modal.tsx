@@ -78,7 +78,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center p-3 sm:items-center sm:p-4">
-      <div className="absolute inset-0 animate-fade-in bg-black/75" onClick={closeOnBackdrop ? onClose : undefined} />
+      <div className="absolute inset-0 animate-fade-in bg-[#0B0820]/70" onClick={closeOnBackdrop ? onClose : undefined} />
       <div
         ref={panel}
         tabIndex={-1}

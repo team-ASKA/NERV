@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ReplyReader, nextMove, plannedSystemPrompt, plannedUserPrompt, type NextMove, type Purpose, type StoredTurn } from './plannedTurn';
+import { ReplyReader, nextMove, plannedSystemPrompt, plannedUserPrompt, type NextMove, type Purpose, type StoredTurn, askOf, remarkOf } from './plannedTurn';
 import type { PlanSlot } from './learning';
 import { MOODS, type Mood, type MoodKind } from './mood';
 
@@ -211,4 +211,17 @@ it('never shows the model the next question or its key', () => {
   expect(text).toContain('Key 0');
   expect(text).not.toContain('Question 1?');
   expect(text).not.toContain('Key 1');
+});
+
+describe('a remark and what is asked', () => {
+  const both = (text: string, question?: string) => {
+    const remark = remarkOf(text, question);
+    return [remark, askOf(text, remark)];
+  };
+  it('come apart, however many sentences the question has', () => {
+    expect(both('A newton is a force. Right, next question. You see smoke. What do you do?', 'You see smoke. What do you do?')).toEqual(['A newton is a force.', 'You see smoke. What do you do?']);
+    expect(both('How does a ship turn?', 'How does a ship turn?')).toEqual(['', 'How does a ship turn?']);
+    expect(both('It is 12.5 metres. Why so deep?')).toEqual(['It is 12.5 metres.', 'Why so deep?']);
+    expect(both('Why?')).toEqual(['', 'Why?']);
+  });
 });

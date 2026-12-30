@@ -9,14 +9,19 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Outcome, Piece } from '../learning/turns.js';
 import type { Payer } from '../lib/usage.js';
+import { AdpcmEncoder } from '../../shared/adpcm.js';
 import type { Manner } from '../../shared/mood.js';
 import type { Panelist } from '../../shared/panel.js';
 import { Packer, withoutLead, type Clips } from './clips.js';
 import { SPEAK_RATE, type Speech } from './speech.js';
 
 /** `by` comes before the first words and the first sound of somebody else at the table. */
-export type Bit = { text: string } | { packet: Uint8Array } | { voiceless: string; pace?: number; by?: Panelist } | { by: Panelist };
+export type Bit = { text: string; ask?: true } | { packet: Uint8Array } | { voiceless: string; pace?: number; by?: Panelist } | { by: Panelist; opens?: true };
 export type Words = (signal: AbortSignal) => AsyncGenerator<Piece, Outcome>;
+
+/** Between the remark on the last answer and the next question. */
+const BREATH_MS = 550;
+const silence = (ms: number): Uint8Array[] => Array.from({ length: Math.round(ms / 50) }, () => new AdpcmEncoder().encode(new Int16Array(SPEAK_RATE / 20)));
 
 /** A sentence that is certainly complete: its full stop is followed by a space. */
 const SENTENCE = /^[\s\S]*?[.!?]["')]?(?=\s)/;
@@ -75,10 +80,10 @@ export class Reply {
       }
     })();
     let who: Panelist = 'hr';
-    const add = (raw: string, fixed: boolean) => {
+    const add = (raw: string, fixed: boolean, opens = false) => {
       const text = raw.trim();
       if (!text) return;
-      lines.push({ text, fixed, by: who });
+      lines.push({ text, fixed, by: who, ...(opens ? { opens } : {}) });
       wake();
     };
     let outcome: Outcome;
@@ -97,11 +102,11 @@ export class Reply {
           open = '';
           who = r.value.by ?? 'hr';
         }
-        this.emit({ text: r.value.text });
-        if (r.value.fixed) {
+        this.emit({ text: r.value.text, ...(r.value.ask ? { ask: true } : {}) });
+        if (r.value.fixed || r.value.opens) {
           add(open, false);
           open = '';
-          add(r.value.text, true);
+          add(r.value.text, r.value.fixed, r.value.opens);
           continue;
         }
         open += r.value.text;
@@ -126,9 +131,10 @@ export class Reply {
     const signal = this.abort.signal;
     if (signal.aborted) return;
     const by = l.by ?? 'hr';
-    if (by !== this.voice) {
+    if (l.opens && this.sounding) for (const packet of silence(BREATH_MS)) this.emit({ packet });
+    if (by !== this.voice || l.opens) {
       this.voice = by;
-      this.emit({ by });
+      this.emit({ by, ...(l.opens ? { opens: true } : {}) });
     }
     let any = false;
     try {

@@ -102,7 +102,7 @@ export function Meter({ percent, label, className }: { percent: number | null; l
   return (
     <div className={cn('flex items-center gap-3', className)}>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0} aria-valuetext={percent === null ? 'Not marked' : `${percent}%`}>
-        <div className="h-full rounded-full bg-white" style={{ width: `${percent ?? 0}%` }} />
+        <div className="h-full rounded-full bg-accent" style={{ width: `${percent ?? 0}%` }} />
       </div>
       <span className="tnum w-12 shrink-0 text-right text-[14px] font-semibold text-white">{percent === null ? 'n/a' : `${percent}%`}</span>
     </div>

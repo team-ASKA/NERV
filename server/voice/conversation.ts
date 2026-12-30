@@ -26,7 +26,7 @@ import { minutesOf } from '../../shared/learning.js';
 import type { Panelist } from '../../shared/panel.js';
 import { Rhythm, isEcho, isNod, isRepeatRequest, patience, sameAnswer } from '../../shared/listening.js';
 import { MoodReader, extraPatience, mannerFor, type Manner, type Stretch } from '../../shared/mood.js';
-import { COMING_BACK, type NextMove, type StoredTurn } from '../../shared/plannedTurn.js';
+import { BRIDGES, COMING_BACK, type NextMove, type StoredTurn } from '../../shared/plannedTurn.js';
 import { CLOSE, YIELD_MS, type FromBrowser, type FromServer, type SayKind } from '../../shared/voice.js';
 import type { Seen } from '../../shared/watch.js';
 import { saveSound } from '../learning/sound.js';
@@ -50,8 +50,8 @@ export interface Deps {
   log: FastifyBaseLogger;
 }
 
-const END_ROUND = 'Thank you. That is the end of this round.';
-const END_INTERVIEW = 'Thank you. That is the end of the interview. Your report will be ready in a moment.';
+const END_ROUND = 'Thank you, I enjoyed that. That is the end of this round.';
+const END_INTERVIEW = 'And that is it, well done for staying with it. It was good to talk to you. Your report will be ready in a moment.';
 const NUDGE = 'Take your time. If you are not sure, tell me what you do know.';
 const FILLERS = ['Okay.', 'All right.', 'I see.'];
 /** What anybody at the table may say at any time. */
@@ -228,6 +228,7 @@ export class Conversation {
     const { people } = st;
     void this.d.clips.prepare([
       ...people.flatMap((by) => STOCK_LINES.map((text) => ({ text, by }))),
+      ...people.flatMap((by) => BRIDGES.map((text) => ({ text, by }))),
       { text: st.nextRound ? END_ROUND : END_INTERVIEW, by: this.host },
       ...(st.spec.returns ? people.flatMap((by) => COMING_BACK.map((text) => ({ text, by }))) : []),
     ]).catch((err: Error) => this.d.log.warn({ err }, 'stock lines not recorded'));
@@ -702,7 +703,7 @@ export class Conversation {
       if (this.answered) this.learn(this.answered.text);
       this.answerId = randomUUID();
       this.reopened = false;
-      this.wire.send({ t: 'asked', id: s.id, turnId: turn.turnId, text: turn.text, at: (turn.slot ?? 0) + 1, followUp: turn.kind === 'followup', ...(turn.purpose ? { purpose: turn.purpose } : {}), by: st.speaker });
+      this.wire.send({ t: 'asked', id: s.id, turnId: turn.turnId, text: turn.text, remark: st.remark(turn), at: (turn.slot ?? 0) + 1, followUp: turn.kind === 'followup', ...(turn.purpose ? { purpose: turn.purpose } : {}), by: st.speaker });
       void saveRound(this.d.db, st, 'active', this.elapsed(), null, this.watched).catch((err: Error) => this.d.log.warn({ err }, 'round time not saved'));
       this.settle(s);
     });
@@ -725,8 +726,8 @@ export class Conversation {
     this.listening = false;
     this.interrupted = this.words() !== '';
     const slot = this.st!.spec.slots[last.slot ?? 0];
-    this.say(kind, false, this.compose(line(this.question(), (last.kind === 'main' || last.purpose === 'return') && !slot?.personal, this.st!.speaker)), async (s) => {
-      this.wire.send({ t: 'asked', id: s.id, turnId: last.turnId, text: last.text, at: (last.slot ?? 0) + 1, followUp: last.kind === 'followup', ...(last.purpose ? { purpose: last.purpose } : {}), by: this.st!.speaker });
+    this.say(kind, false, this.compose(line(this.question(), (last.kind === 'main' || last.purpose === 'return') && !slot?.personal, this.st!.speaker, last.kind === 'main' || last.purpose === 'return')), async (s) => {
+      this.wire.send({ t: 'asked', id: s.id, turnId: last.turnId, text: last.text, remark: this.st!.remark(last), at: (last.slot ?? 0) + 1, followUp: last.kind === 'followup', ...(last.purpose ? { purpose: last.purpose } : {}), by: this.st!.speaker });
       this.settle(s);
     });
   }
@@ -765,10 +766,10 @@ export class Conversation {
       if ('packet' in b) this.wire.sound(s.id, b.packet);
       else if ('text' in b) {
         s.text += b.text;
-        this.wire.send({ t: 'text', id: s.id, text: b.text });
+        this.wire.send({ t: 'text', id: s.id, text: b.text, ...(b.ask ? { ask: true } : {}) });
       } else if ('by' in b && !('voiceless' in b)) {
         // With one interviewer there is nothing to tell.
-        if (s.by !== b.by && this.st!.people.length > 1) this.wire.send({ t: 'by', id: s.id, by: b.by });
+        if (b.opens || (s.by !== b.by && this.st!.people.length > 1)) this.wire.send({ t: 'by', id: s.id, by: b.by, ...(b.opens ? { opens: true } : {}) });
         s.by = b.by;
       } else this.wire.send({ t: 'voiceless', id: s.id, text: b.voiceless, ...(b.pace ? { pace: b.pace } : {}), ...(b.by ? { by: b.by } : {}) });
     });
@@ -895,9 +896,9 @@ export class Conversation {
 class PlaceTaken extends Error {}
 
 /** Words that are already known, as if they had been written just now. */
-function line(text: string, fixed: boolean, by: Panelist): Words {
+function line(text: string, fixed: boolean, by: Panelist, ask = false): Words {
   return async function* (): AsyncGenerator<Piece, Outcome> {
-    yield { text, fixed, by };
+    yield { text, fixed, by, ...(ask ? { ask: true as const } : {}) };
     return { type: 'over' };
   };
 }

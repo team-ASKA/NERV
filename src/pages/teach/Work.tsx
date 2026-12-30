@@ -123,7 +123,7 @@ function Give({ batches, onClose, onDone }: { batches: BatchView[]; onClose: () 
             <legend className="mb-1.5 text-sm font-medium text-white/90">For ({picked.size} chosen)</legend>
             <ul className="max-h-48 overflow-y-auto rounded-lg border border-border bg-input-bg p-2">
               {students.data.students.filter((s) => ['active', 'invited', 'paused'].includes(s.status)).map((s) => (
-                <li key={s.id}><label className="flex items-center gap-2.5 rounded px-2 py-1.5 text-[14px] hover:bg-white/5"><input type="checkbox" className="h-4 w-4 accent-white" checked={picked.has(s.id)} onChange={() => setPicked((p) => { const n = new Set(p); if (!n.delete(s.id)) n.add(s.id); return n; })} />{s.name}<span className="ml-auto text-calm-faint">{s.average === null ? '' : `${s.average}%`}</span></label></li>
+                <li key={s.id}><label className="flex items-center gap-2.5 rounded px-2 py-1.5 text-[14px] hover:bg-white/5"><input type="checkbox" className="h-4 w-4 accent-accent" checked={picked.has(s.id)} onChange={() => setPicked((p) => { const n = new Set(p); if (!n.delete(s.id)) n.add(s.id); return n; })} />{s.name}<span className="ml-auto text-calm-faint">{s.average === null ? '' : `${s.average}%`}</span></label></li>
               ))}
             </ul>
           </fieldset>

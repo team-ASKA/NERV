@@ -116,7 +116,7 @@ function Frame({ points, name, format = String, first = 'Date', scale: words, ma
           <svg width={width} height={height} aria-hidden="true" className="block overflow-visible">
             {ticks.map((t) => (
               <g key={t}>
-                <line x1={LEFT} x2={LEFT + plot} y1={yOf(t)} y2={yOf(t)} stroke="rgba(255,255,255,0.1)" />
+                <line x1={LEFT} x2={LEFT + plot} y1={yOf(t)} y2={yOf(t)} className="stroke-white/10" />
                 <text x={LEFT - 10} y={yOf(t) + 4} textAnchor="end" className="tnum fill-calm text-[12px]">{words ? words[t] : format(t)}</text>
               </g>
             ))}
@@ -161,10 +161,10 @@ export function LineChart(props: ChartProps) {
         const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
         return (
           <>
-            {at !== null && <line x1={x(at)} x2={x(at)} y1={TOP} y2={base} stroke="rgba(255,255,255,0.35)" />}
-            <path d={path} fill="none" stroke="#F5F5F6" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            {at !== null && <line x1={x(at)} x2={x(at)} y1={TOP} y2={base} className="stroke-white/35" />}
+            <path d={path} fill="none" className="stroke-accent" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             {points.map((p, i) => (points.length <= 24 || p.marked || i === at || i === last) && (
-              <circle key={p.key} cx={x(i)} cy={y(p.value)} r={i === at || p.marked ? 6 : 4} fill={p.marked ? '#121218' : '#F5F5F6'} stroke={p.marked ? '#F5F5F6' : '#080808'} strokeWidth={2} />
+              <circle key={p.key} cx={x(i)} cy={y(p.value)} r={i === at || p.marked ? 6 : 4} className={p.marked ? 'fill-primary stroke-accent' : 'fill-accent stroke-primary'} strokeWidth={2} />
             ))}
             {/* Beside the last point, where the line never goes. Above it when it is the only one. */}
             {at === null && !words && <text x={x(last) + (last ? 11 : 0)} y={y(points[last]!.value) + (last ? 4.5 : -12)} textAnchor={last ? 'start' : 'middle'} className="tnum fill-white text-[13px] font-semibold">{format(points[last]!.value)}</text>}
@@ -189,7 +189,7 @@ export function BarChart(props: ChartProps) {
           if (h <= 0) return null;
           const r = Math.min(4, w / 2, h);
           const l = x(i) - w / 2;
-          return <path key={p.key} d={`M${l},${base}V${base - h + r}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}V${base}Z`} fill={i === at ? '#FFFFFF' : 'rgba(245,245,246,0.78)'} />;
+          return <path key={p.key} d={`M${l},${base}V${base - h + r}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}V${base}Z`} className={i === at ? 'fill-accent' : 'fill-accent/75'} />;
         });
       }}
     />

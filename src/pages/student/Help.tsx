@@ -54,7 +54,7 @@ export default function Help() {
         </div>
         <p role="status" className="mt-3 text-[14px] text-calm">{sound === 'played' ? 'You should have heard two notes. If not, turn up the volume, or check which speaker your device uses.' : sound === 'failed' ? 'This browser cannot play sound here. Try the newest Chrome.' : ''}</p>
         {camera.problem && <p role="alert" className="mt-2 max-w-[56ch] text-[14px] leading-[1.5] text-calm">{camera.problem}</p>}
-        {camera.on && <video ref={camera.view} autoPlay muted playsInline aria-label="Your camera, seen only by you" className="mt-4 aspect-[4/3] w-[240px] max-w-full -scale-x-100 rounded-[10px] bg-black object-cover" />}
+        {camera.on && <video ref={camera.view} autoPlay muted playsInline aria-label="Your camera, seen only by you" className="mt-4 aspect-[4/3] w-[240px] max-w-full -scale-x-100 rounded-[10px] bg-[#000] object-cover" />}
       </Stage>
 
       <Section title="Questions students ask">

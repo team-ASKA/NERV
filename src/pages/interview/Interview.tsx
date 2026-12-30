@@ -225,7 +225,7 @@ function Mirror({ camera, moods, who }: { camera: Camera; moods: Moods; who: str
 /** Their own picture, and what there is to say about it. */
 const Picture = ({ camera, children }: { camera: Camera; children: ReactNode }) => (
   <div className="mt-5 flex flex-wrap items-center gap-4">
-    <video ref={camera.view} autoPlay muted playsInline aria-label="Your camera, seen only by you" className="aspect-[4/3] w-[168px] -scale-x-100 rounded-[10px] bg-black object-cover" />
+    <video ref={camera.view} autoPlay muted playsInline aria-label="Your camera, seen only by you" className="aspect-[4/3] w-[168px] -scale-x-100 rounded-[10px] bg-[#000] object-cover" />
     <div className="min-w-0 flex-1 basis-52">
       {children}
       <button type="button" onClick={camera.toggle} className="mt-2 rounded text-[13px] text-calm underline underline-offset-4 hover:text-white">Turn the camera off</button>
@@ -241,7 +241,7 @@ const Noticing = ({ moods, who }: { moods: Moods; who: string }) => (
       Speak with interest and {who} goes deeper. Sound unsure and you get a hint. {start(who)} goes by your voice, your words and pauses, and your face if the camera is on, always compared with how you usually are. It is an estimate, it can be wrong, and it does not change your marks.
     </p>
     <label className="mt-3 flex w-fit cursor-pointer items-center gap-2.5 text-[14px]">
-      <input type="checkbox" className="h-4 w-4 accent-white" checked={moods.on} onChange={(e) => moods.set(e.target.checked)} />Let {who} notice this
+      <input type="checkbox" className="h-4 w-4 accent-accent" checked={moods.on} onChange={(e) => moods.set(e.target.checked)} />Let {who} notice this
     </label>
   </>
 );

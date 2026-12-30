@@ -125,6 +125,7 @@ describe('every route', () => {
     const live = (await two.person.post('/interviews', { kind: 'drill' })).body.interview.id as string;
 
     const idea = (await w.db.one<{ id: string }>(sql`insert into learner_ideas (user_id, topic_id, name, strength, first) select user_id, 'technical.electricity', 'series and parallel', 0.1, 0.1 from members where id = ${one.id} returning id`))!.id;
+    const talk = (await one.person.post('/learn/coach', { topicId: 'technical.electricity', mode: 'teach' })).body.id as string;
 
     // A finished written test, and one that is still open.
     const test = (await one.person.post('/cet/attempts', { what: 'subject:maths' })).body.id as string;
@@ -167,6 +168,8 @@ describe('every route', () => {
     /** The same for what belongs to one student. */
     const own: Record<string, Try[]> = {
       'GET /interviews/:id': [['GET', `/interviews/${interviewId}`]],
+      'GET /learn/coach/:id': [['GET', `/learn/coach/${talk}`]],
+      'POST /learn/coach/:id': [['POST', `/learn/coach/${talk}`, { at: 1, said: 'Current flows.' }]],
       'GET /reports/:id': [['GET', `/reports/${interviewId}`]],
       'GET /reports/:id/sound/:answer': [['GET', `/reports/${interviewId}/sound/${turn}`]],
       'DELETE /reports/:id/sound': [['DELETE', `/reports/${interviewId}/sound`]],
@@ -211,6 +214,7 @@ describe('every route', () => {
         await rows(sql`select id, status, attempt from jobs where key in (${interviewId}, ${live}) order by id`),
         await rows(sql`select * from field_reports where institute_id = ${a.id} order by id`),
         await rows(sql`select * from learner_ideas where user_id in ${users} order by id`),
+        await rows(sql`select * from coach_sessions where user_id in ${users} order by id`),
         await rows(sql`select * from cet_attempts where user_id in ${users} order by id`),
         await rows(sql`select turn_id, ms from answer_sounds where interview_id = ${interviewId}`),
         await rows(sql`select id from audit_log where institute_id = ${a.id} order by id`),

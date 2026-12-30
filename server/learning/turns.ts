@@ -15,7 +15,7 @@ import { ROUND_COPY, type Round } from '../../shared/rounds.js';
 import { planRounds, roundTitle } from '../../shared/learning.js';
 import type { Panelist } from '../../shared/panel.js';
 import {
-  COMING_BACK, ReplyReader, askedBy, leadIn, nextMove, plannedSystemPrompt, plannedUserPrompt, type NextMove, type Purpose, type StoredTurn,
+  BRIDGES, COMING_BACK, ReplyReader, askedBy, leadIn, nextMove, plannedSystemPrompt, plannedUserPrompt, remarkOf, type NextMove, type Purpose, type StoredTurn,
 } from '../../shared/plannedTurn.js';
 import type { Seen } from '../../shared/watch.js';
 import { doneRounds, interviewTurns, type InterviewRow } from './interviews.js';
@@ -28,6 +28,10 @@ export interface Piece {
   fixed: boolean;
   /** Who says it. Aria when nothing is said. */
   by?: Panelist;
+  /** The remark on the last answer is over: a pause goes before this. */
+  opens?: true;
+  /** The question itself. */
+  ask?: true;
 }
 
 export type Outcome =
@@ -79,6 +83,11 @@ export class RoundState {
     return new RoundState(interview, round, turns, done);
   }
 
+  /** What this turn says about the answer before it, without what it asks. */
+  remark(t: StoredTurn): string {
+    return remarkOf(t.text, t.kind === 'main' || t.purpose === 'return' ? this.spec.slots[t.slot ?? 0]?.question : null);
+  }
+
   /** The turn an answer would become, or null when no question is open. */
   answer(turnId: string, text: string): StoredTurn | null {
     const last = this.turns[this.turns.length - 1];
@@ -118,12 +127,12 @@ export async function* respond(
 
   if (!turns.length) {
     // Nothing to react to, so no model and no wait.
-    yield piece(leadIn(st.order[0] === st.round, st.title, plan.kind), true, plan.kind === 'panel' ? 'hr' : nextBy)!;
+    yield piece(leadIn(st.order[0] === st.round, st.title, plan.kind, nextBy), true, plan.kind === 'panel' ? 'hr' : nextBy)!;
   } else {
     const reply = new ReplyReader(move.mayFollowUp, move.mayGoDeeper);
     try {
       const prompt = plannedUserPrompt({ plan, round: st.round, courseId: st.interview.course ?? undefined, turns, move });
-      for await (const delta of model.stream(plannedSystemPrompt(plan.style, by, plan.company), prompt, { maxTokens: 200, temperature: 0.4, signal: o.signal, payer: o.payer })) {
+      for await (const delta of model.stream(plannedSystemPrompt(plan.style, by, plan.company), prompt, { maxTokens: 200, temperature: 0.7, signal: o.signal, payer: o.payer })) {
         const p = piece(reply.push(delta), false);
         if (p) yield p;
       }
@@ -151,11 +160,16 @@ export async function* respond(
   const back = slots[move.slot] ? undefined : move.back;
   if (back !== undefined) {
     const gap = space();
-    yield { ...piece(COMING_BACK[turns.some((t) => t.purpose === 'return') ? 1 : 0], true, nextBy)!, text: gap + COMING_BACK[turns.some((t) => t.purpose === 'return') ? 1 : 0] };
+    yield { ...piece(COMING_BACK[turns.some((t) => t.purpose === 'return') ? 1 : 0], true, nextBy)!, text: gap + COMING_BACK[turns.some((t) => t.purpose === 'return') ? 1 : 0], opens: true };
+  } else if (turns.length && full.trim() && by === nextBy) {
+    // Somebody else's voice says by itself that something new begins.
+    const gap = space();
+    yield { text: gap + piece(BRIDGES[move.slot % BRIDGES.length]!, true, nextBy)!.text, fixed: true, by: nextBy, opens: true };
   }
+  const opens = back === undefined && (by !== nextBy || !turns.length);
   const gap = space();
   // Something out of the student's own form is in it: that is not kept as a recording.
-  yield { text: gap + piece(next.question, true, nextBy)!.text, fixed: !next.personal, by: nextBy };
+  yield { text: gap + piece(next.question, true, nextBy)!.text, fixed: !next.personal, by: nextBy, ask: true, ...(opens ? { opens: true } : {}) };
   if (back !== undefined) return { type: 'said', text: full.trim(), slot: back, kind: 'followup', purpose: 'return', degraded };
   return { type: 'said', text: full.trim(), slot: move.slot, kind: 'main', purpose: null, degraded };
 }

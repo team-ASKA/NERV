@@ -44,6 +44,10 @@ const UPPER_FACE = ['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'browD
 const LIMITED = ARKIT.filter((n) => n.startsWith('mouth') || n.startsWith('jaw') || n === 'tongueOut');
 
 export class Mouth {
+  /** NERV: off. */
+  swallows = false;
+  /** NERV: how loud the voice is, eased, so that the lips rest between words instead of holding the last shape. */
+  private voice = 0;
   /** Multiplier on the mouth's range. 1 = calibrated default. */
   scale = 1;
   /** The neural model's brow and cheek output from the latest frame, for the eyes to blend in. */
@@ -66,8 +70,9 @@ export class Mouth {
   apply(w: Record<string, number>, v: VisemeFrame, dt: number, t: number, quiet: boolean, thinking: boolean): void {
     if (v.arkit) this.fromNeural(w, v.arkit, dt);
     else this.fromVisemes(w, v, dt);
-    this.swallow(w, dt, t, quiet);
-    if (thinking) { w.mouthPressLeft = Math.max(w.mouthPressLeft, 0.12); w.mouthPressRight = Math.max(w.mouthPressRight, 0.12); w.mouthPucker = Math.max(w.mouthPucker, 0.08); }
+    // NERV: no swallowing and no pressed lips while thinking. On heads made from a photo both look like a twitch.
+    if (this.swallows) this.swallow(w, dt, t, quiet);
+    if (thinking && this.swallows) { w.mouthPressLeft = Math.max(w.mouthPressLeft, 0.12); w.mouthPressRight = Math.max(w.mouthPressRight, 0.12); w.mouthPucker = Math.max(w.mouthPucker, 0.08); }
   }
 
   /**
@@ -77,13 +82,15 @@ export class Mouth {
    * 0.12 per frame remains as the safety net and is what `limiterHits` counts.
    */
   limit(w: Record<string, number>, dt: number): void {
-    const omega = 40, cap = 0.12;
+    // NERV: worked out exactly instead of in steps. In steps it only held above 48 pictures a second: on a phone every
+    // lip swung to and fro without end, also in silence. The cap goes by time for the same reason.
+    const omega = 34, cap = 7.2 * dt, fade = Math.exp(-omega * dt);
     for (const n of LIMITED) {
       const target = w[n] ?? 0;
       const st = this.spring[n] ?? (this.spring[n] = { x: target, v: 0 });
-      const a = omega * omega * (target - st.x) - 2 * omega * st.v;
-      st.v += a * dt;
-      let step = st.v * dt;
+      const off = st.x - target, pull = st.v + omega * off;
+      let step = target + (off + pull * dt) * fade - st.x;
+      st.v = (pull - omega * (off + pull * dt)) * fade;
       if (Math.abs(step) > cap) { step = Math.sign(step) * cap; st.v = step / dt; this.limiterHits++; }
       st.x += step;
       w[n] = st.x;
@@ -111,7 +118,9 @@ export class Mouth {
   private vis = { aa: 0, E: 0, I: 0, O: 0, U: 0, cons: 0, shut: 0, teeth: 0, PP: 0, FF: 0, RR: 0, CH: 0, SS: 0, consTotal: 0 };
 
   private fromVisemes(w: Record<string, number>, v: VisemeFrame, dt: number): void {
-    const s = v.visemes, k = this.scale, sm = this.vis, f = 1 - Math.exp(-22 * dt);
+    const s = v.visemes, sm = this.vis, f = 1 - Math.exp(-18 * dt);
+    this.voice += ((v.speaking ? clamp01(0.25 + 1.5 * v.energy) : 0) - this.voice) * (1 - Math.exp(-(v.speaking ? 14 : 9) * dt));
+    const loud = this.voice, k = this.scale * loud;
     const ease = (key: keyof typeof sm, target: number) => { sm[key] += (target - sm[key]) * f; return sm[key]; };
     // Soft visemes change every 16 ms hop; ease each shape so the lips move at a human rate.
     const aa = ease('aa', s[V.aa]), E = ease('E', s[V.E]), I = ease('I', s[V.I]), O = ease('O', s[V.O]), U = ease('U', s[V.U]);
@@ -129,15 +138,15 @@ export class Mouth {
     w.mouthFunnel = 0.6 * round * k;
     w.mouthPucker = (0.7 * U + 0.3 * O) * k;
     const wide = clamp01(1.0 * I + 0.8 * E + 0.5 * SS);
-    w.mouthStretchLeft = w.mouthStretchRight = (0.45 * wide + 0.25 * open) * k;
-    w.mouthSmileLeft = w.mouthSmileRight = 0.2 + 0.25 * wide * (1 - round);
-    w.mouthDimpleLeft = w.mouthDimpleRight = 0.2 * wide;
-    w.mouthUpperUpLeft = w.mouthUpperUpRight = 0.3 * teeth + 0.15 * E;
-    w.mouthLowerDownLeft = w.mouthLowerDownRight = 0.15 * teeth + 0.1 * aa;
-    w.mouthPressLeft = w.mouthPressRight = 0.2 * shut; // NERV: 0.6 folds the lip over itself on heads made from a photo
-    w.mouthClose = 0.2 * PP; // NERV: was 0.4
-    w.mouthRollLower = 0.3 * FF;
-    w.mouthRollUpper = 0.15 * FF;
+    w.mouthStretchLeft = w.mouthStretchRight = (0.3 * wide + 0.2 * open) * k; // NERV: was 0.45 and 0.25
+    w.mouthSmileLeft = w.mouthSmileRight = 0.2 + 0.15 * wide * (1 - round) * loud; // NERV: was 0.25
+    w.mouthDimpleLeft = w.mouthDimpleRight = 0.1 * wide * loud;
+    w.mouthUpperUpLeft = w.mouthUpperUpRight = (0.2 * teeth + 0.1 * E) * loud; // NERV: was 0.3 and 0.15, which bared the teeth at every s
+    w.mouthLowerDownLeft = w.mouthLowerDownRight = (0.15 * teeth + 0.1 * aa) * loud;
+    w.mouthPressLeft = w.mouthPressRight = 0.2 * shut * loud; // NERV: 0.6 folds the lip over itself on heads made from a photo
+    w.mouthClose = 0.2 * PP * loud; // NERV: was 0.4
+    w.mouthRollLower = 0.2 * FF * loud;
+    w.mouthRollUpper = 0.1 * FF * loud;
   }
 
   /** A swallow every 15–30 s while quiet: lips press, jaw tucks, then release. */
