@@ -1,6 +1,6 @@
 /** One round, while it is happening. */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
-import { Captions, CaptionsOff, Keyboard, Mic, PhoneOff, RotateCcw, Video, VideoOff } from 'lucide-react';
+import { ArrowUp, Captions, CaptionsOff, Keyboard, MessageCircle, Mic, PhoneOff, RotateCcw, Video, VideoOff } from 'lucide-react';
 import { askOf, type Purpose } from '../../../shared/plannedTurn';
 import type { Round } from '../../../shared/rounds';
 import type { Faces } from '../../avatar/useFaces';
@@ -96,6 +96,8 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
   const [shown, setShown] = useState(true);
   const [draft, setDraft] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
+  const followThread = useRef(true);
   const now = useNow(v.state === 'live');
   useAwake();
 
@@ -123,15 +125,27 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
   // The welcome is not about any answer, also once they have begun to speak.
   const greeting = v.turns.every((t) => t.role === 'interviewer') || v.turns.find((t) => t.role === 'interviewer')?.remark === remark;
   const label = saying?.kind === 'closing' ? '' : v.followUp && !saying ? STAYED[v.purpose ?? 'probe'] : saying && !saying.asking ? '' : remark && !greeting && !v.followUp ? 'Next question' : 'Question';
-  const answered = [...v.turns].reverse().find((t) => t.role === 'candidate');
-  // Between their last word and the next question, what they said stays in view.
-  const words = v.hearing || (v.floor === 'nobody' && v.turns[v.turns.length - 1]?.role === 'candidate' ? answered?.text ?? '' : '');
   const status = statusOf(v, typing);
   const live = v.state === 'live';
   const notice = noticed(watch, camera.on);
+  const lastTurn = v.turns[v.turns.length - 1];
+  const savedCurrentQuestion = Boolean(saying && lastTurn?.role === 'interviewer' && (lastTurn.remark ?? '') === remark);
+  const history = savedCurrentQuestion ? v.turns.slice(0, -1) : v.turns;
+  const candidateStatus = v.state === 'opening' || v.state === 'away'
+    ? 'Connecting'
+    : v.talking
+      ? 'Speaking'
+      : v.floor === 'you'
+        ? typing ? 'Ready to type' : 'Your turn'
+        : v.floor === 'them' ? 'Listening' : 'Waiting';
   const taken = (text: string) => {
     if (text.trim().length >= PASTE) watch.pasted();
   };
+
+  useLayoutEffect(() => {
+    const el = thread.current;
+    if (el && followThread.current) el.scrollTop = el.scrollHeight;
+  }, [v.turns, v.saying, v.hearing, v.floor, shown]);
 
   const send = (e?: FormEvent) => {
     e?.preventDefault();
@@ -150,7 +164,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
 
   return (
     <div className="flex min-h-dvh flex-col bg-primary lg:h-dvh lg:overflow-hidden">
-      <header className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-5 gap-y-1 px-4 pb-3 pt-4 text-[14px] sm:px-6">
+      <header className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-1 px-4 pb-3 pt-4 text-[14px] sm:px-6">
         <h1 className="font-montserrat text-[17px] font-bold tracking-[-0.01em]">{v.title}</h1>
         <p className="text-calm">{part.of > 1 && `Round ${part.at} of ${part.of}, `}{v.questions > 0 && `question ${Math.min(v.at, v.questions)} of ${v.questions}`}</p>
         <p className={cn('tnum ml-auto font-medium', left < 60_000 && v.since !== null ? 'text-warning' : 'text-calm')}>
@@ -158,82 +172,120 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
         </p>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1240px] flex-1 content-start gap-5 px-4 pb-32 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:content-center lg:gap-10 lg:pb-6">
-        <div className="on-dark relative lg:self-center">
-          <Table people={people} faces={faces} moment={v} />
-          <p className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg bg-black/70 px-3 py-1.5 text-[14px] font-medium text-white" role="status">
-            <span className={cn('h-2 w-2 rounded-full', v.state === 'away' || v.state === 'opening' ? 'animate-pulse bg-warning' : v.floor === 'you' ? 'bg-success' : 'bg-white/60')} aria-hidden />
-            {status}
-          </p>
-          <p role="status" className={cn('absolute left-3 top-[3.4rem] max-w-[72%] rounded-lg bg-black/80 px-3 py-1.5 text-[14px] font-medium leading-[1.4] text-warning', !notice && 'sr-only')}>{notice}</p>
-          {camera.on && (
-            <video ref={camera.view} autoPlay muted playsInline aria-label="Your camera, seen only by you" className="absolute bottom-3 right-3 aspect-[4/3] w-[24%] min-w-[88px] -scale-x-100 rounded-[10px] border border-white/20 bg-black object-cover" />
-          )}
-        </div>
+      <main className="mx-auto grid w-full max-w-[1440px] flex-1 content-start gap-4 px-4 pb-32 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:content-center lg:gap-6 lg:pb-5">
+        <section className="on-dark min-w-0 lg:self-center" aria-label="The interview room">
+          <div className="mb-3 flex min-h-8 items-center justify-between gap-3 px-1">
+            <p className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-calm" role="status">
+              <span className={cn('h-2 w-2 shrink-0 rounded-full', v.state === 'away' || v.state === 'opening' ? 'animate-pulse bg-warning' : v.floor === 'you' ? 'bg-success' : 'bg-info')} aria-hidden />
+              <span className="truncate">{status}</span>
+            </p>
+            <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-calm-faint">{people.length > 1 ? 'Panel' : 'One to one'}</span>
+          </div>
+          {notice && <p role="alert" className="mb-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-[13px] leading-[1.4] text-warning">{notice}</p>}
+          <Table people={people} faces={faces} moment={v} camera={camera} status={candidateStatus} />
+        </section>
 
-        <div className="room-words flex min-h-0 flex-col lg:max-h-full lg:self-center">
-          <div aria-live="polite" className="min-h-[7.5rem]">
-            {!shown && <p className="text-[15px] leading-[1.5] text-calm">Words are hidden. Listen, as you will on the day.</p>}
-            {shown && remark && (
-              <div className={cn('rounded-[12px] border-l-[3px] px-3.5 py-2.5 transition-colors duration-300', remarking ? 'border-white/70 bg-white/[0.08]' : 'border-white/25 bg-white/[0.04]')}>
-                {!greeting && <p className="text-[12px] font-semibold text-calm">About your last answer</p>}
-                <p className={cn('leading-[1.5] transition-colors duration-300', remarking ? 'text-[17px] text-white' : 'text-[14px] text-calm')}>{remark}</p>
-              </div>
-            )}
-            {shown && !remarking && (question || v.state === 'opening') && (
-              <div key={question} className={cn('room-question', remark && 'mt-4')}>
-                {label && question && <p className="mb-1.5 inline-block rounded-full bg-white px-2.5 py-0.5 text-[12px] font-bold text-black">{label}</p>}
-                <p className={cn('font-montserrat font-bold leading-[1.28] tracking-[-0.015em] text-white', question.length > 170 ? 'text-[19px] sm:text-[21px]' : 'text-[22px] sm:text-[26px]')}>{question || 'One moment.'}</p>
-              </div>
+        <section className="room-words flex min-h-[25rem] min-w-0 flex-col overflow-hidden rounded-[24px] border border-border bg-surface shadow-card lg:h-full lg:min-h-0" aria-label="Interview conversation">
+          <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-info/15 text-info"><MessageCircle size={19} aria-hidden /></span>
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold leading-tight">Conversation</h2>
+              <p className="mt-1 truncate text-[12px] leading-tight text-calm">Messages with your interview panel</p>
+            </div>
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-calm">
+              <span className={cn('h-1.5 w-1.5 rounded-full', live ? 'bg-success' : 'bg-warning')} />{live ? 'Live' : v.state === 'opening' ? 'Connecting' : v.state}
+            </span>
+          </header>
+
+          <div
+            ref={thread}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              followThread.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72;
+            }}
+            className="min-h-[13rem] flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 sm:py-5"
+            aria-label="Messages in this interview"
+          >
+            {!shown ? (
+              <p className="mx-auto mt-8 max-w-[28ch] text-center text-[14px] leading-[1.5] text-calm">Captions are hidden. Listen to the panel, as you will on interview day.</p>
+            ) : (
+              <>
+                {history.map((turn, index) => {
+                  if (turn.role === 'candidate') return <MessageBubble key={turn.id} side="you" name="You" text={turn.text} />;
+                  const firstQuestion = !history.slice(0, index).some((past) => past.role === 'interviewer');
+                  const text = turn.remark ? askOf(turn.text, turn.remark) : turn.text;
+                  return (
+                    <div key={turn.id} className="space-y-2">
+                      {turn.remark && <MessageBubble side="panel" name="Panel" label={firstQuestion ? 'From the panel' : 'About your last answer'} text={turn.remark} />}
+                      <MessageBubble side="panel" name="Panel" label={turn.remark ? 'Next question' : undefined} text={text} />
+                    </div>
+                  );
+                })}
+
+                {shown && saying && (
+                  <div key={`speaking-${v.at}-${saying.kind}`} className="space-y-2">
+                    {remark && <MessageBubble side="panel" name={PANEL[v.by].name} label={greeting ? 'From the panel' : 'About your last answer'} text={remark} live={!saying.asking} />}
+                    {!remarking && question && <MessageBubble side="panel" name={PANEL[v.by].name} label={remark ? 'Next question' : label || undefined} text={question} live />}
+                  </div>
+                )}
+
+                {!typing && live && v.floor === 'you' && v.hearing && (
+                  <MessageBubble side="you" name="You" label="Your answer" text={v.hearing} live />
+                )}
+                {!typing && live && v.floor === 'you' && !v.hearing && (
+                  <p className="ml-auto w-fit rounded-full bg-[#0a84ff]/10 px-3 py-1.5 text-[12px] font-medium text-calm">Your turn · take your time</p>
+                )}
+                {v.state === 'opening' && v.turns.length === 0 && <p className="mx-auto mt-8 w-fit rounded-full border border-border px-3 py-2 text-[13px] text-calm">Connecting to your panel…</p>}
+              </>
             )}
           </div>
 
-          {typing ? (
-            <form onSubmit={send} className="mt-5">
-              <label htmlFor="typed-answer" className="sr-only">Your answer</label>
-              <textarea
-                id="typed-answer"
-                ref={field}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onPaste={(e) => taken(e.clipboardData.getData('text'))}
-                onDrop={(e) => taken(e.dataTransfer.getData('text'))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) send(e);
-                }}
-                rows={5}
-                maxLength={6_000}
-                placeholder="Write it the way you would say it"
-                className="w-full resize-none rounded-lg border border-border-strong bg-input-bg px-3.5 py-3 text-[16px] leading-[1.5] text-white focus:border-accent focus:outline-none"
-              />
-              <div className="mt-2 flex items-center gap-3">
-                <Button type="submit" disabled={!draft.trim() || !live}>Send answer</Button>
-                {!typedOnly && gear.mic === 'ready' && <Button variant="ghost" onClick={() => setTyping(false)}>Speak instead</Button>}
+          <div className="shrink-0 border-t border-border px-3 py-3 sm:px-4">
+            {typing ? (
+              <form onSubmit={send} className="flex items-end gap-2.5">
+                <label htmlFor="typed-answer" className="sr-only">Your answer</label>
+                <textarea
+                  id="typed-answer"
+                  ref={field}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onPaste={(e) => taken(e.clipboardData.getData('text'))}
+                  onDrop={(e) => taken(e.dataTransfer.getData('text'))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) send(e);
+                  }}
+                  rows={2}
+                  maxLength={6_000}
+                  placeholder="Message the panel…"
+                  className="max-h-[112px] min-h-[50px] min-w-0 flex-1 resize-none rounded-[22px] border border-border-strong bg-input-bg px-4 py-3 text-[15px] leading-[1.45] text-white placeholder:text-calm-faint focus:border-accent focus:outline-none"
+                />
+                <button type="submit" disabled={!draft.trim() || !live} aria-label="Send answer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0a84ff] text-[#fff] shadow-sm transition hover:bg-[#0077ed] disabled:opacity-40">
+                  <ArrowUp size={19} strokeWidth={2.6} aria-hidden />
+                </button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-2.5">
+                <button type="button" onClick={() => setTyping(true)} aria-label="Type an answer" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-info/15 text-info transition hover:bg-info/25">
+                  <Keyboard size={18} aria-hidden />
+                </button>
+                <div className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-input-bg px-4 text-[13px] text-calm">
+                  <Mic size={15} className="shrink-0 text-calm-faint" aria-hidden />
+                  <span className="truncate">Speak your answer; it appears in the chat</span>
+                </div>
               </div>
-            </form>
-          ) : (
-            <div className="mt-5 max-h-[32dvh] min-h-[5rem] overflow-y-auto border-l-2 border-white/20 pl-4 lg:max-h-[34dvh]">
-              <Words text={shown ? words : words && 'Your answer is being written down.'} faint={!v.hearing} empty={v.floor === 'you' && live ? 'Your words appear here as you speak.' : ''} />
-            </div>
-          )}
+            )}
+            {!typedOnly && typing && gear.mic === 'ready' && <button type="button" onClick={() => setTyping(false)} className="mt-2 pl-1 text-[12px] font-medium text-calm underline-offset-4 hover:text-white hover:underline">Speak instead</button>}
+          </div>
 
-          <Trouble gear={gear} view={v} typing={typing} onType={() => setTyping(true)} onRetry={() => room.retry()} onLeave={onLeave} />
-
-          {moods && <Readout view={v} className="mt-5" />}
-
-          {v.turns.length > 2 && (
-            <details className="mt-5 text-[14px]">
-              <summary className="w-fit cursor-pointer list-none rounded text-calm underline-offset-4 hover:text-white hover:underline">Earlier in this round</summary>
-              <ol className="mt-3 max-h-[26dvh] space-y-2.5 overflow-y-auto pr-2 leading-[1.5]">
-                {v.turns.slice(0, -1).map((t) => <li key={t.id} className={t.role === 'interviewer' ? 'text-white' : 'border-l-2 border-white/15 pl-3 text-calm'}>{t.remark && <span className="block text-calm">{t.remark}</span>}{t.remark ? askOf(t.text, t.remark) : t.text}</li>)}
-              </ol>
-            </details>
-          )}
-        </div>
+          <div className="shrink-0 px-3 sm:px-4">
+            <Trouble gear={gear} view={v} typing={typing} onType={() => setTyping(true)} onRetry={() => room.retry()} onLeave={onLeave} />
+          </div>
+          {moods && <Readout view={v} className="mx-4 mb-4 mt-3 shrink-0 rounded-2xl border border-border bg-surface-raised px-3 py-3 sm:px-4" />}
+        </section>
       </main>
 
       <footer className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-primary/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:static lg:border-0 lg:bg-transparent lg:pb-4">
-        <div className="mx-auto flex max-w-[1240px] items-stretch justify-between gap-0.5 px-1 py-2 sm:justify-center sm:gap-2 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] items-stretch justify-between gap-0.5 px-1 py-2 sm:justify-center sm:gap-2 sm:px-6">
           {!typedOnly && <Control label={typing ? 'Speak' : 'Type'} onClick={() => setTyping((t) => !t)} disabled={typing && gear.mic !== 'ready'} icon={typing ? <Mic size={19} aria-hidden /> : <Keyboard size={19} aria-hidden />} />}
           <Control label="Say again" onClick={() => room.repeat()} disabled={!live || v.floor !== 'you'} icon={<RotateCcw size={19} aria-hidden />} />
           {!typedOnly && <MicLevel gear={gear} on={!typing && gear.mic === 'ready'} />}
@@ -251,14 +303,22 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
   );
 }
 
-/** Their words, kept scrolled to the newest. */
-function Words({ text, faint, empty }: { text: string; faint: boolean; empty: string }) {
-  const end = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const box = end.current?.parentElement?.parentElement;
-    if (box) box.scrollTop = box.scrollHeight;
-  }, [text]);
-  return <p className={cn('text-[16px] leading-[1.6]', text ? (faint ? 'text-calm' : 'text-white') : 'text-calm-faint')}>{text || empty}<span ref={end} /></p>;
+/** Incoming panel notes/questions and outgoing student replies, like a message thread. */
+function MessageBubble({ side, name, label, text, live }: { side: 'panel' | 'you'; name: string; label?: string; text: string; live?: boolean }) {
+  const outgoing = side === 'you';
+  return (
+    <div className={cn('flex', outgoing ? 'justify-end' : 'justify-start')}>
+      <div className={cn(
+        'max-w-[88%] rounded-[20px] px-3.5 py-2.5 shadow-sm sm:px-4 sm:py-3',
+        outgoing ? 'rounded-br-[7px] bg-[#0a84ff] text-[#fff]' : 'rounded-bl-[7px] border border-border bg-surface-raised text-white',
+      )}>
+        <p className={cn('mb-1 text-[11px] font-semibold leading-tight', outgoing ? 'text-[#ffffffcc]' : 'text-calm')}>
+          {name}{label && <> <span aria-hidden>·</span> {label}</>}{live && <span className="ml-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current align-middle" aria-label="Live" />}
+        </p>
+        <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.5] sm:text-[15px]">{text}</p>
+      </div>
+    </div>
+  );
 }
 
 function Trouble({ gear, view: v, typing, onType, onRetry, onLeave }: { gear: Gear; view: RoomView; typing: boolean; onType: () => void; onRetry: () => void; onLeave: () => void }) {
