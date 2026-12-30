@@ -191,7 +191,7 @@ function Content({ d, answer }: { d: StudentDetail; answer: Answer<StudentDetail
               {d.ideas.filter((i) => i.state !== 'solid').slice(0, 8).map((i) => (
                 <li key={i.id} className="py-3 text-[14px] leading-[1.5]">
                   <span className="text-[15px] font-medium">{sentence(i.name)}</span> <span className={IDEA[i.state].className}>{IDEA[i.state].label.toLowerCase()}</span>
-                  <span className="block text-calm">{i.note}{i.quote && <> They said: “{i.quote}”</>}</span>
+                  <span className="block text-calm">Told to them: {i.note}{i.quote && <> They said: “{i.quote}”</>}</span>
                 </li>
               ))}
             </Rows>

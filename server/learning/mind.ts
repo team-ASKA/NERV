@@ -105,6 +105,7 @@ const OBSERVE = `You read a student's answers from practice for merchant navy sp
 
 RULES:
 - An idea is one small thing inside the topic, named in 2 to 6 plain words, such as "upthrust equals displaced water" or "raising the alarm first". Never the topic itself, and never a person's name.
+- The idea is what the QUESTION asks for, not something else they talked about. An answer that misses the question gives one gap, named after what was asked.
 - When the idea is already in the list of known ideas for that topic, use exactly the same name.
 - state: "solid" if they explained it correctly, "shaky" if it was half right, vague or guessed, "gap" if it was wrong or missing.
 - The state must fit the mark: with 3 or 4 nothing is a gap, with 0 or 1 nothing is solid.

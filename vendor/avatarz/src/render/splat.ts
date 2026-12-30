@@ -204,7 +204,11 @@ export class SplatRenderer implements Renderer {
 
   dispose(): void {
     this.resizeObs?.disconnect(); this.resizeObs = null;
+    // NERV: the library takes its canvas away twice. The second time failed, and the graphics memory was never given back.
+    const canvas = this.host?.querySelector('canvas');
+    const holder = canvas?.parentElement;
     this.renderer?.dispose();
+    if (canvas && holder) holder.appendChild(canvas);
     this.renderer = null;
     this.host?.remove(); this.host = null;
     this.light?.remove(); this.light = null;
