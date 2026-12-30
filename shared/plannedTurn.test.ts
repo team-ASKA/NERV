@@ -117,6 +117,12 @@ describe('ReplyReader', () => {
     expect(read('[F] Not quite. Why is that?')).toEqual({ tag: 'F', out: 'Not quite. Why is that?', followedUp: true });
     expect(read('[N] Good, that is right.')).toEqual({ tag: 'N', out: 'Good, that is right.', followedUp: false });
   });
+  it.each(['D I love how you put that. What came next?', 'D: I love how you put that. What came next?', '(D) I love how you put that. What came next?', '[D] D I love how you put that. What came next?', '**[D]** I love how you put that. What came next?'])('never speaks a tag without its brackets: %s', (text) => {
+    expect(read(text)).toEqual({ tag: 'D', out: 'I love how you put that. What came next?', followedUp: true });
+  });
+  it.each(['Hello again, that is right.', 'Do not worry, that is right.', 'Fine, that is right.', 'H two O is right.', 'No, but nearly.'])('leaves an ordinary beginning alone: %s', (text) => {
+    expect(read(text).out).toBe(text);
+  });
   it('never speaks a tag in the middle of a reply', () => {
     expect(read('[N] Pressure rises with depth. [N] What is draught?')).toEqual({ tag: 'N', out: 'Pressure rises with depth.', followedUp: false });
     expect(read('[F] Close. [F] Why?')?.out).toBe('Close. Why?');

@@ -112,7 +112,10 @@ function wantsMore(mood: Mood | null | undefined, quality: string, already: numb
 }
 
 type Tag = 'F' | 'N' | 'H' | 'D';
-const TAG = /^\s*\[\s*([FNHD])\s*\]\s*/i;
+/** At the start, also the way the model writes it when it forgets the brackets: "D I love how". */
+const TAG = /^\s*(?:[[(]\s*([FNHDfnhd])\s*[\])]|([FNHD])(?:\s*[:.]\s*|\s+)(?=["'“[(]?[A-Z]))\s*/;
+/** What may still become one. */
+const MAYBE_TAG = /^\s*(?:(?:[[(][^\])]{0,4}[\])]?)?|[FNHD][\s:.]*["'“[(]?)$/;
 const ANY_TAG = /\[\s*[FNHD]\s*\]\s*/gi;
 
 /**
@@ -132,19 +135,23 @@ export class ReplyReader {
   push(delta: string): string {
     this.buffer += delta;
     if (!this.decided) {
-      const m = TAG.exec(this.buffer);
-      const trimmed = this.buffer.trimStart();
-      if (m) {
-        this.tag = m[1]!.toUpperCase() as Tag;
-        this.buffer = this.buffer.slice(m[0].length);
-      } else if (trimmed.length < 6 && (trimmed === '' || trimmed.startsWith('['))) return '';
+      this.untag();
+      if (MAYBE_TAG.test(this.buffer)) return '';
       this.decided = true;
     }
     return this.take(false);
   }
   end(): string {
-    this.buffer = this.buffer.replace(TAG, '');
+    if (!this.decided) this.untag();
     return this.take(true);
+  }
+  /** Takes the tag off, also when it is written twice. The first one counts. */
+  private untag(): void {
+    const plain = () => (this.buffer = this.buffer.replace(/^[\s*]+/, ''));
+    for (let m = TAG.exec(plain()); m; m = TAG.exec(plain())) {
+      this.tag ??= (m[1] ?? m[2])!.toUpperCase() as Tag;
+      this.buffer = this.buffer.slice(m[0].length);
+    }
   }
   /** Why it stays on the subject, so that the approved question waits. Null when it moves on. */
   get purpose(): Purpose | null {
