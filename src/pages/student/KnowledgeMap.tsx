@@ -1,47 +1,94 @@
 /**
- * What a student knows, as a chart: three islands of topics, the ideas found in
- * their answers as small lights around each, and a route through what to work on
- * next. Drag it, zoom it, or go through it with the arrow keys. Everything in it
- * is also in the panel and the list beside it, so nobody needs the picture.
+ * What a student knows, as a crisp structured knowledge map:
+ * - Three color-coded area zones on a clean dot-grid canvas (zero overlapping blobs or clipped labels).
+ * - Topic pills showing standing icon, optional safety shield, route badge (1, 2, 3), and mini idea dots.
+ * - Dynamic SVG dependency curves shown ONLY for the active/hovered topic, the coach's route,
+ *   or a shared pattern — eliminating visual spaghetti while making relationships crystal clear.
+ * - Toggle between Map view and a filterable Card Grid view.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Maximize, Minus, Plus } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Clock,
+  LayoutGrid,
+  Network,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
 import type { Idea, KnowledgeView } from '../../../shared/views';
-import { AREAS } from '../../../shared/rounds';
+import { AREAS, type Area } from '../../../shared/rounds';
 import { IDEA, ROUND, STANDING, plural, sentence } from '../../components/parts';
+import { IconTile, ROUND_META, SegmentedBar, StandingPill, TONE } from '../../components/visual';
 import { cn } from '../../lib/cn';
-import { around, layOut, names } from './mapLayout';
 
 type Topic = KnowledgeView['topics'][number];
 
-/** Longer than this does not fit beside a dot. */
 const SHORT: Record<string, string> = {
-  'forces, moments and stability': 'forces and stability', 'speed, distance and simple calculation': 'speed and distance', 'electrical machines and supply': 'electrical supply',
-  'motors, generators and transformers': 'motors, generators', 'direction, angles and the globe': 'direction and globe', 'corrosion and everyday chemistry': 'corrosion, chemistry',
-  'laws of motion and gravity': 'motion and gravity', 'spoken English and clear explanation': 'clear speaking', 'departments and ranks on board': 'departments, ranks',
-  'merchant navy and Indian Navy': 'merchant, Indian Navy', 'enclosed space safety': 'enclosed spaces', 'an unsafe instruction from a senior': 'an unsafe order', 'watchkeeping and fatigue': 'watchkeeping',
-  'seas, straits and canals': 'seas and canals', 'the coast and ports of India': 'ports of India', 'school, marks and subjects': 'school and marks', 'strengths and weaknesses': 'strong, weak points', 'why the merchant navy': 'why the sea', 'the chosen department': 'chosen department',
-  'months away from home': 'months away', 'discipline and authority': 'discipline', 'teamwork with different people': 'teamwork', 'health, fitness and habits': 'fitness and habits',
-  'knowledge of the company': 'the company', 'plan if not selected': 'if not selected', 'long-term commitment': 'long-term plans', 'pumps and refrigeration': 'pumps, refrigeration',
+  'forces, moments and stability': 'Forces & stability',
+  'speed, distance and simple calculation': 'Speed & distance',
+  'electrical machines and supply': 'Electrical supply',
+  'motors, generators and transformers': 'Motors & generators',
+  'direction, angles and the globe': 'Direction & globe',
+  'corrosion and everyday chemistry': 'Corrosion & chemistry',
+  'laws of motion and gravity': 'Motion & gravity',
+  'spoken English and clear explanation': 'Clear speaking',
+  'departments and ranks on board': 'Departments & ranks',
+  'merchant navy and Indian Navy': 'Merchant vs Indian Navy',
+  'enclosed space safety': 'Enclosed spaces',
+  'an unsafe instruction from a senior': 'Unsafe order',
+  'watchkeeping and fatigue': 'Watchkeeping & fatigue',
+  'seas, straits and canals': 'Seas & canals',
+  'the coast and ports of India': 'Ports of India',
+  'school, marks and subjects': 'School & marks',
+  'strengths and weaknesses': 'Strengths & gaps',
+  'why the merchant navy': 'Why merchant navy',
+  'the chosen department': 'Chosen department',
+  'months away from home': 'Months away',
+  'discipline and authority': 'Discipline & authority',
+  'teamwork with different people': 'Teamwork',
+  'health, fitness and habits': 'Fitness & habits',
+  'knowledge of the company': 'The company',
+  'plan if not selected': 'If not selected',
+  'long-term commitment': 'Long-term plans',
+  'pumps and refrigeration': 'Pumps & cooling',
+  'marine diesel engines': 'Diesel engines',
+  'basic ship language': 'Ship language',
+  'ship types and cargo': 'Ship types & cargo',
+  'the main conventions': 'Main conventions',
+  'protecting the sea': 'Protecting the sea',
+  'hobbies and interests': 'Hobbies & interests',
 };
-const label = (t: Topic) => sentence(SHORT[t.name] ?? t.name);
-const FILL: Record<Topic['standing'], string> = { strong: 'fill-success', building: 'fill-[rgb(var(--sea-mid))]', weak: 'fill-warning', early: 'fill-calm-faint', unseen: 'fill-[rgb(var(--sea))]' };
-const LIGHT: Record<Idea['state'], string> = { solid: 'fill-success', shaky: 'fill-warning', gap: 'fill-[rgb(var(--sea))] stroke-danger' };
-/** The first to be named come first. */
-const RANK: Record<Topic['standing'], number> = { weak: 0, building: 2, early: 3, strong: 1, unseen: 4 };
-const size = (t: Topic) => (t.standing === 'unseen' ? 5 : 7 + Math.min(4, t.attempts * 0.35));
+const shortName = (t: Topic) => SHORT[t.name] ?? sentence(t.name);
 
-/** Water beside the outermost topics. */
-const EDGE = 56;
-/** Pixels at the top that belong to the choice of topics. */
-const HEAD = 46;
+const STANDING_DOT: Record<Topic['standing'], string> = {
+  strong: 'bg-[#10B981] text-[#fff]',
+  building: 'bg-[#3B82F6] text-[#fff]',
+  weak: 'bg-[#F59E0B] text-[#fff]',
+  early: 'bg-[rgb(var(--hue-slate))] text-black',
+  unseen: 'border border-border-strong bg-surface',
+};
 
-interface View {
-  k: number;
-  x: number;
-  y: number;
+const IDEA_DOT: Record<Idea['state'], string> = {
+  solid: 'bg-[#10B981]',
+  shaky: 'bg-[#F59E0B]',
+  gap: 'bg-[#F43F5E]',
+};
+
+/** Weak and focus topics first inside each zone so urgent items sit at the top. */
+const STANDING_SORT: Record<Topic['standing'], number> = {
+  weak: 1,
+  early: 2,
+  building: 3,
+  strong: 4,
+  unseen: 5,
+};
+
+interface Curve {
+  key: string;
+  d: string;
+  kind: 'in' | 'out' | 'route' | 'pattern';
 }
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface MapProps {
   data: KnowledgeView;
@@ -51,295 +98,529 @@ export interface MapProps {
   /** Ideas that one misunderstanding joins, while they are shown. */
   joined: readonly string[];
   onChoose: (topicId: string) => void;
+  /** Controlled externally if provided. */
   className?: string;
 }
 
 export function KnowledgeMap({ data, chosen, idea, joined, onChoose, className }: MapProps) {
-  const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
-  const [view, setView] = useState<View | null>(null);
-  const now = useRef<View | null>(null);
-  now.current = view;
-  const flight = useRef(0);
+  const [filter, setFilter] = useState<'all' | Area>('all');
+  const [mode, setMode] = useState<'map' | 'grid'>('map');
+  const [hovered, setHovered] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef(new Map<string, HTMLButtonElement>());
+  const [curves, setCurves] = useState<Curve[]>([]);
+  const [canvasSize, setCanvasSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
-  useLayoutEffect(() => {
-    const el = box.current!;
-    const measure = () => setRoom((r) => (r && r.w === el.clientWidth && r.h === el.clientHeight ? r : { w: el.clientWidth, h: el.clientHeight }));
-    measure();
-    const o = new ResizeObserver(measure);
-    o.observe(el);
-    return () => o.disconnect();
-  }, []);
+  const active = hovered ?? chosen;
 
-  const upright = room ? room.w / room.h < 1.05 || room.w < 640 : false;
-  // Not on every change of the marks: the places depend on the topics alone.
-  const key = data.topics.map((t) => t.id).join();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const spots = useMemo(() => layOut(data.topics, data.links, upright ? 0.9 : 1.3), [key, upright]);
-
-  const fit = useMemo<View | null>(() => {
-    if (!room?.w || !room.h || !spots.size) return null;
-    const all = [...spots.values()];
-    const [l, r, t, b] = [Math.min(...all.map((p) => p.x)) - EDGE, Math.max(...all.map((p) => p.x)) + EDGE, Math.min(...all.map((p) => p.y)) - 74, Math.max(...all.map((p) => p.y)) + 44];
-    const head = upright ? HEAD : 0;
-    const k = Math.min(room.w / (r - l), (room.h - head) / (b - t));
-    return { k, x: room.w / 2 - ((l + r) / 2) * k, y: (room.h + head) / 2 - ((t + b) / 2) * k };
-  }, [room, spots, upright]);
-
-  const fly = useCallback((to: View) => {
-    cancelAnimationFrame(flight.current);
-    const from = now.current;
-    if (!from || still()) return setView(to);
-    const began = performance.now();
-    const step = (t: number) => {
-      const p = Math.min(1, (t - began) / 520);
-      const e = 1 - (1 - p) ** 3;
-      setView({ k: from.k + (to.k - from.k) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
-      if (p < 1) flight.current = requestAnimationFrame(step);
-    };
-    flight.current = requestAnimationFrame(step);
-  }, []);
-  useEffect(() => () => cancelAnimationFrame(flight.current), []);
-
-  // Comes to what was chosen. With nothing chosen the whole chart is in view.
-  const wasRoom = useRef(room);
-  useEffect(() => {
-    if (!fit || !room) return;
-    const at = chosen ? spots.get(chosen) : undefined;
-    const k = Math.max(fit.k * (upright ? 2.1 : 1.55), 0.95);
-    const to = at ? { k, x: room.w / 2 - at.x * k, y: room.h / 2 - at.y * k } : fit;
-    if (!now.current || wasRoom.current !== room) setView(to);
-    else fly(to);
-    wasRoom.current = room;
-  }, [chosen, fit, fly, room, spots, upright]);
-
-  const held = useCallback((v: View): View => {
-    const k = Math.min(3.2, Math.max(fit?.k ?? 0.3, v.k));
-    return { ...v, k };
-  }, [fit]);
-  const zoom = useCallback((by: number, cx?: number, cy?: number) => {
-    const v = now.current;
-    if (!v || !room) return;
-    const { k } = held({ ...v, k: v.k * by });
-    const [x, y] = [cx ?? room.w / 2, cy ?? room.h / 2];
-    const to = { k, x: x - ((x - v.x) * k) / v.k, y: y - ((y - v.y) * k) / v.k };
-    if (cx === undefined) fly(to);
-    else setView(to);
-  }, [fly, held, room]);
-
-  // The wheel alone still scrolls the page. With Ctrl, or a pinch on a touchpad, it zooms.
-  useEffect(() => {
-    const el = box.current!;
-    const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      cancelAnimationFrame(flight.current);
-      zoom(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
-    };
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
-  }, [zoom]);
-
-  const fingers = useRef(new Map<number, { x: number; y: number }>());
-  const dragged = useRef(0);
-  const down = (e: PointerEvent) => {
-    if (!fingers.current.size) dragged.current = 0;
-    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  };
-  const move = (e: PointerEvent) => {
-    const was = fingers.current.get(e.pointerId);
-    const v = now.current;
-    if (!was || !v) return;
-    const dx = e.clientX - was.x;
-    const dy = e.clientY - was.y;
-    dragged.current += Math.abs(dx) + Math.abs(dy);
-    // Below this it is a tap with a shaking hand.
-    if (dragged.current < 7) return;
-    cancelAnimationFrame(flight.current);
-    if (!box.current!.hasPointerCapture(e.pointerId)) box.current!.setPointerCapture(e.pointerId);
-    const other = [...fingers.current].find(([id]) => id !== e.pointerId)?.[1];
-    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!other) return setView({ ...v, x: v.x + dx, y: v.y + dy });
-    const r = box.current!.getBoundingClientRect();
-    zoom(Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y)), (e.clientX + other.x) / 2 - r.left, (e.clientY + other.y) / 2 - r.top);
-  };
-  const up = (e: PointerEvent) => fingers.current.delete(e.pointerId);
-
-  const choose = useCallback((id: string) => {
-    if (dragged.current < 7) onChoose(id);
-  }, [onChoose]);
-  const near = fit && view ? view.k > fit.k * 1.05 : false;
-  // Names keep their size on the screen, so where they fit depends on the zoom alone, in small steps.
-  const k = view ? Math.round(view.k * 12) / 12 || 0.08 : 1;
-
-  return (
-    <div className={cn('map-sea relative overflow-hidden', className)}>
-      <div
-        ref={box}
-        className={cn('absolute inset-0 cursor-grab active:cursor-grabbing', near ? 'touch-none' : 'touch-pan-y')}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
-      >
-        {view && (
-          <svg width="100%" height="100%" className="block select-none" role="group" aria-label="Map of your topics. Use the arrow keys to go from one to the next.">
-            <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-              <Chart data={data} spots={spots} k={k} chosen={chosen} idea={idea ?? null} joined={joined} onChoose={choose} />
-            </g>
-          </svg>
-        )}
-      </div>
-      <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-[10px] border border-white/15 bg-surface">
-        {([['Closer', Plus, () => zoom(1.5)], ['Further away', Minus, () => zoom(1 / 1.5)], ['Show the whole map', Maximize, () => fit && fly(fit)]] as const).map(([name, Icon, go]) => (
-          <button key={name} type="button" onClick={go} aria-label={name} title={name} className="flex h-10 w-10 items-center justify-center border-t border-white/10 text-calm first:border-0 hover:bg-white/5 hover:text-white"><Icon size={17} aria-hidden /></button>
-        ))}
-      </div>
-    </div>
+  const focusOrder = useMemo(
+    () => new Map((data.mind?.focus ?? []).map((f, i) => [f.topicId, i + 1])),
+    [data.mind],
   );
-}
+  const focusRoute = useMemo(
+    () => (data.mind?.focus ?? []).map((f) => f.topicId),
+    [data.mind],
+  );
 
-const Chart = memo(function Chart({ data, spots, k, chosen, idea, joined, onChoose }: { data: KnowledgeView; spots: ReturnType<typeof layOut>; k: number; chosen: string | null; idea: string | null; joined: readonly string[]; onChoose: (id: string) => void }) {
-  const g = useRef<SVGGElement>(null);
-  const focus = useMemo(() => new Map(data.mind?.focus.map((f, i) => [f.topicId, i + 1])), [data.mind]);
-  const topics = useMemo(() => data.topics.filter((t) => spots.has(t.id)), [data.topics, spots]);
   const ideasOf = useMemo(() => {
     const m = new Map<string, Idea[]>();
     for (const i of data.ideas) m.set(i.topicId, [...(m.get(i.topicId) ?? []), i]);
     return m;
   }, [data.ideas]);
-  const near = useMemo(() => new Set(data.links.filter(([a, b]) => a === chosen || b === chosen).flat()), [data.links, chosen]);
-  /** One pixel of the screen, on the map. */
-  const px = 1 / k;
-  // A little smaller when far away, so that forty dots do not become one.
-  const dot = px * Math.min(1, 0.62 + k * 0.4);
-  const orbit = 21 * dot;
 
-  const places = useMemo(() => {
-    const at = new Map<string, { x: number; y: number }>();
-    for (const [id, list] of ideasOf) {
-      const spot = spots.get(id);
-      if (spot) around(spot, list.length, orbit).forEach((p, i) => at.set(list[i]!.id, p));
+  /** Topics linked by the currently toggled misunderstanding pattern. */
+  const joinedTopics = useMemo(() => {
+    if (!joined.length) return new Set<string>();
+    const idSet = new Set(joined);
+    return new Set(data.ideas.filter((i) => idSet.has(i.id)).map((i) => i.topicId));
+  }, [joined, data.ideas]);
+
+  const activeIdeaTopic = useMemo(() => {
+    if (!idea) return null;
+    return data.ideas.find((i) => i.id === idea)?.topicId ?? null;
+  }, [idea, data.ideas]);
+
+  const related = useMemo(() => {
+    const incoming = new Set<string>();
+    const outgoing = new Set<string>();
+    if (!active) return { incoming, outgoing, any: new Set<string>() };
+    for (const [a, b] of data.links) {
+      if (b === active) incoming.add(a);
+      if (a === active) outgoing.add(b);
     }
-    return at;
-  }, [ideasOf, spots, orbit]);
-  const areas = useMemo(() => AREAS.flatMap((a) => {
-    const own = topics.filter((t) => t.round === a).map((t) => spots.get(t.id)!);
-    return own.length ? [{ a, x: own.reduce((s, p) => s + p.x, 0) / own.length, y: Math.min(...own.map((p) => p.y)) - 34 - 6 * px, size: Math.min(24, 15 * px) }] : [];
-  }), [topics, spots, px]);
-  const named = useMemo(() => {
-    const xs = topics.map((t) => spots.get(t.id)!.x * k);
-    const edge = [Math.min(...xs) - EDGE * k, Math.max(...xs) + EDGE * k] as const;
-    const taken = areas.map((a) => { const w = ROUND[a.a].length * a.size * k * 0.32; return { l: a.x * k - w, r: a.x * k + w, t: (a.y - a.size) * k, b: a.y * k + 4 }; });
-    const rank = (t: Topic) => (t.id === chosen ? -9 : focus.has(t.id) ? -8 + focus.get(t.id)! : near.has(t.id) ? -2 : RANK[t.standing]);
-    return names([...topics].sort((a, b) => rank(a) - rank(b)).map((t) => ({ ...spots.get(t.id)!, text: label(t), r: (size(t) + 3) * dot * k, top: (ideasOf.has(t.id) ? 26 : size(t) + 2) * dot * k, must: t.id === chosen || focus.has(t.id) })), k, 12.5, { edge, taken });
-  }, [topics, spots, k, chosen, focus, near, ideasOf, dot, areas]);
+    return { incoming, outgoing, any: new Set([...incoming, ...outgoing, active]) };
+  }, [active, data.links]);
 
-  const order = topics.map((t) => t.id);
-  const keys = (e: KeyboardEvent, id: string) => {
-    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (by) {
-      const next = order[(order.indexOf(id) + by + order.length) % order.length]!;
-      onChoose(next);
-      g.current?.querySelector<SVGGElement>(`[data-topic="${CSS.escape(next)}"]`)?.focus({ preventScroll: true });
-    } else if (e.key !== 'Enter' && e.key !== ' ') return;
-    else onChoose(id);
-    e.preventDefault();
-  };
-  const tab = chosen && spots.has(chosen) ? chosen : (data.mind?.focus[0]?.topicId ?? order[0]);
-  const bend = (a: { x: number; y: number }, b: { x: number; y: number }, by = 0.16) => `M${a.x} ${a.y}Q${(a.x + b.x) / 2 - (b.y - a.y) * by} ${(a.y + b.y) / 2 + (b.x - a.x) * by} ${b.x} ${b.y}`;
-  const route = (data.mind?.focus ?? []).flatMap((f) => spots.get(f.topicId) ?? []);
-  const knots = joined.flatMap((id) => places.get(id) ?? []);
+  const visibleAreas = useMemo(
+    () => (filter === 'all' ? AREAS : AREAS.filter((a) => a === filter)),
+    [filter],
+  );
+
+  const topicsByArea = useMemo(() => {
+    const out = new Map<Area, Topic[]>();
+    for (const a of AREAS) {
+      const list = data.topics
+        .filter((t) => t.round === a)
+        .sort((x, y) => {
+          const fx = focusOrder.get(x.id) ?? 99;
+          const fy = focusOrder.get(y.id) ?? 99;
+          if (fx !== fy) return fx - fy;
+          const sx = STANDING_SORT[x.standing];
+          const sy = STANDING_SORT[y.standing];
+          if (sx !== sy) return sx - sy;
+          return (ideasOf.get(y.id)?.length ?? 0) - (ideasOf.get(x.id)?.length ?? 0);
+        });
+      out.set(a, list);
+    }
+    return out;
+  }, [data.topics, focusOrder, ideasOf]);
+
+  const recomputeCurves = useCallback(() => {
+    const root = canvasRef.current;
+    if (!root || mode !== 'map') {
+      setCurves([]);
+      return;
+    }
+    const base = root.getBoundingClientRect();
+    setCanvasSize({ w: Math.max(1, root.scrollWidth), h: Math.max(1, root.scrollHeight) });
+
+    const centerOf = (id: string) => {
+      const el = nodeRefs.current.get(id);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left - base.left + root.scrollLeft + r.width / 2,
+        y: r.top - base.top + root.scrollTop + r.height / 2,
+        l: r.left - base.left + root.scrollLeft,
+        r: r.right - base.left + root.scrollLeft,
+        t: r.top - base.top + root.scrollTop,
+        b: r.bottom - base.top + root.scrollTop,
+      };
+    };
+
+    type Box = { x: number; y: number; l: number; r: number; t: number; b: number };
+    const anchorPair = (a: Box, b: Box) => {
+      if (Math.abs(a.y - b.y) < 18) {
+        return a.x < b.x
+          ? [{ x: a.r, y: a.y }, { x: b.l, y: b.y }] as const
+          : [{ x: a.l, y: a.y }, { x: b.r, y: b.y }] as const;
+      }
+      return a.y < b.y
+        ? [{ x: a.x, y: a.b }, { x: b.x, y: b.t }] as const
+        : [{ x: a.x, y: a.t }, { x: b.x, y: b.b }] as const;
+    };
+
+    const bezier = (pa: Box, pb: Box, lift = 28) => {
+      const [a, b] = anchorPair(pa, pb);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / dist) * Math.min(lift, dist * 0.14);
+      const ny = (dx / dist) * Math.min(lift, dist * 0.14);
+      return `M${a.x.toFixed(1)},${a.y.toFixed(1)} Q${((a.x + b.x) / 2 + nx).toFixed(1)},${((a.y + b.y) / 2 + ny).toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+    };
+
+    const list: Curve[] = [];
+
+    if (joinedTopics.size > 1) {
+      const pts = [...joinedTopics].flatMap((id) => {
+        const c = centerOf(id);
+        return c ? [{ id, ...c }] : [];
+      });
+      for (let i = 1; i < pts.length; i++) {
+        list.push({
+          key: `p-${pts[i - 1]!.id}-${pts[i]!.id}`,
+          d: bezier(pts[i - 1]!, pts[i]!, 32),
+          kind: 'pattern',
+        });
+      }
+    }
+
+    if (active) {
+      for (const [a, b] of data.links) {
+        if (a !== active && b !== active) continue;
+        const pa = centerOf(a);
+        const pb = centerOf(b);
+        if (!pa || !pb) continue;
+        list.push({
+          key: `${a}>${b}`,
+          d: bezier(pa, pb, 24),
+          kind: b === active ? 'in' : 'out',
+        });
+      }
+    } else if (focusRoute.length > 1) {
+      const pts = focusRoute.flatMap((id) => {
+        const c = centerOf(id);
+        return c ? [{ id, ...c }] : [];
+      });
+      for (let i = 1; i < pts.length; i++) {
+        list.push({
+          key: `r-${pts[i - 1]!.id}-${pts[i]!.id}`,
+          d: bezier(pts[i - 1]!, pts[i]!, 30),
+          kind: 'route',
+        });
+      }
+    }
+
+    setCurves(list);
+  }, [active, data.links, focusRoute, joinedTopics, mode]);
+
+  useLayoutEffect(() => {
+    recomputeCurves();
+  }, [recomputeCurves, filter, data.topics, chosen, hovered]);
+
+  useEffect(() => {
+    const root = canvasRef.current;
+    if (!root) return;
+    const ro = new ResizeObserver(() => recomputeCurves());
+    ro.observe(root);
+    window.addEventListener('resize', recomputeCurves);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', recomputeCurves);
+    };
+  }, [recomputeCurves]);
+
+  const setNodeRef = useCallback((id: string, el: HTMLButtonElement | null) => {
+    if (el) nodeRefs.current.set(id, el);
+    else nodeRefs.current.delete(id);
+  }, []);
 
   return (
-    <g ref={g}>
-      {/* The islands, with depth lines around them as on a sea chart. */}
-      <g aria-hidden="true">
-        {[104, 82, 60].map((r, n) => (
-          <g key={r} className={['fill-[rgb(var(--shoal-1))]', 'fill-[rgb(var(--shoal-2))]', 'fill-[rgb(var(--land))]'][n]}>
-            {topics.map((t) => <circle key={t.id} cx={spots.get(t.id)!.x} cy={spots.get(t.id)!.y} r={r} />)}
-          </g>
-        ))}
-        {areas.map(({ a, x, y, size: s }) => <text key={a} x={x} y={y} textAnchor="middle" fontSize={s} className="fill-calm font-montserrat font-bold" opacity={chosen ? 0.55 : 1}>{ROUND[a]}</text>)}
-      </g>
-
-      <g fill="none" aria-hidden="true">
-        {data.links.map(([a, b]) => {
-          const p = spots.get(a);
-          const q = spots.get(b);
-          const lit = a === chosen || b === chosen;
-          return p && q && <path key={`${a}>${b}`} d={bend(p, q)} className={lit ? 'map-flow stroke-accent' : 'stroke-white/10'} strokeWidth={(lit ? 2 : 1) * px} strokeDasharray={lit ? `${5 * px} ${4 * px}` : undefined} />;
-        })}
-        {!chosen && route.length > 1 && route.slice(1).map((p, i) => <path key={i} d={bend(route[i]!, p, 0.2)} className="map-flow stroke-accent" strokeWidth={2.4 * px} strokeDasharray={`${1 * px} ${6 * px}`} strokeLinecap="round" />)}
-        {knots.length > 1 && knots.slice(1).map((p, i) => <path key={i} d={bend(knots[i]!, p, 0.12)} className="stroke-accent" strokeWidth={2 * px} />)}
-      </g>
-
-      {topics.map((t, n) => {
-        const { x, y } = spots.get(t.id)!;
-        const own = ideasOf.get(t.id) ?? [];
-        const on = t.id === chosen;
-        const place = focus.get(t.id);
-        const r = size(t) * dot;
-        const l = named.get(t.id);
-        const dim = Boolean(chosen) && !on && !near.has(t.id);
-        return (
-          <g
-            key={t.id}
-            data-topic={t.id}
-            role="button"
-            tabIndex={t.id === tab ? 0 : -1}
-            aria-pressed={on}
-            aria-label={`${sentence(t.name)}: ${STANDING[t.standing].label.toLowerCase()}${own.length ? `, ${plural(own.length, 'idea')} found` : ''}${place ? `, number ${place} to work on` : ''}`}
-            onClick={() => onChoose(t.id)}
-            onKeyDown={(e) => keys(e, t.id)}
-            className="map-topic cursor-pointer outline-none"
-            style={{ animationDelay: `${n * 12}ms` }}
-          >
-            <circle cx={x} cy={y} r={Math.max(22 * px, r * 2)} fill="transparent" />
-            <g opacity={dim ? 0.5 : 1}>
-              <circle cx={x} cy={y} r={r + 5 * dot} strokeWidth={2.5 * px} className="map-ring fill-transparent" />
-              {t.standing !== 'unseen' && t.standing !== 'early' && <circle cx={x} cy={y} r={r * 1.75} className={FILL[t.standing]} opacity={0.18} />}
-              {own.map((i) => {
-                const p = places.get(i.id)!;
-                const hot = i.id === idea || joined.includes(i.id);
-                return (
-                  <g key={i.id}>
-                    <line x1={x} y1={y} x2={p.x} y2={p.y} strokeWidth={px} className="stroke-white/20" />
-                    {hot && <circle cx={p.x} cy={p.y} r={8 * dot} strokeWidth={2 * px} className="map-hot fill-none stroke-accent" />}
-                    <circle cx={p.x} cy={p.y} r={(3 + i.strength * 2) * dot} strokeWidth={1.8 * px} className={cn('transition-colors duration-700', LIGHT[i.state])}><title>{`${sentence(i.name)}: ${IDEA[i.state].label.toLowerCase()}`}</title></circle>
-                  </g>
-                );
-              })}
-              <circle cx={x} cy={y} r={r} strokeWidth={(t.standing === 'unseen' ? 1.6 : 2) * px} className={cn(FILL[t.standing], 'transition-colors duration-700', t.standing === 'unseen' ? 'stroke-calm-faint' : 'stroke-[rgb(var(--land))]')} />
-              {t.standing === 'strong' && <path d={`M${x - r * 0.42} ${y + r * 0.04}l${r * 0.3} ${r * 0.32}l${r * 0.55} ${-r * 0.66}`} fill="none" strokeWidth={1.8 * px} strokeLinecap="round" strokeLinejoin="round" className="stroke-[rgb(var(--land))]" />}
-              {t.standing === 'weak' && <path d={`M${x} ${y - r * 0.45}v${r * 0.5}M${x} ${y + r * 0.44}v0.01`} fill="none" strokeWidth={1.9 * px} strokeLinecap="round" className="stroke-[rgb(var(--land))]" />}
-              {on && <circle cx={x} cy={y} r={r + 5 * dot} strokeWidth={2.5 * px} className="fill-none stroke-accent" />}
-              {place && !chosen && (
-                <g transform={`translate(${x + r * 0.95} ${y - r * 0.95}) scale(${px})`} aria-hidden="true">
-                  <circle r={9} className="fill-accent stroke-[rgb(var(--land))]" strokeWidth={1.5} />
-                  <text textAnchor="middle" dy="0.35em" fontSize={11.5} className="fill-accent-on font-bold">{place}</text>
-                </g>
-              )}
-            </g>
-            {l && (
-              <text
-                transform={`translate(${x + l.dx * px} ${y + l.dy * px}) scale(${px})`} textAnchor={l.anchor} fontSize={12.5} strokeWidth={3.5} paintOrder="stroke"
-                className={cn('stroke-[rgb(var(--land))]', on || place ? 'fill-white font-bold' : t.standing === 'unseen' || dim ? 'fill-calm-faint' : 'fill-white font-medium')}
-              >
-                {label(t)}
-              </text>
+    <div className={cn('flex flex-col overflow-hidden bg-surface', className)}>
+      {/* Clean top toolbar: area pills + Map/Grid toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by area">
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            aria-pressed={filter === 'all'}
+            className={cn(
+              'rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors',
+              filter === 'all'
+                ? 'bg-white text-black'
+                : 'border border-border bg-primary text-calm hover:text-white',
             )}
-          </g>
-        );
-      })}
-    </g>
-  );
-});
+          >
+            All ({data.topics.length})
+          </button>
+          {AREAS.map((a) => {
+            const meta = ROUND_META[a];
+            const Icon = meta.icon;
+            const list = topicsByArea.get(a) ?? [];
+            const strong = list.filter((t) => t.standing === 'strong').length;
+            const on = filter === a;
+            return (
+              <button
+                key={a}
+                type="button"
+                onClick={() => setFilter(on ? 'all' : a)}
+                aria-pressed={on}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors',
+                  on
+                    ? cn(TONE[meta.tone].soft, TONE[meta.tone].border, TONE[meta.tone].text)
+                    : 'border-border bg-primary text-calm hover:text-white',
+                )}
+              >
+                <Icon size={12} className={on ? TONE[meta.tone].text : 'text-calm-faint'} aria-hidden />
+                <span>{meta.short}</span>
+                <span className="tnum opacity-70">{strong}/{list.length}</span>
+              </button>
+            );
+          })}
+        </div>
 
-/** What the colours say, in words. */
+        <div className="inline-flex rounded-lg border border-border bg-primary p-0.5" role="group" aria-label="View mode">
+          <button
+            type="button"
+            onClick={() => setMode('map')}
+            aria-pressed={mode === 'map'}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors',
+              mode === 'map' ? 'bg-surface text-white shadow-sm' : 'text-calm hover:text-white',
+            )}
+          >
+            <Network size={13} aria-hidden />
+            Map
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('grid')}
+            aria-pressed={mode === 'grid'}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors',
+              mode === 'grid' ? 'bg-surface text-white shadow-sm' : 'text-calm hover:text-white',
+            )}
+          >
+            <LayoutGrid size={13} aria-hidden />
+            Cards
+          </button>
+        </div>
+      </div>
+
+      {/* Main dot-grid workspace */}
+      <div
+        ref={canvasRef}
+        className="map-sea relative flex-1 overflow-y-auto p-3.5 sm:p-5"
+        role="group"
+        aria-label="Map of your topics"
+      >
+        {/* Dynamic connection overlay (shown clearly above cards only for active topic, coach route, or pattern) */}
+        {mode === 'map' && curves.length > 0 && (
+          <svg
+            width={canvasSize.w}
+            height={canvasSize.h}
+            className={cn('pointer-events-none absolute left-0 top-0', active || joinedTopics.size > 1 ? 'z-[3]' : 'z-[1]')}
+            aria-hidden="true"
+          >
+            <defs>
+              <marker id="map-arrow-in" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M1,1 L7,4 L1,7" fill="none" stroke="rgb(var(--hue-blue))" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </marker>
+              <marker id="map-arrow-out" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M1,1 L7,4 L1,7" fill="none" stroke="rgb(var(--hue-emerald))" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </marker>
+            </defs>
+            {curves.map((c) => {
+              const stroke =
+                c.kind === 'in'
+                  ? 'rgb(var(--hue-blue))'
+                  : c.kind === 'out'
+                    ? 'rgb(var(--hue-emerald))'
+                    : c.kind === 'pattern'
+                      ? 'rgb(var(--hue-rose))'
+                      : 'rgb(var(--signal))';
+              return (
+                <path
+                  key={c.key}
+                  d={c.d}
+                  fill="none"
+                  stroke={stroke}
+                  strokeOpacity={c.kind === 'route' ? 0.5 : 0.72}
+                  strokeWidth={c.kind === 'pattern' ? 2.2 : 1.9}
+                  strokeDasharray={c.kind === 'route' || c.kind === 'pattern' ? '6 5' : undefined}
+                  strokeLinecap="round"
+                  markerEnd={c.kind === 'in' ? 'url(#map-arrow-in)' : c.kind === 'out' ? 'url(#map-arrow-out)' : undefined}
+                  className={c.kind === 'route' ? 'map-flow' : undefined}
+                />
+              );
+            })}
+          </svg>
+        )}
+
+        {mode === 'map' ? (
+          <div className="relative z-[2] space-y-4">
+            {visibleAreas.map((a) => {
+              const meta = ROUND_META[a];
+              const list = topicsByArea.get(a) ?? [];
+              if (!list.length) return null;
+              const strong = list.filter((t) => t.standing === 'strong').length;
+              const weak = list.filter((t) => t.standing === 'weak').length;
+              const areaIdeas = list.flatMap((t) => ideasOf.get(t.id) ?? []);
+              const solidCount = areaIdeas.filter((i) => i.state === 'solid').length;
+              const gapCount = areaIdeas.filter((i) => i.state === 'gap').length;
+
+              return (
+                <section
+                  key={a}
+                  className="rounded-[16px] border border-border bg-surface/95 p-3.5 shadow-[var(--lift)] backdrop-blur-sm sm:p-4"
+                  aria-label={ROUND[a]}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <IconTile icon={meta.icon} tone={meta.tone} size="sm" />
+                      <div>
+                        <h3 className="text-[14px] font-semibold leading-tight text-white">{ROUND[a]}</h3>
+                        <p className="tnum mt-0.5 text-[12px] text-calm">
+                          {strong} of {list.length} strong
+                          {weak > 0 && <span className="text-[rgb(var(--hue-amber))]"> · {weak} need work</span>}
+                          {areaIdeas.length > 0 && (
+                            <span className="text-calm-faint">
+                              {' '}· {solidCount} solid{gapCount > 0 ? `, ${gapCount} missing` : ''}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="w-28 shrink-0">
+                      <SegmentedBar value={strong} max={list.length} segments={8} tone={meta.tone} label={`${ROUND[a]} mastery`} />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {list.map((t) => {
+                      const own = ideasOf.get(t.id) ?? [];
+                      const on = t.id === chosen;
+                      const isHot = t.id === activeIdeaTopic || joinedTopics.has(t.id);
+                      const isIn = related.incoming.has(t.id);
+                      const isOut = related.outgoing.has(t.id);
+                      const place = focusOrder.get(t.id);
+                      const dimmed = Boolean(active) && !related.any.has(t.id) && !isHot;
+
+                      return (
+                        <button
+                          key={t.id}
+                          ref={(el) => setNodeRef(t.id, el)}
+                          type="button"
+                          data-topic={t.id}
+                          aria-pressed={on}
+                          aria-label={`${sentence(t.name)}: ${STANDING[t.standing].label.toLowerCase()}${own.length ? `, ${plural(own.length, 'idea')} found` : ''}${place ? `, number ${place} to work on` : ''}`}
+                          onClick={() => onChoose(t.id)}
+                          onMouseEnter={() => setHovered(t.id)}
+                          onMouseLeave={() => setHovered(null)}
+                          onFocus={() => setHovered(t.id)}
+                          onBlur={() => setHovered(null)}
+                          className={cn(
+                            'map-topic group relative inline-flex items-center gap-2 rounded-[11px] border px-2.5 py-1.5 text-left text-[13px] transition-all duration-150',
+                            on
+                              ? 'border-accent bg-[rgb(var(--tint-violet))] font-semibold text-white ring-2 ring-accent/25 shadow-sm'
+                              : isHot
+                                ? 'border-[rgb(var(--edge-rose))] bg-[rgb(var(--tint-rose))] font-medium text-white ring-1 ring-[#F43F5E]/40'
+                                : isIn
+                                  ? 'border-[rgb(var(--edge-blue))] bg-[rgb(var(--tint-blue))] text-white'
+                                  : isOut
+                                    ? 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))] text-white'
+                                    : t.standing === 'weak'
+                                      ? 'border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))]/50 text-white hover:border-[rgb(var(--hue-amber))]'
+                                      : t.standing === 'strong'
+                                        ? 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))]/40 text-white hover:border-[rgb(var(--hue-emerald))]'
+                                        : 'border-border bg-primary/70 text-white hover:border-border-strong hover:bg-surface',
+                            dimmed && 'opacity-45',
+                          )}
+                        >
+                          <span className={cn('flex h-4 w-4 shrink-0 items-center justify-center rounded-full', STANDING_DOT[t.standing])} aria-hidden>
+                            {t.standing === 'strong' && <Check size={10} strokeWidth={3} />}
+                            {t.standing === 'weak' && <AlertTriangle size={9} strokeWidth={2.6} />}
+                            {t.standing === 'building' && <Sparkles size={9} strokeWidth={2.4} />}
+                            {t.standing === 'early' && <Clock size={9} strokeWidth={2.4} />}
+                          </span>
+
+                          <span className="leading-snug">{shortName(t)}</span>
+
+                          {t.safety && (
+                            <ShieldAlert size={13} className="shrink-0 text-[rgb(var(--hue-rose))]" aria-label="Safety topic" />
+                          )}
+
+                          {own.length > 0 && (
+                            <span className="flex items-center gap-0.5 pl-0.5" aria-hidden="true">
+                              {own.slice(0, 5).map((i) => (
+                                <span
+                                  key={i.id}
+                                  title={`${sentence(i.name)}: ${IDEA[i.state].label.toLowerCase()}`}
+                                  className={cn('h-1.5 w-1.5 rounded-full', IDEA_DOT[i.state])}
+                                />
+                              ))}
+                              {own.length > 5 && <span className="tnum text-[10px] text-calm-faint">+{own.length - 5}</span>}
+                            </span>
+                          )}
+
+                          {place && (
+                            <span
+                              className="ml-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-on"
+                              aria-hidden="true"
+                            >
+                              {place}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tiny contextual hint right when inspecting a topic */}
+                  {active && (related.incoming.size > 0 || related.outgoing.size > 0) && list.some((t) => t.id === active) && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-2.5 text-[11px] text-calm">
+                      {related.incoming.size > 0 && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#3B82F6]" />
+                          Builds on {plural(related.incoming.size, 'topic')}
+                        </span>
+                      )}
+                      {related.outgoing.size > 0 && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+                          Helps with {plural(related.outgoing.size, 'topic')}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          /* Clean card grid view */
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleAreas.flatMap((a) =>
+              (topicsByArea.get(a) ?? []).map((t) => {
+                const meta = ROUND_META[a];
+                const own = ideasOf.get(t.id) ?? [];
+                const solid = own.filter((i) => i.state === 'solid').length;
+                const shaky = own.filter((i) => i.state === 'shaky').length;
+                const gap = own.filter((i) => i.state === 'gap').length;
+                const place = focusOrder.get(t.id);
+                const on = t.id === chosen;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onChoose(t.id)}
+                    className={cn(
+                      'flex flex-col rounded-[14px] border bg-surface p-3.5 text-left shadow-[var(--lift)] transition-all hover:border-border-strong',
+                      on ? 'border-accent ring-2 ring-accent/20' : 'border-border',
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <IconTile icon={t.safety ? ShieldAlert : meta.icon} tone={t.safety ? 'rose' : meta.tone} size="sm" />
+                      <div className="flex items-center gap-1.5">
+                        {place && <span className="inline-flex h-5 items-center rounded-full bg-accent px-2 text-[11px] font-bold text-accent-on">#{place}</span>}
+                        <StandingPill standing={t.standing} short />
+                      </div>
+                    </div>
+                    <h3 className="mt-2.5 text-[14px] font-semibold leading-snug text-white">{shortName(t)}</h3>
+                    <p className="mt-0.5 text-[12px] text-calm">{meta.short}{t.attempts > 0 ? ` · ${plural(t.attempts, 'answer')}` : ''}</p>
+                    <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between gap-2">
+                      {own.length > 0 ? (
+                        <div className="flex items-center gap-2 text-[11px] font-medium">
+                          {solid > 0 && <span className="text-[rgb(var(--hue-emerald))]">{solid} solid</span>}
+                          {shaky > 0 && <span className="text-[rgb(var(--hue-amber))]">{shaky} shaky</span>}
+                          {gap > 0 && <span className="text-[rgb(var(--hue-rose))]">{gap} missing</span>}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-calm-faint">No ideas mapped yet</span>
+                      )}
+                      {own.length > 0 && (
+                        <span className="flex gap-1" aria-hidden>
+                          {own.slice(0, 6).map((i) => <span key={i.id} className={cn('h-2 w-2 rounded-full', IDEA_DOT[i.state])} />)}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              }),
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Crisp pill legend under the map. */
 export const MapKey = () => (
-  <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-calm" aria-label="What the map shows">
-    {(['strong', 'building', 'weak', 'early', 'unseen'] as const).map((s) => (
-      <li key={s} className="flex items-center gap-1.5"><svg width="12" height="12" aria-hidden><circle cx="6" cy="6" r="4.8" strokeWidth="1.5" className={cn(FILL[s], s === 'unseen' && 'stroke-calm-faint')} /></svg>{STANDING[s].label}</li>
-    ))}
-    <li className="flex items-center gap-1.5"><svg width="22" height="12" aria-hidden><circle cx="5" cy="6" r="3.2" className="fill-success" /><circle cx="15" cy="6" r="3" strokeWidth="1.6" className="fill-transparent stroke-danger" /></svg>Single ideas, solid or missing</li>
+  <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-calm" aria-label="What the map shows">
+    <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />Strong</li>
+    <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#3B82F6]" />Getting there</li>
+    <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />Needs work</li>
+    <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--hue-slate))]" />Too early</li>
+    <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-border-strong bg-surface" />Not tried</li>
+    <li className="flex items-center gap-1.5"><span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-accent-on">1</span>Route</li>
+    <li className="flex items-center gap-1.5">
+      <span className="flex items-center gap-0.5"><span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" /><span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" /><span className="h-1.5 w-1.5 rounded-full bg-[#F43F5E]" /></span>
+      Ideas (solid, shaky, missing)
+    </li>
+    <li className="text-calm-faint">Hover or select any topic to see its links</li>
   </ul>
 );

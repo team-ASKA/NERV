@@ -1,21 +1,40 @@
-/** Everything that is an interview: the kinds, the companies, and what the panel knows about them. */
+/** Everything that is an interview: pastel visual cards for each format, your form, and company rooms. */
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ArrowRight, Check } from 'lucide-react';
+import {
+  Anchor,
+  ArrowRight,
+  Check,
+  Clock,
+  Compass,
+  Mic,
+  Sparkles,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { COMPANIES } from '../../../shared/companies';
 import type { CourseKind } from '../../../shared/learning';
 import type { LearnHome } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
-import { Go, LinkButton, PageTitle, Rows, Section, Stage, Stale, Wrong, ago, kindOf, pending, textLink } from '../../components/parts';
+import { LinkButton, PageTitle, Section, Stage, Stale, Wrong, ago, kindOf, pending, textLink } from '../../components/parts';
+import { BannerArt, IconTile, Pill, SegmentedBar, TONE, companyTone, type ArtKind, type Tone } from '../../components/visual';
 import { Button } from '../../components/ui';
+import { cn } from '../../lib/cn';
 import { useStart } from './useStart';
 
 const WHAT: Record<CourseKind, string> = {
   drill: 'A short one for every day, on what you are learning this week.',
   round: 'One subject for longer, with more follow-up questions.',
   mock: 'The whole thing: school science, then ship and safety, then you as a person.',
-  panel: 'A captain, a chief engineer and an HR officer at one table, in the style of one company. You get one you have not met yet, or choose below.',
+  panel: 'A captain, a chief engineer and an HR officer at one table, in the style of one company.',
+};
+
+const KIND_STYLE: Record<CourseKind, { tone: Tone; art: ArtKind; tag: string; icon: typeof Mic }> = {
+  drill: { tone: 'emerald', art: 'drill', tag: 'Daily', icon: Sparkles },
+  round: { tone: 'blue', art: 'round', tag: 'Focused', icon: Compass },
+  mock: { tone: 'violet', art: 'mock', tag: 'Full exam', icon: Mic },
+  panel: { tone: 'amber', art: 'panel', tag: '3-person panel', icon: Users },
 };
 
 export default function Interviews() {
@@ -40,50 +59,136 @@ function Content({ data }: { data: LearnHome }) {
   }, [hash]);
   return (
     <>
-      <Stage className="mt-6">
-        {active ? (
-          <>
-            <h2 className="font-montserrat text-[22px] font-bold tracking-[-0.02em]">You have an interview open</h2>
-            <p className="mt-2 text-[15px] leading-[1.55] text-calm">{kindOf(active.plan.kind, active.plan.company)}, started {ago(active.startedAt).toLowerCase()}. Your answers so far are saved.</p>
-            <LinkButton className="mt-5" size="lg" to={`/interviews/${active.id}`} rightIcon={<ArrowRight size={16} aria-hidden />}>Carry on</LinkButton>
-          </>
-        ) : none ? (
-          <>
-            <h2 className="font-montserrat text-[22px] font-bold tracking-[-0.02em]">{finished ? 'You have finished your interviews' : 'Done for today'}</h2>
-            <p className="mt-2 max-w-[56ch] text-[15px] leading-[1.55] text-calm">{finished ? 'Every interview in your course is done. Practice stays open.' : 'That was today’s last one. New ones open tomorrow, and practice is always open.'}</p>
-            <LinkButton className="mt-5" size="lg" to="/practice" rightIcon={<ArrowRight size={16} aria-hidden />}>Practise questions</LinkButton>
-          </>
-        ) : (
-          <ul className="-my-2 divide-y divide-white/10">
+      {active ? (
+        <Stage className="mt-6">
+          <Pill tone="amber" icon={Mic}>Open now</Pill>
+          <h2 className="mt-2 font-montserrat text-[22px] font-bold tracking-[-0.02em]">You have an interview open</h2>
+          <p className="mt-2 text-[15px] leading-[1.55] text-calm">{kindOf(active.plan.kind, active.plan.company)}, started {ago(active.startedAt).toLowerCase()}. Your answers so far are saved.</p>
+          <LinkButton className="mt-5" size="lg" to={`/interviews/${active.id}`} rightIcon={<ArrowRight size={16} aria-hidden />}>Carry on</LinkButton>
+        </Stage>
+      ) : none ? (
+        <Stage className="mt-6">
+          <Pill tone="emerald" icon={Check}>{finished ? 'Course complete' : 'Daily limit reached'}</Pill>
+          <h2 className="mt-2 font-montserrat text-[22px] font-bold tracking-[-0.02em]">{finished ? 'You have finished your interviews' : 'Done for today'}</h2>
+          <p className="mt-2 max-w-[56ch] text-[15px] leading-[1.55] text-calm">{finished ? 'Every interview in your course is done. Practice stays open.' : 'That was today’s last one. New ones open tomorrow, and practice is always open.'}</p>
+          <LinkButton className="mt-5" size="lg" to="/practice" rightIcon={<ArrowRight size={16} aria-hidden />}>Practise questions</LinkButton>
+        </Stage>
+      ) : (
+        <div className="settle settle-1 mt-6">
+          <div className="grid gap-4 sm:grid-cols-2">
             {data.kinds.map((k) => {
               const next = k.kind === data.next.kind;
+              const style = KIND_STYLE[k.kind];
+              const TagIcon = style.icon;
               return (
-                <li key={k.kind} className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-                  <div className="min-w-0">
-                    <h2 className="text-[17px] font-semibold">{k.label}{next && <span className="ml-2 rounded-md bg-white/10 px-2 py-0.5 text-[13px] font-medium">Next in your plan</span>}</h2>
-                    <p className="mt-1 max-w-[56ch] text-[14px] leading-[1.55] text-calm">{WHAT[k.kind]}</p>
-                    <p className="tnum mt-1 text-[13px] text-calm">{k.questions} questions, about {k.minutes} minutes</p>
+                <div
+                  key={k.kind}
+                  className={cn(
+                    'group flex flex-col overflow-hidden rounded-[16px] border bg-surface p-2.5 shadow-[var(--lift)] transition-all duration-150 hover:border-border-strong',
+                    next ? 'border-accent/60 ring-1 ring-accent/20' : 'border-border',
+                  )}
+                >
+                  <div className={cn('relative flex h-[116px] items-center justify-center rounded-[11px] border', TONE[style.tone].soft, TONE[style.tone].border)}>
+                    <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm">
+                      <TagIcon size={11} className={TONE[style.tone].text} aria-hidden />
+                      {style.tag}
+                    </span>
+                    {next && (
+                      <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-on shadow-sm">
+                        Next in your plan
+                      </span>
+                    )}
+                    <BannerArt kind={style.art} className="h-[68px] w-[96px] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.04]" />
                   </div>
-                  <Button className="shrink-0 self-start sm:self-center" variant={next ? 'primary' : 'secondary'} disabled={busy} aria-label={`Start: ${k.label}`} onClick={() => start({ kind: k.kind })}>Start</Button>
-                </li>
+                  <div className="flex flex-1 flex-col px-2 pb-2 pt-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <h2 className="text-[17px] font-semibold text-white">{k.label}</h2>
+                      <Pill tone="slate" icon={Clock} className="tnum shrink-0">{k.minutes} min</Pill>
+                    </div>
+                    <p className="mt-1.5 text-[13.5px] leading-[1.5] text-calm">{WHAT[k.kind]}</p>
+                    <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+                      <span className="tnum text-[12px] font-medium text-calm-faint">{k.questions} questions</span>
+                      <Button
+                        size="sm"
+                        variant={next ? 'primary' : 'secondary'}
+                        disabled={busy}
+                        aria-label={`Start: ${k.label}`}
+                        rightIcon={<ArrowRight size={14} aria-hidden />}
+                        onClick={() => start({ kind: k.kind })}
+                      >
+                        Start
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               );
             })}
-          </ul>
-        )}
-        <Wrong className="mt-4">{problem}</Wrong>
-        <p className="tnum mt-6 border-t border-white/10 pt-4 text-[13px] text-calm">{a.today} of {a.perDay} interviews done today{a.limit !== null && `, ${a.total} of ${a.limit} in the course`}</p>
-      </Stage>
+          </div>
+          <Wrong className="mt-4">{problem}</Wrong>
+        </div>
+      )}
 
-      <Section title="Your form" note="A real panel has your form on the table and asks about your marks, your family and your hobbies. This one does the same." action={<Link to="/form" className={textLink}>{data.formFilled ? 'Look at it' : 'Fill it in'}</Link>}>
-        <p className="flex items-center gap-2 text-[14px] text-calm">{data.formFilled ? <><Check size={16} className="text-success" aria-hidden /> Filled in. The interviewers have read it.</> : 'Not filled in yet. It takes about three minutes.'}</p>
+      {/* Allowance bar */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-border bg-surface px-4 py-3 shadow-[var(--lift)]">
+        <div className="flex items-center gap-3">
+          <IconTile icon={Mic} tone="violet" size="sm" />
+          <p className="tnum text-[13px] font-medium text-white">
+            {a.today} of {a.perDay} interviews done today
+            {a.limit !== null && <span className="font-normal text-calm"> · {a.total} of {a.limit} in the course</span>}
+          </p>
+        </div>
+        <div className="w-36">
+          <SegmentedBar value={a.today} max={Math.max(1, a.perDay)} segments={Math.max(2, Math.min(8, a.perDay))} tone="violet" label="Daily interview allowance" />
+        </div>
+      </div>
+
+      {/* Your form card */}
+      <Section title="Your form" note="A real panel has your form on the table and asks about your marks, your family and your hobbies. This one does the same.">
+        <Link to="/form" className="flex flex-wrap items-center gap-4 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+          <IconTile icon={UserRound} tone={data.formFilled ? 'emerald' : 'amber'} size="lg" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[15px] font-semibold text-white">Candidate form</span>
+              <Pill tone={data.formFilled ? 'emerald' : 'amber'} icon={data.formFilled ? Check : Clock}>
+                {data.formFilled ? 'Filled in' : 'Not filled in yet'}
+              </Pill>
+            </div>
+            <p className="mt-0.5 text-[13px] text-calm">{data.formFilled ? 'The interviewers have read it and ask about you.' : 'Takes about three minutes.'}</p>
+          </div>
+          <span className={cn(textLink, 'inline-flex items-center gap-1')}>{data.formFilled ? 'Look at it' : 'Fill it in'} <ArrowRight size={14} aria-hidden /></span>
+        </Link>
       </Section>
 
+      {/* Company rooms grid */}
       <Section id="companies" className="mt-10 scroll-mt-20" title="Company rooms" note="Read how a company chooses, then sit in front of its panel. This is practice in the style of each company. NERV has no connection with any of them.">
-        <Rows>
-          {COMPANIES.map((c) => <Go key={c.id} to={`/rooms/${c.id}`} title={c.name} detail={c.known === 'some' ? 'Candidates have reported questions' : 'Little is known about its interviews'} />)}
-        </Rows>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {COMPANIES.map((c) => {
+            const tone = companyTone(c.id);
+            return (
+              <Link
+                key={c.id}
+                to={`/rooms/${c.id}`}
+                className="group flex flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-all hover:border-border-strong"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className={cn('inline-flex h-10 w-10 items-center justify-center rounded-[11px] border font-montserrat text-[13px] font-bold', TONE[tone].soft, TONE[tone].border, TONE[tone].text)}>
+                    {c.short.slice(0, 2).toUpperCase()}
+                  </span>
+                  <Pill tone={c.known === 'some' ? 'emerald' : 'slate'} icon={c.known === 'some' ? Anchor : undefined}>
+                    {c.known === 'some' ? 'Reported Qs' : 'Limited info'}
+                  </Pill>
+                </div>
+                <h3 className="mt-3 text-[15px] font-semibold leading-snug text-white">{c.name}</h3>
+                <p className="mt-1 text-[12.5px] text-calm">{c.known === 'some' ? 'Candidates have reported questions' : 'Little is known about its interviews'}</p>
+                <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-medium text-white group-hover:translate-x-0.5 transition-transform">
+                  Open room <ArrowRight size={14} aria-hidden />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </Section>
-      <p className="mt-6 max-w-[62ch] text-[14px] leading-[1.55] text-calm">Have you been to a real one? <Link to="/asked" className="text-white underline underline-offset-4">Write down what you were asked</Link>. It is the best help for the next person, and for you before the next round.</p>
+      <p className="mt-6 max-w-[62ch] text-[14px] leading-[1.55] text-calm">Have you been to a real one? <Link to="/asked" className="font-medium text-white underline underline-offset-4">Write down what you were asked</Link>. It is the best help for the next person, and for you before the next round.</p>
     </>
   );
 }

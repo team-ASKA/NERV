@@ -90,16 +90,20 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
   return (
     <div className="min-h-dvh bg-primary">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-black">Skip to the page</a>
-      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-primary/90 backdrop-blur-md print:hidden">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md print:hidden">
         {/* As wide as most pages of this kind, so the edges line up and the menu never moves. */}
-        <div className={cn('mx-auto flex h-14 items-center gap-5 px-4 sm:px-6', student || !items.length ? WIDTH.page : WIDTH.wide)}>
-          <Link to={homeOf(me)} className="inline-flex items-center gap-2 rounded font-montserrat text-[18px] font-bold tracking-[-0.02em] text-white"><img src="/favicon.svg" alt="" width={22} height={22} />NERV</Link>
+        <div className={cn('mx-auto flex h-14 items-center gap-4 px-4 sm:px-6', student || !items.length ? WIDTH.page : WIDTH.wide)}>
+          <Link to={homeOf(me)} className="inline-flex shrink-0 items-center gap-2 rounded font-montserrat text-[18px] font-bold tracking-[-0.02em] text-white"><img src="/favicon.svg" alt="" width={22} height={22} />NERV</Link>
           <nav className="hidden min-w-0 flex-1 items-center gap-0.5 md:flex" aria-label="Main">
-            {items.map((i) => (
-              <Link key={i.to} to={link(i)} aria-current={active(i) ? 'page' : undefined} className={cn('whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] font-medium transition-colors', active(i) ? 'bg-white/10 text-white' : 'text-calm hover:bg-white/5 hover:text-white')}>
-                {i.label}
-              </Link>
-            ))}
+            {items.map((i) => {
+              const on = active(i);
+              return (
+                <Link key={i.to} to={link(i)} aria-current={on ? 'page' : undefined} className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium transition-colors', on ? 'border border-border bg-primary text-white shadow-sm' : 'border border-transparent text-calm hover:bg-primary/70 hover:text-white')}>
+                  <i.icon size={14} strokeWidth={on ? 2.1 : 1.8} className={cn('hidden lg:block', on ? 'text-accent' : 'text-calm-faint')} aria-hidden />
+                  {i.label}
+                </Link>
+              );
+            })}
           </nav>
           <div className="ml-auto flex items-center gap-3">
             {me?.institute && !student && <span className="hidden max-w-[220px] truncate text-[13px] text-calm-faint xl:block">{me.institute.name}</span>}

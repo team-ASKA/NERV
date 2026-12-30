@@ -1,10 +1,11 @@
 /** For a student who is new, or stuck: try the microphone, and the questions everybody asks. */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ChevronDown, Video, Volume2 } from 'lucide-react';
+import { ChevronDown, HelpCircle, Video, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { Shell } from '../../components/Shell';
 import { PageTitle, Quiet, Section, Stage, textLink } from '../../components/parts';
+import { IconTile } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { useSession } from '../../session/SessionContext';
 import { useGear } from '../../voice/useGear';
@@ -46,7 +47,10 @@ export default function Help() {
     <Shell width="read" title="Help">
       <PageTitle note="Try this once on the device you practise with. Nothing here is recorded or marked.">Help</PageTitle>
       <Stage className="mt-6">
-        <h2 className="font-montserrat text-[22px] font-bold tracking-[-0.02em]">Test your microphone, sound and camera</h2>
+        <div className="flex items-center gap-3">
+          <IconTile icon={Volume2} tone="blue" size="md" />
+          <h2 className="font-montserrat text-[20px] font-bold tracking-[-0.02em]">Test your microphone, sound and camera</h2>
+        </div>
         <MicCheck gear={gear} />
         <div className="mt-6 flex flex-wrap gap-3">
           <Button variant="secondary" leftIcon={<Volume2 size={16} aria-hidden />} onClick={() => void play()}>Play a sound</Button>
@@ -58,12 +62,20 @@ export default function Help() {
       </Stage>
 
       <Section title="Questions students ask">
-        {ANSWERS.map(({ q, a }) => (
-          <details key={q} className="group border-t border-white/10 last:border-b">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-[15px] font-medium">{q}<ChevronDown size={16} className="shrink-0 text-calm transition-transform group-open:rotate-180" aria-hidden /></summary>
-            <p className="max-w-[62ch] pb-4 text-[14px] leading-[1.6] text-calm">{a}</p>
-          </details>
-        ))}
+        <div className="space-y-2">
+          {ANSWERS.map(({ q, a }) => (
+            <details key={q} className="group overflow-hidden rounded-[12px] border border-border bg-surface shadow-[var(--lift)]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 text-[14.5px] font-semibold hover:bg-primary/40">
+                <span className="flex items-center gap-2.5">
+                  <HelpCircle size={16} className="shrink-0 text-calm-faint" aria-hidden />
+                  <span>{q}</span>
+                </span>
+                <ChevronDown size={16} className="shrink-0 text-calm transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <p className="border-t border-border bg-primary/30 px-4 py-3.5 text-[14px] leading-[1.6] text-calm">{a}</p>
+            </details>
+          ))}
+        </div>
       </Section>
       <Quiet className="mt-6">Still stuck? Ask your teacher{site.support && <>, or write to <span className="text-white">{site.support}</span></>}. <Link to="/privacy" className={textLink}>What NERV keeps about you</Link></Quiet>
     </Shell>

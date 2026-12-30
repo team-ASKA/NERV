@@ -97,7 +97,7 @@ export function Coach({ ask, name, next, onView, onClose, onNext }: {
 
   return (
     <section aria-label="Coach" className="flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-white/10 px-5 pb-3.5 pt-4">
+      <header className="border-b border-border bg-primary/40 px-5 pb-3.5 pt-4">
         <div className="flex items-start justify-between gap-3">
           <h2 className="font-montserrat text-[18px] font-bold leading-[1.25] tracking-[-0.01em]">{sentence(view?.idea || name)}</h2>
           <button type="button" onClick={onClose} aria-label="Leave the coach" className="-mr-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-calm hover:bg-white/5 hover:text-white"><X size={18} aria-hidden /></button>
@@ -112,9 +112,9 @@ export function Coach({ ask, name, next, onView, onClose, onNext }: {
           <p className="flex items-center gap-2 text-[14px] text-calm"><span className="flex gap-1" aria-hidden>{[0, 1, 2].map((n) => <span key={n} className="h-1.5 w-1.5 animate-pulse rounded-full bg-calm" style={{ animationDelay: `${n * 180}ms` }} />)}</span>{sent === null ? 'Looking at what you have said before' : 'Thinking about your answer'}</p>
         )}
         {view?.done && view.keep && (
-          <div className="rounded-[12px] border border-white/15 bg-white/[0.04] px-4 py-3">
-            <p className="text-[13px] font-semibold text-calm">Remember this</p>
-            <p className="mt-1 text-[16px] font-medium leading-[1.5]">{view.keep}</p>
+          <div className="rounded-[12px] border border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))]/60 px-4 py-3">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-[rgb(var(--hue-amber))]">Remember this</p>
+            <p className="mt-1 text-[15px] font-medium leading-[1.5] text-white">{view.keep}</p>
           </div>
         )}
         <div ref={end} />
@@ -163,9 +163,9 @@ export function Coach({ ask, name, next, onView, onClose, onNext }: {
 }
 
 const Told = ({ step, last }: { step: CoachStep; last: boolean }) => (
-  <div className={cn(!last && 'text-white/80')}>
-    <p className="text-[15px] leading-[1.6]">{step.text}</p>
-    {step.ask && <p className={cn('mt-2 leading-[1.45]', last ? 'text-[17px] font-semibold text-white' : 'text-[15px] font-medium')}>{step.ask}</p>}
+  <div className={cn('rounded-[14px] rounded-tl-[4px] border border-border bg-primary/60 px-3.5 py-2.5', !last && 'opacity-80')}>
+    <p className="text-[14px] leading-[1.55] text-white">{step.text}</p>
+    {step.ask && <p className={cn('mt-2 leading-[1.4]', last ? 'text-[15px] font-semibold text-white' : 'text-[14px] font-medium text-white')}>{step.ask}</p>}
   </div>
 );
 function Said({ text, verdict }: { text: string; verdict: CoachStep['verdict'] }) {

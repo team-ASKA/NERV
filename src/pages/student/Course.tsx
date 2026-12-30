@@ -1,10 +1,11 @@
-/** The thirteen weeks, with this week open. */
+/** The thirteen weeks: visual hero card for this week, written-test banner, and expandable week cards. */
 import { Link } from 'react-router';
-import { ArrowRight, Check, ChevronDown } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronDown, FilePenLine, ShieldAlert, Sparkles } from 'lucide-react';
 import type { CourseView } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
-import { PageTitle, STANDING, Section, Stage, day, pending, sentence } from '../../components/parts';
+import { PageTitle, Section, day, pending, sentence } from '../../components/parts';
 import { Shell } from '../../components/Shell';
+import { BannerArt, IconTile, Pill, ROUND_META, SafetyPill, SegmentedBar, StandingPill } from '../../components/visual';
 import { cn } from '../../lib/cn';
 
 type Week = CourseView['weeks'][number];
@@ -20,23 +21,62 @@ export default function Course() {
       {pending(course) ?? (
         <>
           {now && (
-            <Stage className="mt-6">
-              <p className="text-[14px] text-calm">This week, week {now.week} of {d!.weeks.length}</p>
-              <h2 className="mt-1.5 font-montserrat text-[23px] font-bold leading-[1.2] tracking-[-0.02em]">{now.title}</h2>
-              {now.benchmark && <p className="mt-2 text-[14px] text-calm">There is a progress test this week: do the full mock first.</p>}
-              {now.topics.length ? <Topics topics={now.topics} className="mt-4" /> : <p className="mt-3 max-w-[60ch] text-[15px] leading-[1.55] text-calm">{now.week === 12 ? 'No new topics. Interviews this week go back to what you find hardest.' : 'No new topics. Full mocks, as close to the day as we can make them.'}</p>}
-            </Stage>
+            <div className="settle settle-1 mt-6 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
+              {/* Pastel header band (Ref 1 style) */}
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[rgb(var(--edge-blue))] bg-[rgb(var(--tint-blue))]/55 px-5 py-5 sm:px-7">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-white shadow-sm">
+                      <Sparkles size={12} className="text-[rgb(var(--hue-blue))]" aria-hidden />
+                      Week {now.week} of {d!.weeks.length}
+                    </span>
+                    {now.benchmark && <Pill tone="violet">Progress test</Pill>}
+                  </div>
+                  <h2 className="mt-2.5 font-montserrat text-[22px] font-bold leading-[1.2] tracking-[-0.02em] text-white sm:text-[25px]">{now.title}</h2>
+                  {now.benchmark && <p className="mt-1.5 text-[13.5px] text-calm">There is a progress test this week: do the full mock first.</p>}
+                  {now.topics.length > 0 && (
+                    <div className="mt-3.5 max-w-[260px]">
+                      <div className="tnum mb-1 text-[12px] font-medium text-calm">
+                        {now.topics.filter((t) => t.standing === 'strong').length} of {now.topics.length} topics strong
+                      </div>
+                      <SegmentedBar
+                        value={now.topics.filter((t) => t.standing === 'strong').length}
+                        max={now.topics.length}
+                        segments={Math.min(10, Math.max(2, now.topics.length))}
+                        tone="blue"
+                        label="This week's progress"
+                      />
+                    </div>
+                  )}
+                </div>
+                <BannerArt kind="course" className="hidden h-[68px] w-[96px] shrink-0 sm:block" />
+              </div>
+
+              <div className="p-4 sm:p-6">
+                {now.topics.length ? (
+                  <Topics topics={now.topics} />
+                ) : (
+                  <p className="max-w-[60ch] text-[14px] leading-[1.55] text-calm">{now.week === 12 ? 'No new topics. Interviews this week go back to what you find hardest.' : 'No new topics. Full mocks, as close to the day as we can make them.'}</p>
+                )}
+              </div>
+            </div>
           )}
-          <Link to="/test" className="mt-6 flex items-center justify-between gap-4 border-y border-white/10 py-4 hover:bg-white/[0.03]">
-            <span>
-              <span className="block text-[15px] font-medium">The written test has a plan of its own</span>
-              <span className="mt-0.5 block text-[14px] text-calm">Thirteen weeks of physics, maths, chemistry, English, general knowledge and aptitude.</span>
+
+          {/* Written test banner card */}
+          <Link to="/test" className="group mt-5 flex items-center gap-4 rounded-[16px] border border-[rgb(var(--edge-cyan))] bg-[rgb(var(--tint-cyan))]/45 p-4 shadow-[var(--lift)] transition-all hover:border-[rgb(var(--hue-cyan))] sm:p-5">
+            <IconTile icon={FilePenLine} tone="cyan" size="lg" className="!bg-surface" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-white">The written test has a plan of its own</span>
+              <span className="mt-0.5 block text-[13.5px] text-calm">Thirteen weeks of physics, maths, chemistry, English, general knowledge and aptitude.</span>
             </span>
-            <ArrowRight size={16} className="shrink-0 text-calm" aria-hidden />
+            <ArrowRight size={18} className="shrink-0 text-[rgb(var(--hue-cyan))] transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
+
           <Section title={now ? 'All weeks' : 'The weeks'}>
-            {d!.weeks.map((w) => <WeekRow key={w.week} week={w} state={!d!.week ? 'ahead' : w.week < d!.week ? 'past' : w.week === d!.week ? 'now' : 'ahead'} />)}
-            {d!.extra.length > 0 && <WeekRow week={{ week: 0, title: 'More topics for your course', benchmark: false, topics: d!.extra }} state="ahead" />}
+            <div className="space-y-2.5">
+              {d!.weeks.map((w) => <WeekRow key={w.week} week={w} state={!d!.week ? 'ahead' : w.week < d!.week ? 'past' : w.week === d!.week ? 'now' : 'ahead'} />)}
+              {d!.extra.length > 0 && <WeekRow week={{ week: 0, title: 'More topics for your course', benchmark: false, topics: d!.extra }} state="ahead" />}
+            </div>
           </Section>
         </>
       )}
@@ -47,35 +87,87 @@ export default function Course() {
 function WeekRow({ week: w, state }: { week: Week; state: 'past' | 'now' | 'ahead' }) {
   const strong = w.topics.filter((t) => t.standing === 'strong').length;
   return (
-    <details className="group border-t border-white/10 last:border-b">
-      <summary className="flex cursor-pointer list-none items-center gap-4 py-3.5">
-        <span className={cn('tnum w-7 shrink-0 text-[15px] font-semibold', state === 'now' ? 'text-white' : 'text-calm-faint')}>{w.week || ''}</span>
+    <details className={cn('group overflow-hidden rounded-[14px] border bg-surface shadow-[var(--lift)]', state === 'now' ? 'border-[rgb(var(--edge-blue))]' : 'border-border')}>
+      <summary className="flex cursor-pointer list-none items-center gap-3.5 px-4 py-3.5 hover:bg-primary/40 sm:gap-4">
+        <span
+          className={cn(
+            'tnum flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-[14px] font-bold',
+            state === 'now'
+              ? 'border-transparent bg-accent text-accent-on'
+              : state === 'past' && w.topics.length > 0 && strong === w.topics.length
+                ? 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))] text-[rgb(var(--hue-emerald))]'
+                : 'border-border bg-primary text-calm',
+          )}
+        >
+          {w.week || '+'}
+        </span>
         <span className="min-w-0 flex-1">
-          <span className={cn('block text-[15px] font-medium', state === 'ahead' ? 'text-white/80' : 'text-white')}>{w.title}</span>
-          <span className="block text-[13px] text-calm">
-            {[w.benchmark && 'Progress test', state === 'now' && 'This week', w.topics.length > 0 && `${strong} of ${w.topics.length} topics strong`].filter(Boolean).join(', ') || (w.topics.length ? '' : 'No new topics')}
+          <span className="flex flex-wrap items-center gap-2">
+            <span className={cn('text-[15px] font-semibold', state === 'ahead' ? 'text-white/85' : 'text-white')}>{w.title}</span>
+            {state === 'now' && <Pill tone="blue">This week</Pill>}
+            {w.benchmark && <Pill tone="violet">Progress test</Pill>}
+          </span>
+          <span className="tnum mt-0.5 block text-[12.5px] text-calm">
+            {w.topics.length > 0 ? `${strong} of ${w.topics.length} topics strong` : 'No new topics'}
           </span>
         </span>
+        {w.topics.length > 0 && (
+          <div className="hidden w-24 sm:block">
+            <SegmentedBar value={strong} max={w.topics.length} segments={Math.min(8, Math.max(2, w.topics.length))} tone={strong === w.topics.length ? 'emerald' : state === 'now' ? 'blue' : 'slate'} label={`Week ${w.week}`} />
+          </div>
+        )}
         <ChevronDown size={16} className="shrink-0 text-calm transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      {w.topics.length ? <Topics topics={w.topics} className="pb-4 pl-11" /> : <p className="pb-4 pl-11 text-[14px] text-calm">Interviews go back to the topics you find hardest.</p>}
+      <div className="border-t border-border bg-primary/30 p-3.5 sm:p-4">
+        {w.topics.length ? <Topics topics={w.topics} /> : <p className="text-[13.5px] text-calm">Interviews go back to the topics you find hardest.</p>}
+      </div>
     </details>
   );
 }
 
-const Topics = ({ topics, className }: { topics: Topic[]; className?: string }) => (
-  <ul className={cn('divide-y divide-white/[0.07]', className)}>
-    {topics.map((t) => (
-      <li key={t.id} className="flex flex-col gap-x-5 gap-y-1 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <span className="min-w-0">
-          <span className="block text-[15px]">{sentence(t.name)}{t.safety && <span className="text-[13px] text-calm"> (safety)</span>}</span>
-          <span className={cn('block text-[13px]', STANDING[t.standing].className)}>{STANDING[t.standing].label}</span>
-        </span>
-        <span className="-ml-2.5 flex shrink-0 items-center gap-1 text-[14px] font-medium sm:ml-0">
-          <Link to={`/lessons/${encodeURIComponent(t.id)}`} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-white hover:bg-white/[0.07]">{t.read && <Check size={14} className="text-success" aria-label="Read" />}Lesson</Link>
-          <Link to={`/practice?topic=${encodeURIComponent(t.id)}`} className="rounded-lg px-2.5 py-1.5 text-white hover:bg-white/[0.07]">Practise</Link>
-        </span>
-      </li>
-    ))}
-  </ul>
-);
+const Topics = ({ topics, className }: { topics: Topic[]; className?: string }) => {
+  const focus = topics.findIndex((t) => t.standing === 'weak');
+  return (
+    <ul className={cn('grid gap-2.5 sm:grid-cols-2', className)}>
+      {topics.map((t, idx) => {
+        const meta = ROUND_META[t.round];
+        const primary = idx === focus;
+        return (
+          <li key={t.id} className="flex flex-col rounded-[12px] border border-border bg-surface p-3.5 transition-colors hover:border-border-strong">
+            <div className="flex items-start gap-3">
+              <IconTile icon={t.safety ? ShieldAlert : meta.icon} tone={t.safety ? 'rose' : meta.tone} size="sm" />
+              <div className="min-w-0 flex-1">
+                <span className="block text-[14.5px] font-semibold leading-snug text-white">{sentence(t.name)}</span>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <StandingPill standing={t.standing} short />
+                  {t.safety && <SafetyPill />}
+                  {t.read && <Pill tone="emerald" icon={Check}>Read</Pill>}
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-2 border-t border-border pt-2.5">
+              <Link
+                to={`/lessons/${encodeURIComponent(t.id)}`}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-primary/60 px-2.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:border-border-strong hover:bg-primary"
+              >
+                <BookOpen size={13} className="text-calm" aria-hidden />
+                Lesson
+              </Link>
+              <Link
+                to={`/practice?topic=${encodeURIComponent(t.id)}`}
+                className={cn(
+                  'inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors',
+                  primary
+                    ? 'bg-accent text-accent-on hover:bg-accent-hover'
+                    : 'border border-border-strong bg-surface text-white hover:bg-primary',
+                )}
+              >
+                Practise
+              </Link>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};

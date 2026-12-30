@@ -13,19 +13,38 @@
     --signal: 245 245 246; --signal-hover: 217 217 222; --on-signal: 0 0 0;
     --success: 34 197 94; --warning: 245 158 11; --warning-soft: 245 158 11 / 0.14; --danger: 248 113 113; --info: 56 189 248;
     --sea: 13 16 30; --shoal-1: 18 22 40; --shoal-2: 24 29 51; --land: 33 38 62; --sea-mid: 203 209 236;
-    --lamp: 255 255 255; --lamp-strength: 0.055; --lift: none;
+    --lamp: 255 255 255; --lamp-strength: 0.04; --lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -20px rgb(0 0 0 / 0.7);
+    /* Crisp accent hues and soft tints for cards, pills, charts and the training map. */
+    --hue-blue: 96 165 250; --tint-blue: 59 130 246 / 0.14; --edge-blue: 96 165 250 / 0.28;
+    --hue-emerald: 52 211 153; --tint-emerald: 16 185 129 / 0.14; --edge-emerald: 52 211 153 / 0.28;
+    --hue-violet: 167 139 250; --tint-violet: 139 92 246 / 0.16; --edge-violet: 167 139 250 / 0.3;
+    --hue-amber: 251 191 36; --tint-amber: 245 158 11 / 0.14; --edge-amber: 251 191 36 / 0.28;
+    --hue-rose: 251 113 133; --tint-rose: 244 63 94 / 0.14; --edge-rose: 251 113 133 / 0.28;
+    --hue-cyan: 56 189 248; --tint-cyan: 14 165 233 / 0.14; --edge-cyan: 56 189 248 / 0.28;
+    --hue-pink: 244 114 182; --tint-pink: 236 72 153 / 0.14; --edge-pink: 244 114 182 / 0.28;
+    --hue-slate: 148 163 184; --tint-slate: 148 163 184 / 0.12; --edge-slate: 148 163 184 / 0.22;
+    --map-grid: rgb(255 255 255 / 0.055); --map-canvas: rgb(11 12 18);
   }
-  /* The same room in the morning: the violet of the front page, thinned to paper. */
+  /* The same room in the morning: crisp white paper with hairline borders and pastel visual accents. */
   :root.light {
     color-scheme: light;
-    --ink: 27 19 64; --paper: 255 255 255;
-    --ground: 243 242 250; --card: 255 255 255; --raised: 255 255 255; --overlay: 255 255 255; --stage: 255 255 255; --input: 255 255 255;
-    --calm: 80 75 110; --faint: 100 95 130;
-    --line: 0.12; --line-strong: 0.24;
+    --ink: 20 18 35; --paper: 255 255 255;
+    --ground: 249 249 251; --card: 255 255 255; --raised: 255 255 255; --overlay: 255 255 255; --stage: 255 255 255; --input: 255 255 255;
+    --calm: 88 85 110; --faint: 112 109 132;
+    --line: 0.09; --line-strong: 0.16;
     --signal: 84 38 178; --signal-hover: 68 28 148; --on-signal: 255 255 255;
-    --success: 17 112 56; --warning: 158 72 4; --warning-soft: 255 240 214; --danger: 190 24 38; --info: 3 105 161;
-    --sea: 214 222 246; --shoal-1: 224 230 250; --shoal-2: 235 239 253; --land: 255 255 255; --sea-mid: 96 116 190;
-    --lamp: 120 80 230; --lamp-strength: 0.07; --lift: 0 1px 2px rgb(27 19 64 / 0.05), 0 18px 40px -28px rgb(27 19 64 / 0.35);
+    --success: 15 118 65; --warning: 168 77 4; --warning-soft: 254 243 199; --danger: 190 24 45; --info: 3 105 161;
+    --sea: 246 247 251; --shoal-1: 238 242 252; --shoal-2: 245 247 254; --land: 255 255 255; --sea-mid: 59 130 246;
+    --lamp: 120 80 230; --lamp-strength: 0.025; --lift: 0 1px 2px rgb(20 18 35 / 0.04), 0 10px 28px -22px rgb(20 18 35 / 0.22);
+    --hue-blue: 29 78 216; --tint-blue: 229 240 255; --edge-blue: 191 219 254;
+    --hue-emerald: 4 120 87; --tint-emerald: 220 250 235; --edge-emerald: 167 243 208;
+    --hue-violet: 109 40 217; --tint-violet: 237 233 254; --edge-violet: 221 214 254;
+    --hue-amber: 180 83 9; --tint-amber: 254 243 199; --edge-amber: 253 230 138;
+    --hue-rose: 190 18 60; --tint-rose: 255 228 230; --edge-rose: 254 205 211;
+    --hue-cyan: 14 116 144; --tint-cyan: 224 245 254; --edge-cyan: 186 230 253;
+    --hue-pink: 190 24 93; --tint-pink: 252 231 243; --edge-pink: 251 207 232;
+    --hue-slate: 71 85 105; --tint-slate: 241 245 249; --edge-slate: 226 232 240;
+    --map-grid: rgb(20 18 35 / 0.075); --map-canvas: rgb(250 250 253);
   }
   .on-dark { color: rgb(var(--ink)); }
 
@@ -163,14 +182,18 @@
   zoom: 1.2;
 }
 
-/* The map of topics, drawn like a sea chart: water, two depths, land. */
-.map-sea { background: rgb(var(--sea)); }
+/* The map of topics: a crisp architectural dot-grid canvas with color-coded cluster zones. */
+.map-sea {
+  background-color: var(--map-canvas);
+  background-image: radial-gradient(circle, var(--map-grid) 1.15px, transparent 1.15px);
+  background-size: 20px 20px;
+}
 .map-topic .map-ring { stroke: transparent; }
 .map-topic:hover .map-ring { stroke: rgb(var(--ink) / 0.35); }
 .map-topic:focus-visible .map-ring { stroke: rgb(var(--ink)); }
 @media (prefers-reduced-motion: no-preference) {
-  .map-topic { animation: map-in 0.5s ease-out backwards; }
-  .map-flow { animation: map-flow 1.6s linear infinite; }
+  .map-topic { animation: map-in 0.38s ease-out backwards; }
+  .map-flow { animation: map-flow 1.4s linear infinite; }
   .map-hot { animation: map-hot 1.8s ease-in-out infinite; }
 }
 @keyframes map-in { from { opacity: 0; } }
