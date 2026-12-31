@@ -225,6 +225,17 @@ describe('what the model is told about how they came across', () => {
   it('is forbidden to speak about feelings, voice or camera in every style', () => {
     for (const s of ['friendly', 'standard', 'strict'] as const) expect(plannedSystemPrompt(s)).toContain('do not mention their feelings, nerves, confidence, voice, face or camera');
   });
+
+  it('never tells the model to lecture or explain the right answer on wrong answers', () => {
+    for (const s of ['friendly', 'standard', 'strict'] as const) {
+      const sys = plannedSystemPrompt(s);
+      expect(sys).toContain('Never teach, lecture, correct, or explain the right answer');
+      expect(sys).not.toContain('give the right point crisply');
+    }
+    const moveOn = told([q(0), a(0), q(0, 'followup'), a(0)], { mayFollowUp: false });
+    expect(moveOn).toContain('do NOT explain or give away the right answer');
+    expect(moveOn).not.toContain('give the correct point');
+  });
 });
 
 it('never shows the model the next question or its key', () => {

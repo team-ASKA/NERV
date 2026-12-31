@@ -12,5 +12,5 @@ export function reaction(kind: MoodKind, purpose: Purpose | null, name: string):
   if (purpose === 'deeper') return kind === 'keen' ? `${name} wants to hear more about it.` : `${name} asks something harder.`;
   if (purpose === 'hint') return kind === 'tense' ? `${name} slows down and helps.` : `${name} gives you a hint.`;
   if (purpose === 'probe') return kind === 'flat' ? `${name} makes it more concrete.` : `${name} asks once more.`;
-  return { keen: `${name} picks up your energy.`, sure: null, even: null, unsure: `${name} tells you where you stand.`, tense: `${name} keeps it calm.`, flat: `${name} makes it more concrete.` }[kind];
+  return { keen: `${name} picks up your energy.`, sure: null, even: null, unsure: `${name} keeps it steady.`, tense: `${name} keeps it calm.`, flat: `${name} makes it more concrete.` }[kind];
 }

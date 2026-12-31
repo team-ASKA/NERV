@@ -16,7 +16,7 @@ export function Said({ answer, quote, className }: { answer: string; quote: stri
       {at < 0 ? answer : (
         <>
           {answer.slice(0, at)}
-          <mark className="rounded-[5px] bg-[rgb(var(--tint-amber))] px-1 py-0.5 font-medium text-white ring-1 ring-[rgb(var(--edge-amber))]">
+          <mark className="rounded-[3px] bg-[rgb(var(--tint-amber))]/75 px-1 py-px text-white">
             {quote}
           </mark>
           {answer.slice(at + quote.length)}

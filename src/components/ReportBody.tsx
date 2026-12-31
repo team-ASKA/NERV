@@ -1,6 +1,6 @@
 /** A marked interview, as the student and the teacher both read it. */
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, ChevronDown, ClipboardCheck, Eye, MessageSquareQuote, ShieldAlert, Sparkles, UserRound } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Eye, ShieldAlert, UserRound } from 'lucide-react';
 import { MARK_LABELS, enoughAnswers } from '../../shared/learning';
 import type { ReportAnswer, ReportView } from '../../shared/views';
 import { cn } from '../lib/cn';
@@ -10,7 +10,7 @@ import { FairPlay, onCamera } from './FairPlay';
 import { Before, Hear, Said } from './Proof';
 import { PANEL } from '../../shared/panel';
 import { LinkButton, ROUND, Section, Stage, Wrong, day, kindOf, lower, markWord, sentence } from './parts';
-import { IconTile, Pill, ROUND_META, RadialRing, SegmentedBar, TONE, type Tone } from './visual';
+import { IconTile, Pill, ROUND_META, RadialRing, SegmentedBar, type Tone } from './visual';
 import { Button, Input, Select } from './ui';
 
 export interface Correction {
@@ -231,20 +231,32 @@ export function ReportBody({ report: r, soundPath, onCorrect, onRestore, onLooke
   );
 }
 
+const DOT: Record<Tone, string> = {
+  emerald: 'bg-[#10B981]',
+  blue: 'bg-[#3B82F6]',
+  amber: 'bg-[#F59E0B]',
+  rose: 'bg-[#F43F5E]',
+  violet: 'bg-[#8B5CF6]',
+  cyan: 'bg-[#0EA5E9]',
+  pink: 'bg-[#EC4899]',
+  slate: 'bg-[#64748B]',
+};
+
 function Answer({ a, at, open, soundPath, onCorrect, onRestore }: { a: ReportAnswer; at: number; open: boolean; soundPath: (soundId: string) => string; onCorrect?: (id: string, c: Correction) => Promise<unknown>; onRestore?: (id: string) => Promise<unknown> }) {
   const tone = markTone(a);
   return (
-    <li className={cn('overflow-hidden rounded-[16px] border bg-surface shadow-[var(--lift)] transition-colors', a.unsafe ? 'border-[rgb(var(--edge-rose))]' : 'border-border')}>
+    <li className={cn('overflow-hidden rounded-[14px] border bg-surface shadow-[var(--lift)] transition-colors', a.unsafe ? 'border-[rgb(var(--edge-rose))]' : 'border-border')}>
       <details className="group" open={open || a.unsafe || undefined}>
-        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-4 py-4 outline-none transition-colors hover:bg-primary/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 sm:px-5">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="tnum mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-primary text-[12px] font-bold text-calm">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 outline-none transition-colors hover:bg-primary/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 sm:px-6">
+          <div className="flex min-w-0 items-baseline gap-3.5">
+            <span className="tnum shrink-0 font-mono text-[12px] font-medium text-calm-faint">
               {String(at).padStart(2, '0')}
             </span>
             <div className="min-w-0">
-              <span className="block text-[15.5px] font-semibold leading-[1.4] text-white">{a.question}</span>
-              <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-calm">
-                <span className="rounded-md bg-primary px-2 py-0.5 font-medium text-white/85">{sentence(a.topic)}</span>
+              <span className="block text-[15.5px] font-semibold leading-[1.45] text-white">{a.question}</span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-calm">
+                <span>{sentence(a.topic)}</span>
+                <span className="text-calm-faint" aria-hidden>·</span>
                 <span>Asked by {PANEL[a.by].name}</span>
                 {a.unsafe && <Pill tone="rose" icon={ShieldAlert}>Unsafe</Pill>}
                 {a.corrected && <Pill tone="violet">Teacher edited</Pill>}
@@ -252,99 +264,71 @@ function Answer({ a, at, open, soundPath, onCorrect, onRestore }: { a: ReportAns
             </div>
           </div>
           <span className="flex shrink-0 items-center gap-2.5 pt-0.5">
-            <Pill tone={tone} className="tnum px-2.5 py-1 text-[12.5px] font-semibold">
+            <Pill tone={tone} className="tnum px-2.5 py-0.5 text-[12.5px] font-semibold">
               {a.mark === null ? 'Not marked' : <>{a.mark}/4<span className="hidden sm:inline"> · {markWord(a)}</span></>}
             </Pill>
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-primary text-calm transition-transform group-open:rotate-180 print:hidden" aria-hidden>
-              <ChevronDown size={15} />
-            </span>
+            <ChevronDown size={16} className="text-calm transition-transform group-open:rotate-180 print:hidden" aria-hidden />
           </span>
         </summary>
 
-        <div className="space-y-4 border-t border-border bg-primary/25 px-4 py-5 sm:px-5">
-          {/* 1. Transcript card — distinct recessed quote block */}
-          {a.before ? (
-            <div className="rounded-[13px] border border-border bg-surface p-4">
+        <div className="divide-y divide-border border-t border-border">
+          <div className="px-5 py-4 sm:px-6 sm:py-5">
+            {a.before ? (
               <Before a={a} teacher={Boolean(onCorrect)} />
-            </div>
-          ) : (
-            <div className="rounded-[13px] border border-border bg-surface p-4">
-              <div className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-calm-faint">
-                <MessageSquareQuote size={14} className="text-calm" aria-hidden />
-                {onCorrect ? 'What was said' : 'What you said'}
+            ) : (
+              <>
+                <p className="text-[12px] font-medium text-calm-faint">
+                  {onCorrect ? 'What was said' : 'What you said'}
+                </p>
+                <Said answer={a.answer} quote={a.quote} className="mt-2" />
+              </>
+            )}
+            {a.sounds.length > 0 && (
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                {a.sounds.map((x, i) => (
+                  <Hear key={x.id} path={soundPath(x.id)} ms={x.ms} cut={x.cut} label={i ? `Hear part ${i + 1}` : onCorrect ? 'Hear this answer' : 'Hear yourself'} />
+                ))}
               </div>
-              <Said answer={a.answer} quote={a.quote} className="mt-2.5" />
-              {a.sounds.length > 0 && (
-                <div className="mt-3.5 flex flex-wrap gap-2 border-t border-border pt-3">
-                  {a.sounds.map((x, i) => (
-                    <Hear key={x.id} path={soundPath(x.id)} ms={x.ms} cut={x.cut} label={i ? `Hear part ${i + 1}` : onCorrect ? 'Hear this answer' : 'Hear yourself'} />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </div>
 
-          {a.before && a.sounds.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {a.sounds.map((x, i) => (
-                <Hear key={x.id} path={soundPath(x.id)} ms={x.ms} cut={x.cut} label={i ? `Hear part ${i + 1}` : onCorrect ? 'Hear this answer' : 'Hear yourself'} />
-              ))}
-            </div>
-          )}
-
-          {/* 2. Delivery & composure — distinct horizontal pill timeline */}
           {a.steps.length > 0 && (
-            <div className="rounded-[13px] border border-[rgb(var(--edge-violet))] bg-[rgb(var(--tint-violet))]/25 px-4 py-3.5">
-              <div className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[rgb(var(--hue-violet))]">
-                <Activity size={14} aria-hidden />
+            <div className="px-5 py-3.5 sm:px-6">
+              <p className="text-[12px] font-medium text-calm-faint">
                 {onCorrect ? 'How it came across' : 'How you came across'}
-              </div>
-              <div className="mt-2.5">
+              </p>
+              <div className="mt-1.5">
                 <Steps steps={a.steps} by={a.by} />
               </div>
             </div>
           )}
 
-          {/* 3 & 4. Examiner verdict + Better answer side-by-side on wide screens, distinct callout styles */}
           {(a.reason || a.better) && (
-            <div className={cn('grid gap-3.5', a.reason && a.better && 'lg:grid-cols-2')}>
+            <div className={cn('grid gap-5 px-5 py-4 sm:px-6 sm:py-5', a.reason && a.better && 'lg:grid-cols-2 lg:gap-0')}>
               {a.reason && (
-                <div
-                  className={cn(
-                    'rounded-[13px] border border-l-[3px] p-4',
-                    TONE[tone].border,
-                    TONE[tone].soft,
-                    tone === 'rose' ? 'border-l-[#F43F5E]' : tone === 'amber' ? 'border-l-[#F59E0B]' : tone === 'emerald' ? 'border-l-[#10B981]' : 'border-l-[#3B82F6]',
-                  )}
-                >
-                  <div className={cn('flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.08em]', TONE[tone].text)}>
-                    {tone === 'rose' || tone === 'amber' ? <AlertTriangle size={14} aria-hidden /> : <ClipboardCheck size={14} aria-hidden />}
+                <div className={cn(a.better && 'lg:pr-7')}>
+                  <p className="flex items-center gap-2 text-[12px] font-medium text-calm-faint">
+                    <span className={cn('h-1.5 w-1.5 rounded-full', DOT[tone])} aria-hidden />
                     {a.corrected ? 'Why this mark (teacher)' : 'Why this mark'}
-                  </div>
-                  <p className="mt-2 text-[14.5px] leading-[1.6] text-white">{a.reason}</p>
+                  </p>
+                  <p className="mt-2 text-[14.5px] leading-[1.6] text-white/90">{a.reason}</p>
                 </div>
               )}
 
               {a.better && (
-                <div className="rounded-[13px] border border-[rgb(var(--edge-emerald))] bg-surface p-4 shadow-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[rgb(var(--hue-emerald))]">
-                      <Sparkles size={14} aria-hidden />
-                      A better answer
-                    </span>
-                    <span className="rounded-full bg-[rgb(var(--tint-emerald))] px-2 py-0.5 text-[11px] font-medium text-[rgb(var(--hue-emerald))]">
-                      Model response
-                    </span>
-                  </div>
-                  <p className="mt-2.5 border-l-2 border-[rgb(var(--edge-emerald))] pl-3.5 text-[14.5px] leading-[1.65] text-white/95">
-                    {a.better}
-                  </p>
+                <div className={cn(a.reason && 'border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0')}>
+                  <p className="text-[12px] font-medium text-calm-faint">A better answer</p>
+                  <p className="mt-2 text-[14.5px] leading-[1.65] text-white/90">{a.better}</p>
                 </div>
               )}
             </div>
           )}
 
-          {onCorrect && <Correct a={a} onCorrect={onCorrect} onRestore={onRestore} />}
+          {onCorrect && (
+            <div className="px-5 py-3.5 sm:px-6 print:hidden">
+              <Correct a={a} onCorrect={onCorrect} onRestore={onRestore} />
+            </div>
+          )}
         </div>
       </details>
     </li>
