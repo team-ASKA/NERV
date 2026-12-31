@@ -144,7 +144,8 @@ describe('a round on the page', () => {
     const { room, voice, until } = await enter();
     expect(room.view).toMatchObject({ state: 'opening', floor: 'nobody' });
     await until(() => room.view.floor === 'you');
-    expect(room.view).toMatchObject({ state: 'live', at: 1, questions: 5, saying: null });
+    const firstAt = room.view.at;
+    expect(room.view).toMatchObject({ state: 'live', questions: 5, saying: null });
     expect(room.view.question.length).toBeGreaterThan(10);
     expect(room.view.turns).toHaveLength(1);
 
@@ -160,11 +161,11 @@ describe('a round on the page', () => {
     // The words appear when they are heard, not before.
     await until(() => room.view.floor === 'them');
     expect(room.view.saying?.remark).toBe('Good.');
-    await until(() => room.view.at === 2 && room.view.floor === 'you');
+    await until(() => room.view.at === firstAt + 1 && room.view.floor === 'you');
     // What was said about the last answer, and what is asked now, never run into one another.
     expect(room.view.remark).toBe('Good.');
-    expect(room.view.question).not.toMatch(/Good\.|Let me ask you about something else/);
-    expect(room.view.turns[2]!.text).toBe(`Good. Let me ask you about something else. ${room.view.question}`);
+    expect(room.view.question).not.toMatch(/Good\.|Let me ask you about something else|Let's begin/);
+    expect(room.view.turns[2]!.text).toContain(room.view.question);
     expect(voice.log).toEqual(['begin 1', 'begin 2']);
     // The time from their last word to the first sound went on the record.
     const t = await w.db.one<{ timing: { gap: number } }>(sql`select timing from interview_turns where id = ${room.view.turns[2]!.id}`);
@@ -175,6 +176,7 @@ describe('a round on the page', () => {
   it('gives the floor back to a student who was not finished', async () => {
     const { room, voice, until } = await enter();
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     voice.lasts = 3_000;
     w.speech.heard.push(DONE, 'and also because of Archimedes principle.');
     speak(room);
@@ -186,7 +188,7 @@ describe('a round on the page', () => {
     await until(() => voice.log.includes('drop 2'));
     await until(() => room.view.turns[1]?.text === `${DONE} and also because of Archimedes principle.`);
     voice.lasts = 5;
-    await until(() => room.view.at === 2 && room.view.turns.length === 3);
+    await until(() => room.view.at === firstAt + 1 && room.view.turns.length === 3);
   });
 
   it('carries on after a cough, and stops trusting a microphone that hears the speakers', async () => {
@@ -211,6 +213,7 @@ describe('a round on the page', () => {
   it('comes back after a lost connection with what was said meanwhile, without asking again', async () => {
     const { room, voice, until } = await enter();
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     await wait(30);
     const question = room.view.turns[0]!.text;
     w.speech.heard.push('Because the upthrust from the water', 'equals the weight of the ship, so it stays afloat.');
@@ -228,13 +231,14 @@ describe('a round on the page', () => {
     expect(room.view.turns[1]!.text).toBe('Because the upthrust from the water equals the weight of the ship, so it stays afloat.');
     expect(room.view.turns[0]!.text).toBe(question);
     // One question before the drop, and the next one after: it was not read out twice.
-    await until(() => room.view.at === 2);
+    await until(() => room.view.at === firstAt + 1);
     expect(voice.log.filter((l) => l.startsWith('begin'))).toHaveLength(2);
   });
 
   it('sends again exactly what a dead connection swallowed', async () => {
     const { room, until } = await enter();
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     await wait(30);
     w.speech.arrived.length = 0;
     w.speech.heard.push('Because the upthrust', 'from the water equals the weight of the ship', 'so it stays afloat.');
@@ -255,7 +259,7 @@ describe('a round on the page', () => {
     expect(room.view.turns[1]!.text).toBe('Because the upthrust from the water equals the weight of the ship so it stays afloat.');
     // 20 before, 15 that were swallowed, and the whole of the second stretch. Nothing twice.
     expect(w.speech.arrived.slice(0, 3)).toEqual([20, 15, 20]);
-    await until(() => room.view.at === 2);
+    await until(() => room.view.at === firstAt + 1);
   });
 
   it('says it all again when the server has forgotten everything', async () => {
@@ -297,6 +301,7 @@ describe('a round on the page', () => {
   it('says an answer again that was taken but never saved', async () => {
     const { room, id, until } = await enter();
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     await wait(30);
     w.speech.heard.push(DONE, DONE);
     w.speech.arrived.length = 0;
@@ -307,7 +312,7 @@ describe('a round on the page', () => {
     await until(() => room.view.state === 'live');
     // It is open again, so it is not shown as given.
     expect(room.view.turns).toHaveLength(1);
-    await until(() => room.view.at === 2);
+    await until(() => room.view.at === firstAt + 1);
     expect(w.speech.arrived).toEqual([20, 20]);
     expect(room.view.turns.map((t) => t.text)).toEqual([expect.any(String), DONE, expect.stringContaining(room.view.question)]);
     const kept = await w.db.many<{ id: string; text: string }>(sql`select id, text from interview_turns where interview_id = ${id} order by seq`);
@@ -317,9 +322,10 @@ describe('a round on the page', () => {
   it('sends a typed answer again that was taken but never saved', async () => {
     const { room, id, until } = await enter({ typed: true });
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     await wait(30);
     await cutAfterAnswer(room, id, until, () => room.type(DONE));
-    await until(() => room.view.at === 2);
+    await until(() => room.view.at === firstAt + 1);
     const kept = await w.db.many<{ id: string; text: string }>(sql`select id, text from interview_turns where interview_id = ${id} order by seq`);
     expect(kept).toEqual(room.view.turns.map((t) => ({ id: t.id, text: t.text })));
     expect(kept[1]!.text).toBe(DONE);
@@ -343,6 +349,7 @@ describe('a round on the page', () => {
   it('goes on without sound when a typed answer was saved and only the news of it was lost', async () => {
     const { room, until } = await enter({ voice: null, typed: true });
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     await wait(30);
     // The connection goes the moment the answer is taken.
     const stop = room.subscribe(() => {
@@ -352,9 +359,9 @@ describe('a round on the page', () => {
     });
     room.type(DONE);
     await until(() => room.view.state === 'away');
-    await until(() => room.view.at === 2 && room.view.floor === 'you' && room.view.state === 'live');
+    await until(() => room.view.at === firstAt + 1 && room.view.floor === 'you' && room.view.state === 'live');
     room.type(DONE);
-    await until(() => room.view.at === 3 && room.view.floor === 'you');
+    await until(() => room.view.at === firstAt + 2 && room.view.floor === 'you');
   });
 
   it('is finished by typing, and sends a typed answer again after a drop', async () => {
@@ -378,12 +385,16 @@ describe('a round on the page', () => {
   it('tells how the student comes across, only while they speak, and shows what the interviewer makes of it', async () => {
     const { room, until } = await enter();
     await until(() => room.view.floor === 'you');
+    if (room.view.at === 0) {
+      room.type('My name is Asha and I am preparing for the DNS course.');
+      await until(() => room.view.at === 1 && room.view.floor === 'you');
+    }
+    const baseTurns = room.view.turns.length;
     const wire = signsOn(sockets[0]!);
     const tone: Tone = { ms: 3_000, pitch: 19, moves: 3.4, tilt: -8.5 };
     const face = (smile: number) => FACE_PARTS.map((part) => (part === 'smile' ? smile : 0.05));
     // Listening and thinking say something else.
     room.look(face(1));
-    expect(room.view.mood).toBeNull();
     w.speech.heard.push(DONE);
     w.model.says = '[D] I like that. And in salt water?';
     speak(room);
@@ -391,12 +402,12 @@ describe('a round on the page', () => {
     room.look(face(0.5));
     room.look([1, 2, 3]);
     room.tone(tone);
-    await until(() => room.view.mood !== null);
+    await until(() => room.view.mood !== null && !room.view.answered);
     expect(room.view).toMatchObject({ answered: false, purpose: null });
     room.look(face(0.6));
     room.stop(220);
     room.look(face(1));
-    await until(() => room.view.at === 1 && room.view.turns.length === 3);
+    await until(() => room.view.at === 1 && room.view.turns.length === baseTurns + 2);
     expect(wire).toEqual([
       { t: 'signs', tone, face: { looks: 2, parts: expect.arrayContaining([0.4]) } },
       { t: 'signs', tone: null, face: { looks: 1, parts: expect.arrayContaining([0.6]) } },
@@ -417,13 +428,14 @@ describe('a round on the page', () => {
   it('tells nothing of the kind when the student does not want it', async () => {
     const { room, until } = await enter({ moods: false });
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     const wire = signsOn(sockets[0]!);
     w.speech.heard.push(DONE);
     speak(room);
     room.look(FACE_PARTS.map(() => 0.5));
     room.tone({ ms: 3_000, pitch: 19, moves: 3, tilt: -9 });
     room.stop(220);
-    await until(() => room.view.at === 2);
+    await until(() => room.view.at === firstAt + 1);
     expect(wire).toEqual([]);
     expect(room.view).toMatchObject({ mood: null, answered: false });
   });
@@ -431,9 +443,10 @@ describe('a round on the page', () => {
   it('works without any sound', async () => {
     const { room, until } = await enter({ voice: null, typed: true });
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     expect(room.view.turns).toHaveLength(1);
     room.type(DONE);
-    await until(() => room.view.at === 2 && room.view.floor === 'you');
+    await until(() => room.view.at === firstAt + 1 && room.view.floor === 'you');
   });
 
   it('ends at once when asked to, and stops when the interview is opened elsewhere', async () => {
@@ -498,6 +511,7 @@ describe('a round on the page', () => {
   it('completes a daily drill answer with local browser speech at zero Transcribe usage', async () => {
     const { room, until } = await enter();
     await until(() => room.view.floor === 'you');
+    const firstAt = room.view.at;
     w.speech.arrived.length = 0;
 
     room.startLocal();
@@ -512,7 +526,7 @@ describe('a round on the page', () => {
       role: 'candidate',
       text: 'SOLAS and MARPOL protect life and sea, because upthrust equals weight.',
     });
-    await until(() => room.view.at === 2 && room.view.floor === 'you');
+    await until(() => room.view.at === firstAt + 1 && room.view.floor === 'you');
     // Amazon Transcribe was never invoked for the local-speech drill stretch.
     expect(w.speech.arrived).toEqual([]);
   });

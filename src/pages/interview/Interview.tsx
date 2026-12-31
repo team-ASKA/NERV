@@ -15,7 +15,6 @@ import { Button } from '../../components/ui';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { useSession } from '../../session/SessionContext';
 import { liveUrl } from '../../voice/line';
-import { browserSpeechAvailable } from '../../voice/browserSpeech';
 import { Room } from '../../voice/room';
 import { warmUp } from '../../voice/sound';
 import { useGear } from '../../voice/useGear';
@@ -68,7 +67,6 @@ function Session({ opened }: { opened: OpenInterview }) {
   // Whoever opens the next round comes first: Aria where all three sit together.
   const faces = useFaces(plan.rounds.filter((r) => !r.done).flatMap((r) => (r.round === 'panel' ? ['hr' as const, ...r.people] : r.people)));
   const [room, setRoom] = useState<Room | null>(null);
-  const [localSpeech, setLocalSpeech] = useState(false);
   const [starting, setStarting] = useState(false);
   const current = useRef<Room | null>(null);
   const titleOf = (r: Round) => interview.titles[r] ?? ROUND_COPY[r].title;
@@ -87,6 +85,7 @@ function Session({ opened }: { opened: OpenInterview }) {
     if (!next || starting) return;
     setStarting(true);
     const sound = await gear.openSound();
+    if (gear.mic !== 'ready') await gear.openMic();
     await faces.begin(sound);
     // They went back in the meantime.
     if (!here.current) return;
@@ -114,31 +113,16 @@ function Session({ opened }: { opened: OpenInterview }) {
     });
     current.current?.close();
     current.current = ready;
-    const useLocal = plan.kind === 'drill' && !interview.keepSound && browserSpeechAvailable();
-    setLocalSpeech(useLocal);
-    if (useLocal) {
-      gear.to(null);
-      gear.closeMic();
-    } else {
-      gear.to(ready);
-    }
+    gear.to(ready);
     watch.begin(ready);
     if (moods.on) moods.begin(ready);
     setRoom(ready);
     setStarting(false);
     window.scrollTo(0, 0);
   };
-  const fallbackLocal = useCallback(() => {
-    setLocalSpeech(false);
-    const active = current.current;
-    if (!active) return;
-    gear.to(active);
-    void gear.openMic();
-  }, [gear]);
   const over = (after: Round | null) => {
     const finished = current.current;
     if (!finished) return;
-    setLocalSpeech(false);
     gear.to(null);
     faces.end();
     watch.end();
@@ -152,7 +136,7 @@ function Session({ opened }: { opened: OpenInterview }) {
 
   if (room) {
     const at = plan.rounds.findIndex((r) => r.round === room.round) + 1;
-    return <RoomScreen key={room.round} room={room} people={plan.rounds[at - 1]!.people} faces={faces} gear={gear} camera={camera} watch={watch} moods={moods.on} localSpeech={localSpeech} onFallbackLocal={fallbackLocal} part={{ at, of: plan.rounds.length }} onOver={over} onLeave={() => navigate('/dashboard')} />;
+    return <RoomScreen key={room.round} room={room} people={plan.rounds[at - 1]!.people} faces={faces} gear={gear} camera={camera} watch={watch} moods={moods.on} part={{ at, of: plan.rounds.length }} onOver={over} onLeave={() => navigate('/dashboard')} />;
   }
   if (!next) return <Finish id={interview.id} label="Your rounds are done." />;
   return done.length && done.length !== plan.rounds.filter((r) => r.done).length ? (

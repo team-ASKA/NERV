@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ReplyReader, nextMove, plannedSystemPrompt, plannedUserPrompt, type NextMove, type Purpose, type StoredTurn, askOf, remarkOf } from './plannedTurn';
+import { INTRO_PROMPT, ReplyReader, leadIn, nextMove, plannedSystemPrompt, plannedUserPrompt, type NextMove, type Purpose, type StoredTurn, askOf, remarkOf } from './plannedTurn';
 import type { PlanSlot } from './learning';
 import { MOODS, type Mood, type MoodKind } from './mood';
 
@@ -12,6 +12,21 @@ describe('nextMove', () => {
   it('starts with the first slot and replays an unanswered question', () => {
     expect(nextMove(round, [])).toEqual({ type: 'ask', slot: 0, mayFollowUp: false });
     expect(nextMove(round, [q(0)])).toMatchObject({ type: 'replay' });
+  });
+  it('opens with an introduction turn when requested, then moves cleanly to slot 0', () => {
+    expect(nextMove(round, [], true, true)).toEqual({ type: 'intro' });
+    const introQ: StoredTurn = { turnId: 'iq', seq: 1, role: 'interviewer', text: `Hello, good to meet you. I'm Aria. ${INTRO_PROMPT}`, slot: null, kind: null };
+    const introA: StoredTurn = { turnId: 'ia', seq: 2, role: 'candidate', text: 'Good afternoon, I am Rohan from Kochi and I completed Class 12 with PCM.', slot: null, kind: null };
+    expect(nextMove(round, [introQ], true, true)).toEqual({ type: 'replay', turn: introQ });
+    expect(nextMove(round, [introQ, introA], true, true)).toEqual({ type: 'ask', slot: 0, mayFollowUp: false });
+    expect(nextMove(round, [introQ, introA, q(0), a(0)], true, true)).toEqual({ type: 'ask', slot: 1, mayFollowUp: true });
+  });
+  it('uses a composed interviewer greeting without awkward filler', () => {
+    for (const kind of ['drill', 'round', 'mock', 'panel', 'retake'] as const) {
+      const line = leadIn(true, 'Fundamentals round', kind, 'hr');
+      expect(line.toLowerCase()).not.toContain('talk to me');
+      expect(line.toLowerCase()).not.toContain('make yourself comfortable');
+    }
   });
   it('allows one follow-up a slot, and never at the cost of a planned question', () => {
     expect(nextMove(round, [q(0), a(0)])).toEqual({ type: 'ask', slot: 1, mayFollowUp: true });

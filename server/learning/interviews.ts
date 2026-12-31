@@ -110,7 +110,7 @@ async function keepLastWords(t: Db, id: string): Promise<boolean> {
     if (!last || question?.turnId !== half.question || !half.text) continue;
     if (last.role === 'candidate') await t.run(sql`update interview_turns set text = ${half.text} where id = ${last.turnId}`);
     else await t.run(sql`insert into interview_turns (id, interview_id, round, seq, role, text, slot, input) values (${randomUUID()}, ${id}, ${round}, ${last.seq + 1}, 'candidate', ${half.text}, ${last.slot}, 'voice')`);
-    kept = true;
+    if (last.slot !== null) kept = true;
   }
   return kept;
 }

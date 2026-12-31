@@ -41,6 +41,8 @@ export interface StoredTurn {
 }
 
 export type NextMove =
+  /** Open the interview by asking the student to introduce themselves before Question 1. */
+  | { type: 'intro' }
   /** Ask slot `slot` for the first time. `mayFollowUp` and `mayGoDeeper` let the model stay on the previous one. */
   | { type: 'ask'; slot: number; mayFollowUp: boolean; mayGoDeeper?: true; /** Everything has been asked: put this earlier question once more. */ back?: number }
   /** The last question was never answered: say it again. */
@@ -54,13 +56,14 @@ const DEEPER = { each: 2, round: 3 };
  * Decide the next move from what is stored. Same input, same answer. `roomy`
  * says that there is time for a question more than planned.
  */
-export function nextMove(round: { maxTurns: number; slots: readonly PlanSlot[]; returns?: number }, turns: readonly StoredTurn[], roomy = true): NextMove {
+export function nextMove(round: { maxTurns: number; slots: readonly PlanSlot[]; returns?: number }, turns: readonly StoredTurn[], roomy = true, withIntro = false): NextMove {
   const last = turns[turns.length - 1];
-  if (!last) return { type: 'ask', slot: 0, mayFollowUp: false };
+  if (!last) return withIntro ? { type: 'intro' } : { type: 'ask', slot: 0, mayFollowUp: false };
   if (last.role === 'interviewer') return { type: 'replay', turn: last };
 
-  const asked = turns.filter((t) => t.role === 'interviewer');
-  const current = Math.max(...asked.map((t) => t.slot ?? 0));
+  const asked = turns.filter((t) => t.role === 'interviewer' && t.slot !== null);
+  if (!asked.length) return { type: 'ask', slot: 0, mayFollowUp: false };
+  const current = Math.max(...asked.map((t) => t.slot!));
   const next = current + 1;
   const over = next >= round.slots.length;
   const back = over && roomy ? comeBackTo(round.returns ?? 0, asked, turns, current) : null;
@@ -207,6 +210,11 @@ export const COMING_BACK = [
   "And let's circle back to one from earlier. Have another go at it.",
 ] as const;
 
+/** Opening request before Question 1 when the first slot is not already an introduction. */
+export const INTRO_PROMPT = 'Before we get into the questions, could you briefly introduce yourself?';
+/** Short bridge after the student's introduction into the first planned question. */
+export const INTRO_BRIDGE = "Let's begin.";
+
 /** Between a remark about the last answer and the next question, so that nobody takes one for the other. */
 export const BRIDGES = [
   'Alright, shifting gears a bit.',
@@ -217,6 +225,7 @@ export const BRIDGES = [
 
 /** Earlier bridges kept so stored transcripts still split cleanly into remark and question. */
 const ALL_BRIDGES: readonly string[] = [
+  INTRO_BRIDGE,
   ...BRIDGES,
   'Right, next question.',
   'Let me ask you something else.',
@@ -244,11 +253,11 @@ export function askOf(text: string, remark: string): string {
 
 /** Words before the approved question when there is no answer to react to. */
 export function leadIn(firstRound: boolean, roundTitle: string, kind: SessionPlan['kind'] = 'mock', by: Panelist = 'hr'): string {
-  if (kind === 'panel') return `Hello, come on in and have a seat. I'm ${PANEL.hr.name}, and with me are ${PANEL.captain.name} and ${PANEL.chief.name}. We're really looking forward to chatting with you, so take your time with every answer.`;
-  if (kind === 'retake') return "Hello again, good to see you back. Let's give these another go, there's no rush at all.";
+  if (kind === 'panel') return `Good to meet you. I'm ${PANEL.hr.name}, and with me today are ${PANEL.captain.name} and ${PANEL.chief.name}.`;
+  if (kind === 'retake') return "Welcome back. Let's go through those questions again.";
   return firstRound
-    ? `Hello, good to meet you. I'm ${PANEL[by].name}. Make yourself comfortable, take your time, and just talk to me the way you would to anybody.`
-    : `Hello, I'm ${PANEL[by].name}. I'll take you through the ${roundTitle.toLowerCase()}. Make yourself comfortable and we'll take it at an easy pace.`;
+    ? `Hello, good to meet you. I'm ${PANEL[by].name}.`
+    : `Hello, I'm ${PANEL[by].name}. Let's move on to the ${roundTitle.toLowerCase()}.`;
 }
 
 const STYLE: Record<PanelStyle, string> = {
@@ -371,7 +380,8 @@ export function plannedUserPrompt(input: {
   }
 
   const last = [...turns].reverse().find((t) => t.role === 'candidate');
-  if (last) {
+  const introAnswer = Boolean(last && last.slot === null);
+  if (last && !introAnswer) {
     const slot = slots[last.slot ?? 0];
     if (slot) lines.push(`MARKING POINTS FOR THE ANSWER THEY JUST GAVE (${slot.topic}): ${slot.key || 'a specific, honest answer'}`);
     if (slot?.known) lines.push(`WHAT YOU KNOW FROM EARLIER ABOUT THIS STUDENT ON THIS SUBJECT: ${slot.known}\nIf this answer shows the same problem, make your follow-up about exactly that. If they have it right now, you may say in a few words that it is better than last time. Never tell them the missing point.`);
@@ -381,18 +391,20 @@ export function plannedUserPrompt(input: {
   }
   const mood = last?.mood ?? null;
   const kind = mood?.kind ?? 'even';
-  if (mood) lines.push(`HOW THEY CAME ACROSS IN THAT ANSWER: ${manner(mood, turns)}`);
+  if (mood && !introAnswer) lines.push(`HOW THEY CAME ACROSS IN THAT ANSWER: ${manner(mood, turns)}`);
 
   const calmed = kind === 'tense' && before(turns).includes('tense');
   const blank = estimateAnswerQuality(last?.text ?? '').label === 'blank';
-  const ask = move.mayFollowUp && blank
-    ? 'They could not answer. Start your reply with [H]. In one sentence give a small, concrete hint without giving the full answer, then ask one easier question on the SAME subject.'
-    : move.mayFollowUp && !next && !move.mayGoDeeper
-      ? 'Start your reply with [F]. React briefly, then ask one short follow-up on the same subject that lets them improve that answer. Do not say goodbye.'
-      : move.mayFollowUp || move.mayGoDeeper
-        ? `Choose ONE.\n${choices(move, kind, Boolean(next), calmed).join('\n')}`
-        : 'Start your reply with [N]. One or two short sentences: if the answer was wrong, unsafe or missing, take the weight off it and give the correct point as something worth knowing; otherwise react to what they told you. Ask nothing.';
-  const tone = calmed ? CALMED : TONE[kind];
+  const ask = introAnswer
+    ? 'The student just introduced themselves. Start with [N]. Give one brief, composed interviewer acknowledgement in one short sentence (6 to 15 words), referencing a concrete detail if they shared one. No flattery, no question, and do not say "let\'s begin" or "let\'s get started" because the next line opens the questions.'
+    : move.mayFollowUp && blank
+      ? 'They could not answer. Start your reply with [H]. In one sentence give a small, concrete hint without giving the full answer, then ask one easier question on the SAME subject.'
+      : move.mayFollowUp && !next && !move.mayGoDeeper
+        ? 'Start your reply with [F]. React briefly, then ask one short follow-up on the same subject that lets them improve that answer. Do not say goodbye.'
+        : move.mayFollowUp || move.mayGoDeeper
+          ? `Choose ONE.\n${choices(move, kind, Boolean(next), calmed).join('\n')}`
+          : 'Start your reply with [N]. One or two short sentences: if the answer was wrong, unsafe or missing, take the weight off it and give the correct point as something worth knowing; otherwise react to what they told you. Ask nothing.';
+  const tone = introAnswer ? '' : calmed ? CALMED : TONE[kind];
   lines.push(tone ? `${ask}\n${tone}` : ask);
   return lines.join('\n\n');
 }

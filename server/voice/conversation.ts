@@ -26,7 +26,7 @@ import { minutesOf } from '../../shared/learning.js';
 import type { Panelist } from '../../shared/panel.js';
 import { Rhythm, isEcho, isNod, isRepeatRequest, patience, sameAnswer } from '../../shared/listening.js';
 import { MoodReader, extraPatience, mannerFor, type Manner, type Stretch } from '../../shared/mood.js';
-import { BRIDGES, COMING_BACK, type NextMove, type StoredTurn } from '../../shared/plannedTurn.js';
+import { BRIDGES, COMING_BACK, INTRO_BRIDGE, INTRO_PROMPT, type NextMove, type StoredTurn } from '../../shared/plannedTurn.js';
 import { CLOSE, YIELD_MS, type FromBrowser, type FromServer, type SayKind } from '../../shared/voice.js';
 import { asWritten } from '../../shared/terms.js';
 import type { Seen } from '../../shared/watch.js';
@@ -252,13 +252,14 @@ export class Conversation {
     const last = st.turns[st.turns.length - 1];
     const listening = last?.role === 'interviewer' && last.turnId === o.heard;
     this.wire.send({
-      t: 'round', round, title: st.title, elapsedMs: this.before, limitMs, questions: st.spec.slots.length, at: (last?.slot ?? 0) + 1, listening, got, by: st.speaker,
+      t: 'round', round, title: st.title, elapsedMs: this.before, limitMs, questions: st.spec.slots.length, at: last ? (last.slot === null ? 0 : last.slot + 1) : st.hasIntro ? 0 : 1, listening, got, by: st.speaker,
     });
     if (this.heard.length) this.showHeard();
     const { people } = st;
     void this.d.clips.prepare([
       ...people.flatMap((by) => STOCK_LINES.map((text) => ({ text, by }))),
       ...people.flatMap((by) => BRIDGES.map((text) => ({ text, by }))),
+      ...(st.hasIntro ? [{ text: INTRO_PROMPT, by: this.host }, { text: INTRO_BRIDGE, by: this.host }] : []),
       { text: st.nextRound ? END_ROUND : END_INTERVIEW, by: this.host },
       ...(st.spec.returns ? people.flatMap((by) => COMING_BACK.map((text) => ({ text, by }))) : []),
     ]).catch((err: Error) => this.d.log.warn({ err }, 'stock lines not recorded'));
@@ -618,12 +619,12 @@ export class Conversation {
     const turns = [...st.turns, turn];
     const move: NextMove = this.wrapping || this.endsAt - Date.now() < TIMES.lastQuestion ? { type: 'round_over' } : st.move(turns, this.roomy(turn));
     const manner = mannerFor(turn.mood);
-    this.draft = { turn, move, reply: move.type === 'ask' ? this.compose((signal) => respond(this.d.model, st, turns, move, { signal, payer: this.payer }), manner) : null };
+    this.draft = { turn, move, reply: move.type === 'ask' || move.type === 'intro' ? this.compose((signal) => respond(this.d.model, st, turns, move, { signal, payer: this.payer }), manner) : null };
   }
 
   /** All planned questions still fit when one more is asked now. */
   private roomy(now: StoredTurn): boolean {
-    const reached = Math.max(now.slot ?? 0, ...this.st!.turns.map((t) => t.slot ?? 0));
+    const reached = Math.max(-1, now.slot ?? -1, ...this.st!.turns.map((t) => t.slot ?? -1));
     const left = this.st!.spec.slots.length - 1 - reached;
     return this.endsAt - Date.now() > (left + 1) * TIMES.perQuestion;
   }
@@ -653,7 +654,7 @@ export class Conversation {
     this.wire.send({ t: 'answer', id: d.turn.turnId, text: d.turn.text });
     if (d.turn.mood) this.wire.send({ t: 'mood', mood: d.turn.mood });
     const voice = input === 'voice';
-    if (!d.reply || d.move.type !== 'ask') return this.sayClosing(voice);
+    if (!d.reply || (d.move.type !== 'ask' && d.move.type !== 'intro')) return this.sayClosing(voice);
     this.ask(d.reply, d.move, voice, voice ? { silence: Date.now() - this.lastVoice, hear: this.hearMs } : undefined);
     const s = this.current!;
     this.after('filler', TIMES.filler, () => {
@@ -728,7 +729,7 @@ export class Conversation {
       if (!o || o.type === 'broken') {
         if (again) throw new Error('no reply could be made');
         // The model stopped half way through its own question. Go on to the approved one.
-        const plain: Ask = { type: 'ask', slot: move.slot, mayFollowUp: false };
+        const plain: Ask = move.type === 'intro' ? { type: 'intro' } : { type: 'ask', slot: move.slot, mayFollowUp: false };
         return this.ask(this.compose((signal) => respond(this.d.model, st, st.turns, plain, { signal, payer: this.payer })), plain, false, undefined, true);
       }
       if (o.type === 'over') return this.sayClosing(false);
@@ -744,7 +745,7 @@ export class Conversation {
       if (this.answered) this.learn(this.answered.text);
       this.answerId = randomUUID();
       this.reopened = false;
-      this.wire.send({ t: 'asked', id: s.id, turnId: turn.turnId, text: turn.text, remark: st.remark(turn), at: (turn.slot ?? 0) + 1, followUp: turn.kind === 'followup', ...(turn.purpose ? { purpose: turn.purpose } : {}), by: st.speaker });
+      this.wire.send({ t: 'asked', id: s.id, turnId: turn.turnId, text: turn.text, remark: st.remark(turn), at: turn.slot === null ? 0 : turn.slot + 1, followUp: turn.kind === 'followup', ...(turn.purpose ? { purpose: turn.purpose } : {}), by: st.speaker });
       void saveRound(this.d.db, st, 'active', this.elapsed(), null, this.watched).catch((err: Error) => this.d.log.warn({ err }, 'round time not saved'));
       this.settle(s);
     });
@@ -758,7 +759,8 @@ export class Conversation {
   private question(): string {
     const last = this.last();
     if (!last) return '';
-    return ((last.kind === 'main' || last.purpose === 'return') && this.st!.spec.slots[last.slot ?? 0]?.question) || last.text;
+    if (last.slot === null) return INTRO_PROMPT;
+    return ((last.kind === 'main' || last.purpose === 'return') && this.st!.spec.slots[last.slot]?.question) || last.text;
   }
 
   private sayAgain(kind: 'question' | 'repeat'): void {
@@ -766,9 +768,11 @@ export class Conversation {
     if (!last) return this.advance();
     this.listening = false;
     this.interrupted = this.words() !== '';
-    const slot = this.st!.spec.slots[last.slot ?? 0];
-    this.say(kind, false, this.compose(line(this.question(), (last.kind === 'main' || last.purpose === 'return') && !slot?.personal, this.st!.speaker, last.kind === 'main' || last.purpose === 'return')), async (s) => {
-      this.wire.send({ t: 'asked', id: s.id, turnId: last.turnId, text: last.text, remark: this.st!.remark(last), at: (last.slot ?? 0) + 1, followUp: last.kind === 'followup', ...(last.purpose ? { purpose: last.purpose } : {}), by: this.st!.speaker });
+    const slot = last.slot === null ? undefined : this.st!.spec.slots[last.slot];
+    const isFixed = last.slot === null || ((last.kind === 'main' || last.purpose === 'return') && !slot?.personal);
+    const isAsk = last.slot === null || last.kind === 'main' || last.purpose === 'return';
+    this.say(kind, false, this.compose(line(this.question(), isFixed, this.st!.speaker, isAsk)), async (s) => {
+      this.wire.send({ t: 'asked', id: s.id, turnId: last.turnId, text: last.text, remark: this.st!.remark(last), at: last.slot === null ? 0 : last.slot + 1, followUp: last.kind === 'followup', ...(last.purpose ? { purpose: last.purpose } : {}), by: this.st!.speaker });
       this.settle(s);
     });
   }

@@ -70,8 +70,8 @@ describe('an interview', () => {
     expect(view.report.percent).toBe(65); // (1 + 3 * 4) of 20
     expect(view.report.answers[0].answer).toBe(LONG_ANSWER);
     const turns = (await p.get(`/interviews/${id}`)).body.turns as Array<{ role: string; text: string }>;
-    expect(turns.map((t) => t.role).join()).toBe(Array(5).fill('interviewer,candidate').join());
-    expect(turns[0]!.text).toMatch(/^Hello, good to meet you\. I'm \w+\. \S/);
+    expect(turns.map((t) => t.role).join()).toBe(Array(6).fill('interviewer,candidate').join());
+    expect(turns[0]!.text).toMatch(/^Hello, good to meet you\. I'm \w+\. Before we get into the questions/);
     expect(turns[2]!.text).toMatch(/^Good\. \S/);
     for (const a of view.report.answers) expect(turns.some((t) => t.text.endsWith(a.question))).toBe(true);
 
@@ -84,7 +84,7 @@ describe('an interview', () => {
 
     // The teacher sees it, corrects it, and can put it back.
     const seen = (await owner.get(`/teach/reports/${id}`)).body;
-    expect(seen.transcript).toHaveLength(10);
+    expect(seen.transcript).toHaveLength(12);
     const first = seen.report.answers[0];
     expect((await owner.patch(`/teach/marks/${first.id}`, { mark: 9, reason: 'Too high.' })).status).toBe(400);
     expect((await owner.patch(`/teach/marks/${first.id}`, { mark: 4, reason: '' })).status).toBe(400);
@@ -111,7 +111,12 @@ describe('an interview', () => {
       if (whole) await line.typeRound(plan.rounds[0].round);
       else {
         line.send({ t: 'start', round: plan.rounds[0].round, typed: true });
-        await line.until('asked');
+        const first = await line.until('asked');
+        if (first.at === 0) {
+          const from = line.got.length;
+          line.send({ t: 'type', id: uuid(), text: 'I am Asha, applying for the deck cadet course.' });
+          await line.until('asked', (m) => m.at === 1, from);
+        }
       }
       line.close();
       await line.gone();
@@ -131,9 +136,16 @@ describe('an interview', () => {
       const { id, plan } = (await p.post('/interviews', { kind: 'drill' })).body.interview;
       const line = await p.line(id);
       line.send({ t: 'start', round: plan.rounds[0].round, typed: true });
-      for (let i = 0, from = 0; i <= answers; i++) {
+      let from = 0;
+      const first = await line.next(['asked'], from);
+      from = first.at;
+      if (first.m.t === 'asked' && first.m.at === 0) {
+        line.send({ t: 'type', id: uuid(), text: 'I am Asha, applying for the deck cadet course.' });
         from = (await line.next(['asked'], from)).at;
-        if (i < answers) line.send({ t: 'type', id: uuid(), text: LONG_ANSWER });
+      }
+      for (let i = 0; i < answers; i++) {
+        line.send({ t: 'type', id: uuid(), text: LONG_ANSWER });
+        from = (await line.next(['asked'], from)).at;
       }
       line.close();
       await line.gone();

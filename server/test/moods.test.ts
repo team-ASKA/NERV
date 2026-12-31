@@ -59,8 +59,16 @@ async function begin(o: { moods?: boolean; typed?: boolean; by?: Person } = {}):
   const line = await by.line(id);
   open.push(line);
   line.send({ t: 'start', round, typed: o.typed, ...(o.moods === undefined ? {} : { moods: o.moods }) });
-  await line.until('asked');
+  const first = await line.until('asked');
   await line.until('listen');
+  if (first.at === 0) {
+    const from = line.got.length;
+    line.send({ t: 'type', id: uuid(), text: 'My name is Asha and I am preparing for the DNS course.' });
+    await line.until('asked', (m) => m.at === 1, from);
+    await line.until('listen', undefined, from);
+    w.model.prompts.length = 0;
+    w.speech.manners.length = 0;
+  }
   return { id, round, line };
 }
 /** Says something in a certain way, and waits for what the interviewer says to it. */
@@ -73,7 +81,7 @@ async function say(line: LineClient, text: string, signs?: Signs) {
   const seen = line.got.slice(from).flatMap((m) => (m.t === 'mood' ? [m.mood] : []));
   return { asked, seen, mood: seen[seen.length - 1] as Mood | undefined, prompt: w.model.prompts.at(-1)!.user };
 }
-const kept = (id: string) => w.db.many<{ role: string; mood: Mood | null; purpose: string | null; slot: number }>(sql`select role, mood, purpose, slot from interview_turns where interview_id = ${id} order by seq`);
+const kept = (id: string) => w.db.many<{ role: string; mood: Mood | null; purpose: string | null; slot: number }>(sql`select role, mood, purpose, slot from interview_turns where interview_id = ${id} and slot is not null order by seq`);
 
 describe('the interviewer', () => {
   it('goes deeper with somebody enthusiastic, and then back to the plan', async () => {

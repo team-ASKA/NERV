@@ -38,6 +38,13 @@ async function begin(kind: SessionKind = 'drill', tab: string = uuid()): Promise
   const { id, plan, watch } = r.body.interview as { id: string; plan: { rounds: Array<{ round: Round }> }; watch: string | null };
   const rounds = plan.rounds.map((x) => x.round);
   const line = await enter(id, rounds[0]!, tab);
+  const first = line.got.find((m) => m.t === 'asked');
+  if (first && first.t === 'asked' && first.at === 0) {
+    const from = line.got.length;
+    line.send({ t: 'type', id: uuid(), text: 'My name is Asha and I am preparing for the DNS course.' });
+    await line.until('asked', (m) => m.at === 1, from);
+    await line.until('listen', undefined, from);
+  }
   return { id, rounds, watch, line, tab };
 }
 async function enter(id: string, round: Round, tab: string = uuid()): Promise<LineClient> {

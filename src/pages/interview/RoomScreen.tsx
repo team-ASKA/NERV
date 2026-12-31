@@ -5,7 +5,6 @@ import { askOf } from '../../../shared/plannedTurn';
 import type { Round } from '../../../shared/rounds';
 import type { Faces } from '../../avatar/useFaces';
 import { cn } from '../../lib/cn';
-import { BrowserDrillEar } from '../../voice/browserSpeech';
 import type { Room, RoomView } from '../../voice/room';
 import type { Gear } from '../../voice/useGear';
 import { Button, useConfirm } from '../../components/ui';
@@ -69,9 +68,6 @@ export interface RoomScreenProps {
   watch: Watch;
   /** The interviewer notices how they come across. */
   moods: boolean;
-  /** Daily drill using free browser speech recognition with Transcribe fallback. */
-  localSpeech?: boolean;
-  onFallbackLocal?: () => void;
   part: { at: number; of: number };
   onOver: (next: Round | null) => void;
   onLeave: () => void;
@@ -94,35 +90,14 @@ interface PanelEntry {
   live?: boolean;
 }
 
-export function RoomScreen({ room, people, faces, gear, camera, watch, moods, localSpeech = false, onFallbackLocal, part, onOver, onLeave }: RoomScreenProps) {
+export function RoomScreen({ room, people, faces, gear, camera, watch, moods, part, onOver, onLeave }: RoomScreenProps) {
   const v = useSyncExternalStore(room.subscribe, room.read);
   const ask = useConfirm();
   const [shown, setShown] = useState(true);
   const thread = useRef<HTMLDivElement>(null);
   const followThread = useRef(true);
-  const localEar = useRef<BrowserDrillEar | null>(null);
-  const fallback = useRef(onFallbackLocal);
-  fallback.current = onFallbackLocal;
   const now = useNow(v.state === 'live');
   useAwake();
-
-  useEffect(() => {
-    if (!localSpeech) return;
-    const ear = new BrowserDrillEar({
-      start: () => room.startLocal(),
-      heard: (text, final) => room.heardLocal(text, final),
-      stop: (silence) => room.stop(silence),
-      fallback: () => fallback.current?.(),
-    });
-    localEar.current = ear;
-    return () => {
-      ear.close();
-      if (localEar.current === ear) localEar.current = null;
-    };
-  }, [localSpeech, room]);
-  useEffect(() => {
-    localEar.current?.setActive(localSpeech && v.state === 'live' && v.floor === 'you');
-  }, [localSpeech, v.state, v.floor]);
 
   const { strict } = gear;
   useEffect(() => strict(v.floor === 'them'), [strict, v.floor]);
@@ -183,7 +158,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, lo
     <div className="flex min-h-dvh flex-col bg-primary lg:h-dvh lg:overflow-hidden">
       <header className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-1 px-4 pb-3 pt-4 text-[14px] sm:px-6">
         <h1 className="font-montserrat text-[17px] font-bold tracking-[-0.01em]">{v.title}</h1>
-        <p className="text-calm">{part.of > 1 && `Round ${part.at} of ${part.of}, `}{v.questions > 0 && `question ${Math.min(v.at, v.questions)} of ${v.questions}`}</p>
+        <p className="text-calm">{part.of > 1 && `Round ${part.at} of ${part.of}, `}{v.questions > 0 && (v.at === 0 ? 'Introduction' : `question ${Math.min(v.at, v.questions)} of ${v.questions}`)}</p>
         <p className={cn('tnum ml-auto font-medium', left < 60_000 && v.since !== null ? 'text-warning' : 'text-calm')}>
           <span className="sr-only">Time used </span>{clock(used)}{v.limitMs > 0 && left < 60_000 && v.since !== null && ' (nearly time)'}
         </p>
@@ -193,7 +168,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, lo
         <section className="on-dark min-w-0 lg:self-center" aria-label="The interview room">
           <div className="mb-3 flex min-h-8 items-center justify-between gap-3 px-1">
             <p className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-calm" role="status">
-              <span className={cn('h-2 w-2 shrink-0 rounded-full', v.state === 'away' || v.state === 'opening' ? 'animate-pulse bg-warning' : v.floor === 'you' ? 'bg-success' : 'bg-info')} aria-hidden />
+              <span className={cn('h-2 w-2 shrink-0 rounded-full', v.state === 'away' || v.state === 'opening' ? 'animate-pulse bg-warning' : v.talking ? 'animate-pulse bg-success' : v.floor === 'you' ? 'bg-success' : 'bg-info')} aria-hidden />
               <span className="truncate">{status}</span>
             </p>
             <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-calm-faint">{people.length > 1 ? 'Panel' : 'One to one'}</span>
@@ -249,7 +224,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, lo
             )}
           </div>
 
-          <Trouble gear={gear} view={v} localSpeech={localSpeech} onRetry={() => room.retry()} onLeave={onLeave} />
+          <Trouble gear={gear} view={v} onRetry={() => room.retry()} onLeave={onLeave} />
           {moods && <Readout view={v} className="mt-auto max-w-[54ch] shrink-0 pt-6" />}
         </section>
       </main>
@@ -257,7 +232,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, lo
       <footer className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-primary/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:static lg:border-0 lg:bg-transparent lg:pb-4">
         <div className="mx-auto flex max-w-[1440px] items-stretch justify-between gap-0.5 px-1 py-2 sm:justify-center sm:gap-2 sm:px-6">
           <Control label="Say again" onClick={() => room.repeat()} disabled={!live || v.floor !== 'you'} icon={<RotateCcw size={19} aria-hidden />} />
-          <MicLevel gear={gear} on={localSpeech || gear.mic === 'ready'} />
+          <MicLevel gear={gear} on={gear.mic === 'ready'} />
           <Control label={shown ? 'Hide words' : 'Show words'} onClick={() => setShown((s) => !s)} icon={shown ? <Captions size={19} aria-hidden /> : <CaptionsOff size={19} aria-hidden />} />
           <Control label="Camera" pressed={camera.on} onClick={camera.toggle} icon={camera.on ? <Video size={19} aria-hidden /> : <VideoOff size={19} aria-hidden />} />
           <Control label="End round" danger onClick={() => void end()} disabled={!live} icon={<PhoneOff size={19} aria-hidden />} />
@@ -272,7 +247,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, lo
   );
 }
 
-function Trouble({ gear, view: v, localSpeech = false, onRetry, onLeave }: { gear: Gear; view: RoomView; localSpeech?: boolean; onRetry: () => void; onLeave: () => void }) {
+function Trouble({ gear, view: v, onRetry, onLeave }: { gear: Gear; view: RoomView; onRetry: () => void; onLeave: () => void }) {
   const box = (text: ReactNode, actions?: ReactNode) => (
     <div role="alert" className="mt-4 shrink-0 text-[13.5px] leading-[1.5] text-warning">
       <p>{text}</p>
@@ -286,8 +261,8 @@ function Trouble({ gear, view: v, localSpeech = false, onRetry, onLeave }: { gea
     </>);
   }
   if (v.notice) return box(v.notice);
-  if (!localSpeech && gear.mic === 'problem') return box(gear.problem, <Button size="sm" onClick={() => void gear.openMic()}>Try the microphone again</Button>);
-  if (!localSpeech && gear.dead && v.floor === 'you') return box('Nothing is coming from your microphone. Check that it is not muted.');
+  if (gear.mic === 'problem') return box(gear.problem, <Button size="sm" onClick={() => void gear.openMic()}>Try the microphone again</Button>);
+  if (gear.dead && v.floor === 'you') return box('Nothing is coming from your microphone. Check that it is not muted.');
   return null;
 }
 

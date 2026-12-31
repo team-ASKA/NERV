@@ -66,7 +66,7 @@ describe('a company room', () => {
     // Each question is in the voice of whoever asks it, and Aria opens and closes.
     // A question of their own is spoken as it is made, a sentence at a time.
     slots.forEach((s) => expect(w.speech.speakers[w.speech.spoken.findIndex((t) => s.question.startsWith(t))], s.question).toBe(s.by));
-    expect(asked[0]).toContain(`with me are ${PANEL.captain.name} and ${PANEL.chief.name}`);
+    expect(asked[0]).toContain(`with me today are ${PANEL.captain.name} and ${PANEL.chief.name}`);
     const said = line.got.flatMap((m) => (m.t === 'by' ? [m.by] : []));
     expect(new Set(said)).toEqual(new Set(['captain', 'chief', 'hr']));
     // Whoever asked reacts, so the model is that person at that moment.
@@ -157,7 +157,14 @@ describe('the sound of answers', () => {
     const line = await p.line(id);
     open.push(line);
     line.send({ t: 'start', round: plan.rounds[0].round });
+    const first = await line.until('asked');
     await line.until('listen');
+    if (first.at === 0) {
+      const skip = line.got.length;
+      line.send({ t: 'type', id: uuid(), text: 'My name is Asha and I am preparing for the DNS course.' });
+      await line.until('asked', (m) => m.at === 1, skip);
+      await line.until('listen', undefined, skip);
+    }
     const from = line.got.length;
     w.speech.heard.push('It floats because it pushes away water', 'and that water weighs as much as the ship.');
     line.utter();
@@ -226,7 +233,7 @@ describe('a second try', () => {
     const { asked } = await line.typeRound('panel', () => 'Now I know: the water it pushes away weighs as much as the ship, so it floats.');
     line.close();
     await w.work();
-    expect(asked[0]).toMatch(/^Hello again/);
+    expect(asked[0]).toMatch(/^Welcome back\./);
     // The unsafe one first, then the weakest.
     const order = [5, 1, 3].map((n) => before.answers[n].question);
     expect(asked.map((t, i) => t.endsWith(order[i]))).toEqual([true, true, true]);

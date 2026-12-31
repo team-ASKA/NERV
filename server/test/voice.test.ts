@@ -41,26 +41,52 @@ afterEach(async () => {
 
 const DONE = 'Because the upthrust from the water equals the weight of the ship, so it stays afloat.';
 
-/** A new drill, with its first question asked and heard. */
-async function begin(o: { typed?: boolean } = {}): Promise<{ p: Person; id: string; round: 'technical' | 'core' | 'hr'; line: LineClient; q: { turnId: string; text: string } }> {
+/** A new drill, with its first planned question asked and heard (after the opening introduction, unless `intro: true`). */
+async function begin(o: { typed?: boolean; intro?: boolean; focusTopic?: string } = {}): Promise<{ p: Person; id: string; round: 'technical' | 'core' | 'hr'; line: LineClient; q: { turnId: string; text: string; at: number } }> {
   const p = people[0]!.person;
-  const r = await p.post('/interviews', { kind: 'drill', replace: true });
+  const r = await p.post('/interviews', { kind: 'drill', replace: true, ...(o.focusTopic ? { focusTopic: o.focusTopic } : {}) });
   if (r.status !== 201) throw new Error(r.text);
   const { id, plan } = r.body.interview;
   const round = plan.rounds[0].round;
   const line = await p.line(id);
   open.push(line);
   line.send({ t: 'start', round, typed: o.typed });
-  const q = await line.until('asked');
+  let q = await line.until('asked');
   await line.until('listen');
+  if (!o.intro && q.at === 0) {
+    const priorSays = w.model.says;
+    w.model.says = '[N] Nice to meet you.';
+    const from = line.got.length;
+    line.send({ t: 'type', id: uuid(), text: 'My name is Asha and I am preparing for the DNS course.' });
+    q = await line.until('asked', (m) => m.at === 1, from);
+    await line.until('listen', undefined, from);
+    w.model.says = priorSays;
+    w.speech.spoken.length = 0;
+    w.model.prompts.length = 0;
+  }
   return { p, id, round, line, q };
 }
-const answers = async (id: string) => (await w.db.many<{ id: string; text: string; timing: Record<string, number> | null }>(sql`select id, text, timing from interview_turns where interview_id = ${id} and role = 'candidate' order by seq`));
+const answers = async (id: string) => (await w.db.many<{ id: string; text: string; timing: Record<string, number> | null }>(sql`select id, text, timing from interview_turns where interview_id = ${id} and role = 'candidate' and slot is not null order by seq`));
 
 describe('a spoken interview', () => {
+  it('opens with a brief introduction before moving to question 1', async () => {
+    w.model.says = '[N] Good to meet you, Rohan.';
+    const { line, q } = await begin({ intro: true, focusTopic: 'technical.buoyancy-and-floating' });
+    expect(line.got[0]).toMatchObject({ t: 'round', round: 'technical', questions: 5, at: 0, listening: false });
+    expect(q.at).toBe(0);
+    expect(q.text).toMatch(/^Hello, good to meet you\. I'm \w+\. Before we get into the questions/);
+    expect(q.text.toLowerCase()).not.toContain('talk to me');
+    const from = line.got.length;
+    w.speech.heard.push('Good afternoon, my name is Rohan from Kochi and I completed Class 12 with PCM.');
+    line.utter();
+    const firstQ = await line.until('asked', (m) => m.at === 1, from);
+    expect(firstQ.at).toBe(1);
+    expect(firstQ.text).toMatch(/^Good to meet you, Rohan\. Let's begin\. \S/);
+  });
+
   it('hears an answer, replies, and records how long each part took', async () => {
     const { id, line } = await begin();
-    expect(line.got[0]).toMatchObject({ t: 'round', questions: 5, at: 1, listening: false });
+    expect(line.got[0]).toMatchObject({ t: 'round', questions: 5, listening: false });
     const from = line.got.length;
     w.speech.heard.push(DONE);
     const spokeAt = Date.now();

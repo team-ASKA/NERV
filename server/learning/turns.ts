@@ -15,12 +15,12 @@ import { ROUND_COPY, type Round } from '../../shared/rounds.js';
 import { planRounds, roundTitle } from '../../shared/learning.js';
 import type { Panelist } from '../../shared/panel.js';
 import {
-  BRIDGES, COMING_BACK, ReplyReader, askedBy, leadIn, nextMove, plannedSystemPrompt, plannedUserPrompt, remarkOf, type NextMove, type Purpose, type StoredTurn,
+  BRIDGES, COMING_BACK, INTRO_BRIDGE, INTRO_PROMPT, ReplyReader, askedBy, leadIn, nextMove, plannedSystemPrompt, plannedUserPrompt, remarkOf, type NextMove, type Purpose, type StoredTurn,
 } from '../../shared/plannedTurn.js';
 import type { Seen } from '../../shared/watch.js';
 import { doneRounds, interviewTurns, type InterviewRow } from './interviews.js';
 
-export type Ask = Extract<NextMove, { type: 'ask' }>;
+export type Ask = Extract<NextMove, { type: 'ask' | 'intro' }>;
 
 /** Words to speak. `fixed` wording is always the same, so its audio is worth keeping. */
 export interface Piece {
@@ -35,7 +35,7 @@ export interface Piece {
 }
 
 export type Outcome =
-  | { type: 'said'; text: string; slot: number; kind: 'main' | 'followup'; purpose: Purpose | null; degraded: boolean }
+  | { type: 'said'; text: string; slot: number | null; kind: 'main' | 'followup' | null; purpose: Purpose | null; degraded: boolean }
   /** Nothing left to ask in this round. */
   | { type: 'over' }
   /** The model stopped inside its own follow-up. Nothing is saved; ask again. */
@@ -83,9 +83,14 @@ export class RoundState {
     return new RoundState(interview, round, turns, done);
   }
 
+  /** Whether this round opens by asking the student to introduce themselves before Question 1. */
+  get hasIntro(): boolean {
+    return this.order[0] === this.round && this.interview.plan.kind !== 'retake' && this.spec.slots[0]?.topicId !== 'hr.introduction';
+  }
+
   /** What this turn says about the answer before it, without what it asks. */
   remark(t: StoredTurn): string {
-    return remarkOf(t.text, t.kind === 'main' || t.purpose === 'return' ? this.spec.slots[t.slot ?? 0]?.question : null);
+    return remarkOf(t.text, t.slot === null ? INTRO_PROMPT : t.kind === 'main' || t.purpose === 'return' ? this.spec.slots[t.slot]?.question : null);
   }
 
   /** The turn an answer would become, or null when no question is open. */
@@ -97,7 +102,7 @@ export class RoundState {
 
   /** `roomy`: there is time for a question more than planned. */
   move(turns: readonly StoredTurn[] = this.turns, roomy = true): NextMove {
-    return this.isDone ? { type: 'round_over' } : nextMove(this.spec, turns, roomy);
+    return this.isDone ? { type: 'round_over' } : nextMove(this.spec, turns, roomy, this.hasIntro);
   }
 }
 
@@ -110,11 +115,9 @@ export async function* respond(
 ): AsyncGenerator<Piece, Outcome> {
   const { slots } = st.spec;
   const { plan } = st.interview;
-  const next = slots[move.slot] ?? (move.back === undefined ? undefined : slots[move.back]);
   const last = turns[turns.length - 1];
   /** Whoever asked reacts to the answer. The next question may be somebody else's. */
   const by = askedBy(slots, last?.slot);
-  const nextBy = next?.by ?? 'hr';
   let full = '';
   let degraded = false;
   let purpose: Purpose | null = null;
@@ -124,6 +127,22 @@ export async function* respond(
     full += text;
     return { text, fixed, by: who };
   };
+  const space = () => {
+    const gap = full && !/\s$/.test(full) ? ' ' : '';
+    full += gap;
+    return gap;
+  };
+
+  if (move.type === 'intro') {
+    const who: Panelist = plan.kind === 'panel' ? 'hr' : (slots[0]?.by ?? 'hr');
+    yield piece(leadIn(true, st.title, plan.kind, who), true, who)!;
+    const gap = space();
+    yield { text: gap + piece(INTRO_PROMPT, true, who)!.text, fixed: true, by: who, ask: true, opens: true };
+    return { type: 'said', text: full.trim(), slot: null, kind: null, purpose: null, degraded: false };
+  }
+
+  const next = slots[move.slot] ?? (move.back === undefined ? undefined : slots[move.back]);
+  const nextBy = next?.by ?? 'hr';
 
   if (!turns.length) {
     // Nothing to react to, so no model and no wait.
@@ -152,19 +171,15 @@ export async function* respond(
     return { type: 'said', text: full.trim(), slot: last?.slot ?? Math.max(0, move.slot - 1), kind: 'followup', purpose, degraded };
   }
   if (!next) return { type: 'over' };
-  const space = () => {
-    const gap = full && !/\s$/.test(full) ? ' ' : '';
-    full += gap;
-    return gap;
-  };
   const back = slots[move.slot] ? undefined : move.back;
   if (back !== undefined) {
     const gap = space();
     yield { ...piece(COMING_BACK[turns.some((t) => t.purpose === 'return') ? 1 : 0], true, nextBy)!, text: gap + COMING_BACK[turns.some((t) => t.purpose === 'return') ? 1 : 0], opens: true };
   } else if (turns.length && full.trim() && by === nextBy) {
     // Somebody else's voice says by itself that something new begins.
+    const bridge = last?.slot === null ? INTRO_BRIDGE : BRIDGES[move.slot % BRIDGES.length]!;
     const gap = space();
-    yield { text: gap + piece(BRIDGES[move.slot % BRIDGES.length]!, true, nextBy)!.text, fixed: true, by: nextBy, opens: true };
+    yield { text: gap + piece(bridge, true, nextBy)!.text, fixed: true, by: nextBy, opens: true };
   }
   const opens = back === undefined && (by !== nextBy || !turns.length);
   const gap = space();
@@ -196,11 +211,13 @@ export async function saveTurn(db: Db, interviewId: string, round: Round, t: Sto
   }
 }
 
-/** Saves an answer. The first one makes the interview count toward the daily limit. */
+/** Saves an answer. The first real question answer makes the interview count toward the daily limit. */
 export async function saveAnswer(db: Db, st: RoundState, turn: StoredTurn, x: TurnExtra): Promise<boolean> {
   const saved = await again(() => db.tx(async (t) => {
     // No row: the account was deleted, or the interview was closed elsewhere.
-    const open = await t.one(sql`update interviews set counted_at = coalesce(counted_at, now()), updated_at = now() where id = ${st.interview.id} and status = 'active' returning id`);
+    const open = turn.slot === null
+      ? await t.one(sql`update interviews set updated_at = now() where id = ${st.interview.id} and status = 'active' returning id`)
+      : await t.one(sql`update interviews set counted_at = coalesce(counted_at, now()), updated_at = now() where id = ${st.interview.id} and status = 'active' returning id`);
     if (!open) throw new InterviewClosed();
     return saveTurn(t, st.interview.id, st.round, turn, x);
   }));
