@@ -10,7 +10,7 @@ import { Type, type Static } from 'typebox';
 import { Compile } from 'typebox/compile';
 import type { WebSocket } from 'ws';
 import { checkGate, loadCaller, who, type Gate } from '../access.js';
-import { readToken } from '../auth/sessions.js';
+import { onSessionsEnded, readToken } from '../auth/sessions.js';
 import { hashToken } from '../auth/tokens.js';
 import { ApiError } from '../errors.js';
 import { ownInterview, type InterviewRow } from '../learning/interviews.js';
@@ -84,6 +84,14 @@ const MOST_EACH = 8;
 export function voiceRoutes(app: App, s: Services): void {
   const { db, cfg, log } = s;
   const rooms = new Map<string, { socket: WebSocket; talk: Conversation }>();
+  const liveSockets = new Set<{ userId: string; sessionId: string; socket: WebSocket }>();
+  const stopListening = onSessionsEnded((userId, keepSessionId) => {
+    for (const entry of liveSockets) {
+      if (entry.userId === userId && entry.sessionId !== keepSessionId) {
+        entry.socket.close(CLOSE.refused, 'signed in elsewhere');
+      }
+    }
+  });
   let open = 0;
   const openBy = new Map<string, number>();
   app.addHook('preClose', async () => {
@@ -93,6 +101,7 @@ export function voiceRoutes(app: App, s: Services): void {
   });
   // A restart waits until everyone's last words are saved.
   app.addHook('onClose', async () => {
+    stopListening();
     await Promise.all([...rooms.values()].map((r) => r.talk.leave().catch((err: Error) => log.warn({ err }, 'interview not put away'))));
   });
 
@@ -102,7 +111,10 @@ export function voiceRoutes(app: App, s: Services): void {
    * whoever sends too much.
    */
   function guard(socket: WebSocket, req: FastifyRequest, gate: Gate, on: { text(m: string): void; audio(b: Buffer): void; gone(): void }): boolean {
-    const person = who(req).user.id;
+    const caller = who(req);
+    const person = caller.user.id;
+    const entry = { userId: person, sessionId: caller.sessionId, socket };
+    liveSockets.add(entry);
     const theirs = (openBy.get(person) ?? 0) + 1;
     openBy.set(person, theirs);
     open += 1;
@@ -142,6 +154,7 @@ export function voiceRoutes(app: App, s: Services): void {
       });
     }, LINE.recheck);
     socket.on('close', () => {
+      liveSockets.delete(entry);
       open -= 1;
       const left = openBy.get(person)! - 1;
       if (left) openBy.set(person, left);

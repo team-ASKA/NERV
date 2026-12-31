@@ -1,26 +1,18 @@
-/** The caller's own account: who they are, consent, devices, their data, leaving. */
+/** The caller's own account: who they are, consent, their data, leaving. */
 
-import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { Type } from 'typebox';
 import { audit, consentOf, learnerBlock, who, type Caller } from '../access.js';
-import { json, sql } from '../db/index.js';
+import { sql } from '../db/index.js';
 import { conflict, forbidden, invalid } from '../errors.js';
 import { cleanEmail, cleanPhone, line } from '../lib/contact.js';
-import { later } from '../lib/time.js';
 import { courseWeek } from '../../shared/learning.js';
 import { CONSENT_VERSION } from '../../shared/legal.js';
 import type { App, Services } from '../services.js';
 import { FORMER, eraseUser, exportUser } from '../learning/privacy.js';
-import { clearCookies, knownBrowser } from '../auth/sessions.js';
+import { clearCookies } from '../auth/sessions.js';
 import { confirmPassword } from './auth.js';
 import { Maybe, Password, Text } from './schemas.js';
 import type * as V from '../../shared/views.js';
-
-/** How long a browser's proof of its key is good for. It renews itself. */
-const DEVICE_MS = 30 * 60_000;
-const CHALLENGE_MS = 2 * 60_000;
-/** Safari clears a site it has not been to for seven days. */
-const FORGET_MS = 6 * 24 * 3_600_000;
 
 export const courseIdOf = (c: Caller): string | null => c.member?.course ?? c.batch?.course ?? null;
 
@@ -53,8 +45,6 @@ export function accountRoutes(app: App, s: Services): void {
         course: courseIdOf(c),
         consentStatus: m?.role === 'student' ? consentOf(m) : null,
         consentAgain: m?.role === 'student' && m.consent_version !== null && m.consent_version !== CONSENT_VERSION,
-        needsDevice: m?.role === 'student',
-        deviceFor: c.deviceFor,
         block: learnerBlock(c),
       },
     };
@@ -116,84 +106,6 @@ export function accountRoutes(app: App, s: Services): void {
       await audit(t, req, { action: `consent.${status}`, instituteId: m.institute_id, memberId: m.id, detail: { version: CONSENT_VERSION } });
     });
     return { status };
-  });
-
-  // --- devices --------------------------------------------------------------------
-  // A browser cannot reveal a serial number, so a device is a private key it
-  // made and will not export. It signs a one-time value to prove it is still
-  // the same browser. A shared password alone does not work elsewhere.
-
-  app.get('/devices', { config: { gate: 'account' } }, async (req): Promise<{ devices: Array<V.DeviceView & { current: boolean }> }> => {
-    const c = who(req);
-    const rows = await db.many<{ id: string; label: string; status: V.DeviceStatus; last_seen_at: string | null; created_at: string }>(
-      sql`select id, label, status, last_seen_at, created_at from devices where user_id = ${c.user.id} order by created_at`,
-    );
-    return { devices: rows.map((d) => ({ id: d.id, label: d.label, status: d.status, lastSeenAt: d.last_seen_at, createdAt: d.created_at, current: d.id === c.deviceId })) };
-  });
-
-  app.post('/devices/challenge', { config: { gate: 'account', limit: 'device' } }, async (req) => {
-    const challenge = randomBytes(32).toString('base64url');
-    await db.run(sql`update auth_sessions set challenge = ${challenge}, challenge_expires = ${later(CHALLENGE_MS)} where id = ${who(req).sessionId}`);
-    return { challenge };
-  });
-
-  const Coordinate = Type.String({ pattern: '^[A-Za-z0-9_-]{43}$' });
-  app.post('/devices/connect', {
-    config: { gate: 'account', limit: 'device' },
-    schema: {
-      body: Type.Object({
-        challenge: Text(100, 40),
-        signature: Text(200, 40),
-        publicKey: Type.Object({ kty: Type.Literal('EC'), crv: Type.Literal('P-256'), x: Coordinate, y: Coordinate }),
-        label: Maybe(Text(200)),
-      }),
-    },
-  }, async (req) => {
-    const c = who(req);
-    if (c.member?.role !== 'student') return { status: 'not_needed' };
-    const { x, y } = req.body.publicKey;
-    const jwk = { kty: 'EC', crv: 'P-256', x, y };
-    // Used up whether or not the signature is good.
-    const mine = await db.run(sql`update auth_sessions set challenge = null where id = ${c.sessionId} and challenge = ${req.body.challenge} and challenge_expires > now()`);
-    let good = false;
-    try {
-      good = verify('sha256', Buffer.from(req.body.challenge), { key: createPublicKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(req.body.signature, 'base64url'));
-    } catch {
-      /* not a point on the curve */
-    }
-    if (!mine || !good) throw forbidden('This device could not prove its identity. Reload the page and try again.');
-
-    // RFC 7638 thumbprint: the device's identity.
-    const keyId = createHash('sha256').update(JSON.stringify({ crv: 'P-256', kty: 'EC', x, y })).digest('base64url');
-    const label = line(req.body.label, 60).replace(/[^\w .,()/-]/g, '') || 'Unknown device';
-    const browser = knownBrowser(cfg, req, c.user.id);
-    return db.tx(async (t) => {
-      // One at a time per person, so two phones cannot both take the last place.
-      await t.one(sql`select id from users where id = ${c.user.id} for update`);
-      const all = await t.many<{ id: string; key_id: string; status: string; browser: string | null; idle: boolean }>(sql`
-        select id, key_id, status, browser, coalesce(last_seen_at, created_at) < ${later(-FORGET_MS)} as idle from devices where user_id = ${c.user.id}`);
-      let d = all.find((r) => r.key_id === keyId) ?? null;
-      // The same browser with a new key: its storage was cleared, its cookie was not. A cookie can be copied, so a
-      // device in use is never taken over this way.
-      const same = d || !browser ? null : all.find((r) => r.browser === browser && (r.status === 'pending' || (r.status === 'active' && r.idle)));
-      if (same) {
-        await t.run(sql`update devices set key_id = ${keyId}, public_key = ${json(jwk)}, label = ${label}, updated_at = now() where id = ${same.id}`);
-        if (same.status === 'active') await audit(t, req, { action: 'device.renewed', instituteId: c.member!.institute_id, memberId: c.member!.id, detail: { label } });
-        d = same;
-      }
-      if (!d) {
-        if (all.filter((r) => r.status === 'pending').length >= 3) throw conflict('Several devices are already waiting. Ask your teacher to approve one.');
-        const status = all.filter((r) => r.status === 'active').length < (c.institute?.max_devices ?? 1) ? 'active' : 'pending';
-        d = await t.one<(typeof all)[number]>(sql`
-          insert into devices (user_id, key_id, public_key, label, status, browser, last_seen_at) values (${c.user.id}, ${keyId}, ${json(jwk)}, ${label}, ${status}, ${browser}, now())
-          returning id, key_id, status, browser, false as idle`);
-        await audit(t, req, { action: status === 'active' ? 'device.registered' : 'device.waiting', instituteId: c.member!.institute_id, memberId: c.member!.id, detail: { label } });
-      }
-      if (d!.status !== 'active') return { status: d!.status };
-      await t.run(sql`update devices set last_seen_at = now(), browser = coalesce(${browser}::text, browser) where id = ${d!.id}`);
-      await t.run(sql`update auth_sessions set device_id = ${d!.id}, device_ok_until = ${later(DEVICE_MS)} where id = ${c.sessionId}`);
-      return { status: 'active', renewInSeconds: Math.floor((DEVICE_MS * 0.8) / 1000) };
-    });
   });
 
   // --- one's own data -----------------------------------------------------------------

@@ -1,13 +1,13 @@
-/** One's own account: details, password, where it is signed in, devices, data. */
+/** One's own account: details, password, where it is signed in, data. */
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import type { DeviceView, SessionsView } from '../../shared/views';
+import type { SessionsView } from '../../shared/views';
 import { api, download } from '../api/client';
 import { useAction, useApi } from '../api/useApi';
 import { AuthenticatorSetup } from '../components/AuthenticatorSetup';
 import { PASSWORD_HINT } from './door/Door';
 import { Shell } from '../components/Shell';
-import { Loading, PageTitle, Quiet, Rows, Section, Wrong, ago, day, pending, textLink } from '../components/parts';
+import { Loading, PageTitle, Rows, Section, Wrong, ago, day, pending, textLink } from '../components/parts';
 import { Badge, Button, Input, Modal, PasswordInput, useConfirm, useToast } from '../components/ui';
 import { largeText, setLargeText } from '../lib/textSize';
 import { setTheme, useTheme } from '../lib/theme';
@@ -24,7 +24,6 @@ export default function Settings() {
       <Reading />
       <Password staff={staff} />
       {staff && <Authenticator />}
-      {me.role === 'student' && <Devices />}
       <Browsers />
       <Data />
     </Shell>
@@ -143,24 +142,6 @@ function Authenticator() {
   );
 }
 
-function Devices() {
-  const list = useApi<{ devices: Array<DeviceView & { current: boolean }> }>('/devices');
-  return (
-    <Section title="Your devices" note="Your course works on the device you registered. To move to a new phone, sign in there and ask your teacher to approve it.">
-      {pending(list) ?? (list.data!.devices.length ? (
-        <Rows>
-          {list.data!.devices.map((d) => (
-            <li key={d.id} className="flex items-center justify-between gap-4 py-3.5">
-              <span><span className="block text-[15px]">{d.label}</span><span className="block text-[13px] text-calm">Last used {ago(d.lastSeenAt, 'never').toLowerCase()}</span></span>
-              {d.current ? <Badge variant="outline">This one</Badge> : <span className="text-[14px] text-calm">{{ active: 'Registered', pending: 'Waiting for your teacher', revoked: 'Removed' }[d.status]}</span>}
-            </li>
-          ))}
-        </Rows>
-      ) : <Quiet>None yet. The first one is registered when you open your course.</Quiet>)}
-    </Section>
-  );
-}
-
 function Browsers() {
   const list = useApi<SessionsView>('/auth/sessions');
   const go = useAction();
@@ -172,7 +153,7 @@ function Browsers() {
     await refresh();
   });
   return (
-    <Section title="Where you are signed in" action={sessions.length > 1 && <Button size="sm" variant="secondary" loading={go.busy} onClick={() => void go.run(async () => { await api.post('/auth/sessions/end-others'); await list.reload(); })}>Sign out everywhere else</Button>}>
+    <Section title="Where you are signed in" note="Only one device can be signed in at a time. Signing in somewhere else signs this one out." action={sessions.length > 1 && <Button size="sm" variant="secondary" loading={go.busy} onClick={() => void go.run(async () => { await api.post('/auth/sessions/end-others'); await list.reload(); })}>Sign out everywhere else</Button>}>
       {pending(list) ?? (
         <Rows>
           {sessions.map((s) => (

@@ -7,6 +7,19 @@ import { hashToken, markBrowser, newToken, readMark } from './tokens.js';
 
 const DAY = 86_400;
 
+/** Listeners notified whenever a user's other sessions are ended (e.g. live WebSockets). */
+type EndedListener = (userId: string, keepSessionId: string | null) => void;
+const endedListeners = new Set<EndedListener>();
+
+export function onSessionsEnded(fn: EndedListener): () => void {
+  endedListeners.add(fn);
+  return () => endedListeners.delete(fn);
+}
+
+function notifySessionsEnded(userId: string, keepSessionId: string | null): void {
+  for (const fn of endedListeners) fn(userId, keepSessionId);
+}
+
 /** [idle, absolute] seconds. Shorter for people who can see more. */
 const LIFE = {
   admin: [DAY / 2, 7 * DAY],
@@ -52,13 +65,16 @@ export async function startSession(
 ): Promise<void> {
   const token = newToken();
   const [idle, absolute] = await lifeOf(db, userId);
-  await db.run(sql`insert into auth_sessions (user_id, token_hash, user_agent, ip, mfa_at, expires_at) values (
+  const created = await db.one<{ id: string }>(sql`insert into auth_sessions (user_id, token_hash, user_agent, ip, mfa_at, expires_at) values (
     ${userId}, ${hashToken(token)}, ${String(req.headers['user-agent'] ?? '').slice(0, 300)}, ${req.ip ?? ''},
-    ${o.mfa ? new Date().toISOString() : null}, now() + make_interval(secs => ${idle}))`);
+    ${o.mfa ? new Date().toISOString() : null}, now() + make_interval(secs => ${idle})) returning id`);
+  // Only one active sign-in per account: signing in here signs out every other device immediately.
+  await db.run(sql`delete from auth_sessions where user_id = ${userId} and id <> ${created!.id}`);
   await db.run(sql`update users set last_login_at = now() where id = ${userId}`);
-  // A new sign-in in the same browser replaces the old one.
+  // A new sign-in in the same browser also replaces any previous account's session.
   const old = readToken(cfg, req);
-  if (old) await db.run(sql`delete from auth_sessions where token_hash = ${hashToken(old)}`);
+  if (old) await db.run(sql`delete from auth_sessions where token_hash = ${hashToken(old)} and id <> ${created!.id}`);
+  notifySessionsEnded(userId, created!.id);
   reply.setCookie(cookieName(cfg), token, options(cfg, absolute));
   if (!knownBrowser(cfg, req, userId)) reply.setCookie(knownName(cfg), markBrowser(cfg.secret, userId), options(cfg, KNOWN_SECONDS));
 }
@@ -86,8 +102,11 @@ export async function endSession(db: Db, cfg: Config, reply: FastifyReply, sessi
   clearCookies(cfg, reply);
 }
 
-export const endOtherSessions = (db: Db, userId: string, keep: string | null): Promise<number> =>
-  db.run(keep ? sql`delete from auth_sessions where user_id = ${userId} and id <> ${keep}` : sql`delete from auth_sessions where user_id = ${userId}`);
+export async function endOtherSessions(db: Db, userId: string, keep: string | null): Promise<number> {
+  const n = await db.run(keep ? sql`delete from auth_sessions where user_id = ${userId} and id <> ${keep}` : sql`delete from auth_sessions where user_id = ${userId}`);
+  notifySessionsEnded(userId, keep);
+  return n;
+}
 
 /** "Chrome on Android", for the list of signed-in devices. */
 export function describeAgent(ua: string): string {

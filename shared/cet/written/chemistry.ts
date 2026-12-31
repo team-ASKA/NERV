@@ -8,6 +8,8 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [1, 'The greatest number of electrons in the third shell is', '18', '8', '32', '9', '2n² = 2 × 9.'],
     [2, 'The electron configuration of chromium (24) ends in', '3d⁵ 4s¹', '3d⁴ 4s²', '3d⁶ 4s⁰', '3d³ 4s³', 'A half filled d shell is more stable.'],
     [2, 'That two electrons in one atom cannot have the same four quantum numbers is', 'Pauli’s principle', 'Hund’s rule', 'the Aufbau principle', 'Heisenberg’s principle', 'So one orbital holds two electrons at most, with opposite spins.'],
+    [1, 'How many orbitals are present in a d-subshell?', '5', '3', '7', '10', 'For d (l = 2), magnetic quantum number m takes 2l + 1 = 5 values, holding up to 10 electrons.'],
+    [2, 'The empirical formula of glucose (C₆H₁₂O₆) is', 'CH₂O', 'C₂H₄O₂', 'C₃H₆O₃', 'CHO', 'Dividing 6, 12 and 6 by their greatest common factor 6 gives CH₂O.'],
   ],
   bonding: [
     [1, 'The most electronegative element is', 'fluorine', 'oxygen', 'chlorine', 'nitrogen', '4.0 on Pauling’s scale.'],
@@ -17,6 +19,8 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [1, 'From left to right across a period, the size of the atoms', 'gets smaller', 'gets larger', 'stays the same', 'first grows, then doubles', 'More protons pull on electrons in the same shell.'],
     [2, 'The hybridisation of carbon in ethyne (C₂H₂) is', 'sp', 'sp²', 'sp³', 'dsp²', 'The molecule is straight, with a triple bond.'],
     [1, 'Sodium chloride conducts electricity when it is', 'molten or dissolved in water', 'a dry solid', 'very cold', 'a fine powder', 'Then its ions can move.'],
+    [2, 'The shape of the ammonia (NH₃) molecule according to VSEPR theory is', 'trigonal pyramidal', 'trigonal planar', 'tetrahedral', 'linear', 'Three bond pairs and one lone pair around nitrogen give a pyramidal shape with a 107° bond angle.'],
+    [2, 'The bond order of the nitrogen molecule (N₂) is', '3', '2', '1', '2.5', 'N₂ has a triple covalent bond, with 10 bonding and 4 antibonding electrons: (10 − 4)/2 = 3.'],
   ],
   solutions: [
     [1, 'Sea water freezes at a lower temperature than pure water because', 'the dissolved salt lowers the freezing point', 'it is always moving', 'it is under pressure', 'it is heavier than ice', 'It depends on the number of dissolved particles.'],
@@ -25,6 +29,8 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [2, 'The solubility of a gas in a liquid rises when', 'the pressure rises', 'the temperature rises', 'the pressure falls', 'the liquid is stirred', 'Henry’s law. Warm water holds less gas.'],
     [2, 'Which solution has the lowest freezing point, all of the same molality?', 'Calcium chloride', 'Sodium chloride', 'Glucose', 'Urea', 'It gives three ions for each unit, sodium chloride gives two, the others one.'],
     [1, 'Milk is an example of', 'an emulsion', 'a gel', 'a true solution', 'an aerosol', 'Small drops of fat are spread in water.'],
+    [2, 'According to Raoult’s law, adding a non-volatile solute to a pure solvent causes the vapour pressure to', 'decrease', 'increase', 'stay unchanged', 'double', 'Solute particles occupy part of the surface, reducing the rate at which solvent escapes into vapour.'],
+    [2, 'Two solutions that have the same osmotic pressure at a given temperature are called', 'isotonic', 'hypotonic', 'hypertonic', 'saturated', 'No net osmosis occurs across a semipermeable membrane between isotonic solutions.'],
   ],
   equilibrium: [
     [1, 'A solution with a pH of 3 is', 'acidic', 'basic', 'neutral', 'a buffer in every case', 'Below 7 at 25 °C is acidic.'],
@@ -33,6 +39,8 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [2, 'The conjugate base of H₂SO₄ is', 'HSO₄⁻', 'SO₄²⁻', 'H₃SO₄⁺', 'OH⁻', 'Take away one proton.'],
     [2, 'A mixture of acetic acid and sodium acetate is', 'a buffer', 'a strong acid', 'a salt with pH 7', 'an indicator', 'It takes up small amounts of acid or base with little change of pH.'],
     [1, 'In an exothermic reaction, ΔH is', 'negative', 'positive', 'zero', 'equal to ΔS', 'Heat leaves the system.'],
+    [2, 'A chemical reaction is spontaneous at constant temperature and pressure when ΔG is', 'negative', 'positive', 'zero', 'equal to ΔH', 'ΔG = ΔH − TΔS must be less than zero for a spontaneous process.'],
+    [2, 'Which of these acts as a Lewis acid because it has an incomplete octet?', 'BF₃', 'NH₃', 'H₂O', 'CH₄', 'Boron in BF₃ has only six valence electrons and readily accepts a lone pair.'],
   ],
   redox: [
     [1, 'Zinc blocks are fixed to the hull of a ship so that', 'the zinc corrodes and not the steel', 'the hull becomes heavier', 'the paint sticks better', 'the ship floats higher', 'Zinc is more reactive than iron: a sacrificial anode.'],
@@ -42,6 +50,8 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [1, 'Iron is coated with zinc in a process called', 'galvanising', 'annealing', 'tempering', 'anodising', 'It protects even where it is scratched.'],
     [2, 'The liquid in a lead-acid battery is', 'dilute sulphuric acid', 'dilute hydrochloric acid', 'potassium hydroxide', 'ammonium chloride', 'Its density falls as the battery is used, so it shows the state of charge.'],
     [2, 'The oxidation number of chromium in K₂Cr₂O₇ is', '+6', '+7', '+3', '+12', '2 + 2x − 14 = 0.'],
+    [1, 'The standard electrode potential assigned to the standard hydrogen electrode (SHE) is', '0.00 V', '1.00 V', '−0.76 V', '+0.34 V', 'All other standard electrode potentials are measured relative to SHE, defined as exactly 0.00 V.'],
+    [2, 'In a galvanic cell, the main purpose of the salt bridge is to', 'complete the circuit and maintain electrical neutrality', 'supply electrons through the external wire', 'raise the temperature of the electrolyte', 'prevent oxidation at the anode', 'Ions from the salt bridge balance the charge buildup in both half-cells without mixing the solutions.'],
   ],
   kinetics: [
     [1, 'A catalyst makes a reaction faster because it', 'lowers the activation energy', 'raises the temperature', 'raises the energy of the products', 'adds more molecules', 'It opens an easier way for the reaction.'],
@@ -49,6 +59,7 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [2, 'The unit of the rate constant of a first order reaction is', 's⁻¹', 'mol L⁻¹ s⁻¹', 'L mol⁻¹ s⁻¹', 'it has none', 'Rate = k·c, and the concentration cancels.'],
     [2, 'Coal dust in a closed space can explode, while a lump of coal burns slowly, because dust has', 'a much larger surface', 'more energy in each gram', 'a lower mass', 'more carbon', 'The reaction takes place at the surface.'],
     [2, 'Adsorption differs from absorption because it takes place', 'only at the surface', 'in the whole body', 'only in liquids', 'only with heat', 'Activated carbon holds gases on its surface.'],
+    [2, 'The unit of the rate constant for a zero order reaction is', 'mol L⁻¹ s⁻¹', 's⁻¹', 'L mol⁻¹ s⁻¹', 'L² mol⁻² s⁻¹', 'For zero order, rate = k, so k has the same unit as reaction rate: concentration per second.'],
   ],
   organic: [
     [1, 'The general formula of alkenes is', 'CₙH₂ₙ', 'CₙH₂ₙ₊₂', 'CₙH₂ₙ₋₂', 'CₙHₙ', 'One double bond means two hydrogens fewer than in an alkane.'],
@@ -58,6 +69,8 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [2, 'Which isomer of pentane boils at the lowest temperature?', '2,2-dimethylpropane', '2-methylbutane', 'n-pentane', 'all boil at the same', 'It is almost a ball, so the molecules touch each other least.'],
     [1, 'Ethanol and dimethyl ether are', 'functional isomers', 'the same substance', 'isotopes', 'a chain and its polymer', 'Both are C₂H₆O, with different groups.'],
     [1, 'Marsh gas and the main part of LNG is', 'methane', 'ethane', 'propane', 'butane', 'Gas carriers bring it at about −162 °C.'],
+    [1, 'The IUPAC name of acetone (CH₃COCH₃) is', 'propanone', 'ethanone', 'propanal', 'propanol', 'Three carbons with a ketone group (-CO-) gives propanone.'],
+    [2, 'A carbon atom bonded to four different atoms or groups is called a', 'chiral carbon', 'primary carbon', 'quaternary alkane', 'conjugated carbon', 'Such an asymmetric centre gives rise to optical isomerism.'],
   ],
   reactions: [
     [1, 'An acid and an alcohol react to give', 'an ester and water', 'an aldehyde and water', 'a ketone', 'an ether and hydrogen', 'Esters often smell of fruit.'],
@@ -66,6 +79,7 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [2, 'HBr is added to propene without peroxide. The main product is', '2-bromopropane', '1-bromopropane', '1,2-dibromopropane', 'propane', 'Markovnikov: the hydrogen goes to the carbon that already has more.'],
     [2, 'Benzene usually reacts by', 'electrophilic substitution', 'nucleophilic addition', 'free radical addition only', 'elimination', 'So the stable ring of electrons is kept.'],
     [2, 'Ethanol heated with concentrated sulphuric acid at about 170 °C gives', 'ethene', 'ethane', 'acetic acid', 'methane', 'Water is taken away. At about 140 °C an ether is formed.'],
+    [2, 'Which compound gives a yellow precipitate in the iodoform test with I₂ and NaOH?', 'Ethanol', 'Methanol', 'Formic acid', 'Propane', 'Compounds with a CH₃CO- or CH₃CH(OH)- group, including ethanol, form yellow CHI₃ crystals.'],
   ],
   elements: [
     [1, 'Brass is an alloy of copper and', 'zinc', 'tin', 'nickel', 'lead', 'With tin it is bronze.'],
@@ -76,5 +90,6 @@ export const CHEMISTRY: Record<string, readonly Written[]> = {
     [1, 'Which gas is most abundant in the air?', 'Nitrogen', 'Oxygen', 'Carbon dioxide', 'Argon', 'About 78 percent.'],
     [2, 'Which gas smells of rotten eggs and is very poisonous in tanks and other enclosed spaces?', 'Hydrogen sulphide', 'Nitrogen', 'Carbon monoxide', 'Argon', 'At a high concentration it stops the sense of smell, so the nose is no safe test. Carbon monoxide has no smell.'],
     [2, 'The Haber process makes', 'ammonia', 'sulphuric acid', 'nitric acid', 'chlorine', 'From nitrogen and hydrogen, with iron as the catalyst.'],
+    [2, 'In the Contact process for making sulphuric acid, the catalyst used to oxidise SO₂ to SO₃ is', 'vanadium pentoxide (V₂O₅)', 'finely divided iron', 'nickel', 'manganese dioxide', 'V₂O₅ catalyses 2SO₂ + O₂ ⇌ 2SO₃ efficiently at about 450 °C.'],
   ],
 };

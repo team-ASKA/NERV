@@ -24,7 +24,6 @@ export type Reason = V.AttentionReason;
 export function reasonFor(r: StudentRow, startsOn: string | null, now = Date.now()): { reason: Reason; days?: number } | null {
   if (r.status === 'requested') return { reason: 'approve' };
   if (r.status !== 'active') return null;
-  if (r.devices_waiting) return { reason: 'device' };
   if (consentOf(r) === 'guardian_pending') return { reason: 'guardian' };
   if (r.safety_flags) return { reason: 'unsafe' };
   if (r.to_look_at) return { reason: 'fair_play' };
@@ -38,7 +37,7 @@ export function reasonFor(r: StudentRow, startsOn: string | null, now = Date.now
   return null;
 }
 
-const ORDER: Reason[] = ['approve', 'device', 'guardian', 'unsafe', 'fair_play', 'not_started', 'quiet', 'low'];
+const ORDER: Reason[] = ['approve', 'guardian', 'unsafe', 'fair_play', 'not_started', 'quiet', 'low'];
 
 /** How a group stands on every topic. */
 export async function topicStandings(db: Db, scope: Scope, batchId?: string) {

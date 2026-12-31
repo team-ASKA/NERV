@@ -24,7 +24,7 @@ export default function Institute() {
                 ['Places for students', `${d!.seats.used} of ${d!.seats.limit} taken`],
                 ['Interviews a day, each student', String(d!.institute.dailySessions)],
                 ['Interviews in the course, each student', String(d!.institute.totalSessions)],
-                ['Devices, each student', String(d!.institute.maxDevices)],
+                ['Active sign-ins, each student', '1 at a time'],
               ] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-6 py-2.5"><dt className="text-calm">{k}</dt><dd className="tnum">{v}</dd></div>)}
             </dl>
           </Section>

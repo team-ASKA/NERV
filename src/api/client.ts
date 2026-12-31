@@ -4,7 +4,7 @@
  */
 
 export type ProblemCode =
-  | 'validation' | 'unauthorized' | 'mfa_required' | 'mfa_setup_required' | 'forbidden' | 'no_access' | 'consent_required' | 'device_required'
+  | 'validation' | 'unauthorized' | 'mfa_required' | 'mfa_setup_required' | 'forbidden' | 'no_access' | 'consent_required'
   | 'not_found' | 'conflict' | 'payload_too_large' | 'quota' | 'rate_limited' | 'internal' | 'upstream' | 'unavailable' | 'offline';
 
 /** Something went wrong, in words that can be shown as they are. */
@@ -25,9 +25,7 @@ export class ApiProblem extends Error {
 export const watch: {
   /** Signed out, paused, or a second factor is wanted now. */
   accessChanged: (p: ApiProblem) => void;
-  /** Proves this device again. True when it may carry on. */
-  prove: () => Promise<boolean>;
-} = { accessChanged: () => undefined, prove: async () => false };
+} = { accessChanged: () => undefined };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const CHANGED = new Set<ProblemCode>(['unauthorized', 'mfa_required', 'mfa_setup_required', 'no_access', 'consent_required']);
@@ -77,16 +75,11 @@ async function send(method: string, path: string, body: unknown, signal?: AbortS
 
 /** The raw response, for files and sound. */
 export async function request(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-  let r = await send(method, path, body, signal);
+  const r = await send(method, path, body, signal);
   if (r.ok) return r;
-  let p = await problemOf(r);
-  if (p.code === 'device_required' && (await watch.prove().catch(() => false))) {
-    r = await send(method, path, body, signal);
-    if (r.ok) return r;
-    p = await problemOf(r);
-  }
+  const p = await problemOf(r);
   // A wrong password while signing in says "unauthorized" too, and changes nothing.
-  if ((CHANGED.has(p.code) || p.code === 'device_required') && !path.startsWith('/auth/')) watch.accessChanged(p);
+  if (CHANGED.has(p.code) && !path.startsWith('/auth/')) watch.accessChanged(p);
   throw p;
 }
 

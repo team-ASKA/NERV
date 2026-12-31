@@ -52,11 +52,6 @@ function Content({ d, answer }: { d: StudentDetail; answer: Answer<StudentDetail
   const sure = async (title: string, body: ReactNode, action: string, run: () => Promise<unknown>, danger = false) => {
     if (await ask({ title, body, action, danger })) await run();
   };
-  const device = (deviceId: string, action: 'approve' | 'remove') =>
-    void go.run(async () => {
-      await api.post(on(`/teach/students/${s.id}/devices/${deviceId}/${action}`));
-      await answer.reload();
-    });
   const name = s.name || s.request?.name || 'No name';
   const joined = s.status !== 'invited' && s.status !== 'requested';
   const back = { to: on('/teach/students'), label: 'Students' };
@@ -89,7 +84,6 @@ function Content({ d, answer }: { d: StudentDetail; answer: Answer<StudentDetail
   }
 
   const scored = d.interviews.filter((i) => i.percent !== null).reverse();
-  const waiting = d.devices.filter((x) => x.status === 'pending');
   const shown = older ? d.interviews : d.interviews.slice(0, 8);
 
   return (
@@ -128,11 +122,6 @@ function Content({ d, answer }: { d: StudentDetail; answer: Answer<StudentDetail
           {s.guardianName ?? 'Their guardian'}{s.guardianContact && ` (${s.guardianContact})`} has to sign the permission form before {name} can practise.
         </Now>
       )}
-      {waiting.map((x) => (
-        <Now key={x.id} title="A new device" action={<><Button loading={go.busy} onClick={() => device(x.id, 'approve')}>Approve it</Button><Button variant="ghost" disabled={go.busy} onClick={() => device(x.id, 'remove')}>Refuse</Button></>}>
-          {x.label}, {ago(x.createdAt).toLowerCase()}. Approving it stops the oldest device they use now. Ask them first if it is really their phone.
-        </Now>
-      ))}
 
       <Figures className="settle settle-1 mt-6" items={[
         { label: 'Average score', value: stats.average === null ? 'None yet' : `${stats.average}%`, note: 'Last five interviews' },
@@ -221,18 +210,16 @@ function Content({ d, answer }: { d: StudentDetail; answer: Answer<StudentDetail
       <Details s={s} edit={s.status === 'requested' ? undefined : () => setEditing(true)} />
 
       {joined && (
-        <Section title="Devices" note={d.signedIn.length ? `Signed in now: ${d.signedIn.map((x) => x.what).join('; ')}.` : 'Not signed in anywhere now.'}>
-          {d.devices.length ? (
+        <Section title="Active sign-in" note="Only one device can be signed in at a time. Signing in somewhere else signs out the earlier one.">
+          {d.signedIn.length ? (
             <Rows>
-              {d.devices.map((x) => (
-                <li key={x.id} className="flex items-center justify-between gap-4 py-3">
-                  <span><span className="block text-[15px]">{x.label}</span><span className="block text-[13px] text-calm">{{ active: 'Registered', pending: 'Waiting for you', revoked: 'Removed' }[x.status]}, last used {ago(x.lastSeenAt, 'never').toLowerCase()}</span></span>
-                  {x.status === 'active' ? <Button size="sm" variant="ghost" disabled={go.busy} onClick={() => void sure('Remove this device?', 'It stops working at once. The next device they sign in on takes its place.', 'Remove', async () => device(x.id, 'remove'))}>Remove</Button>
-                    : <Button size="sm" variant="ghost" disabled={go.busy} onClick={() => device(x.id, 'approve')}>Approve</Button>}
+              {d.signedIn.map((x, i) => (
+                <li key={i} className="flex items-center justify-between gap-4 py-3">
+                  <span><span className="block text-[15px]">{x.what}</span><span className="block text-[13px] text-calm">Last active {ago(x.lastSeenAt).toLowerCase()}</span></span>
                 </li>
               ))}
             </Rows>
-          ) : <Quiet>None registered yet.</Quiet>}
+          ) : <Quiet>Not signed in anywhere right now.</Quiet>}
         </Section>
       )}
 

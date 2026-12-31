@@ -10,7 +10,6 @@ import { useSession } from '../../session/SessionContext';
 export function attention(reason: AttentionReason, days = 0): string {
   switch (reason) {
     case 'approve': return 'Asked to join';
-    case 'device': return 'Signed in on a new device: approve it or not';
     case 'guardian': return 'Under 18: confirm the guardian’s form';
     case 'unsafe': return 'Gave an unsafe answer, not put right yet';
     case 'fair_play': return 'Fair play: an interview is worth a question';

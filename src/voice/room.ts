@@ -321,7 +321,10 @@ export class Room {
       return false;
     }
     if (code === CLOSE.takenOver) return this.halt('elsewhere', 'This interview is open somewhere else.');
-    if (code === CLOSE.refused) return this.halt('refused', 'Your access changed while you were here.');
+    if (code === CLOSE.refused) {
+      void this.o.allowed?.();
+      return this.halt('refused', 'You were signed out, or your access changed. Only one device can stay signed in at a time.');
+    }
     if (code === CLOSE.finished) return this.halt('finished', 'This interview is finished.');
     if (code === CLOSE.bad) return this.halt('failed', 'The interview could not carry on. Your answers are saved.');
     // The browser does not say why a connection was refused, so ask.
@@ -329,7 +332,7 @@ export class Room {
       void this.o.allowed?.().then((ok) => {
         if (!ok && !this.live && !this.done) {
           this.line.close();
-          this.halt('refused', 'Your access changed while you were here.');
+          this.halt('refused', 'You were signed out, or your access changed. Only one device can stay signed in at a time.');
         }
       });
     }

@@ -7,7 +7,7 @@
  * there instead. Never point it at live data.
  */
 
-import { generateKeyPairSync, randomBytes, randomUUID, sign, type KeyObject } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { WebSocket } from 'ws';
 import type { AskOptions, Model } from '../ai/llm.js';
@@ -248,7 +248,6 @@ export class Person {
   cookie = '';
   /** Says that this browser has signed in before. Stays after signing out. */
   known = '';
-  key: { publicKey: KeyObject; privateKey: KeyObject } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   readonly ip = `10.0.${Math.floor(nextIp / 250)}.${(nextIp++ % 250) + 1}`;
   constructor(readonly world: World) {}
 
@@ -273,19 +272,10 @@ export class Person {
   delete = (path: string, body?: unknown) => this.call('DELETE', path, body);
   signIn = (login: string, password = PASSWORD) => this.post('/auth/login', { login, password });
 
-  /** Proves this browser's key, as the page does on opening. */
-  async device(key = this.key): Promise<Reply> {
-    const { challenge } = (await this.post('/devices/challenge')).body as { challenge: string };
-    const signature = sign('sha256', Buffer.from(challenge), { key: key.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
-    const { kty, crv, x, y } = key.publicKey.export({ format: 'jwk' });
-    return this.post('/devices/connect', { challenge, signature, publicKey: { kty, crv, x, y }, label: 'Test phone' });
-  }
-
   /** A second tab or browser signed in as the same person. */
   copy(): Person {
     const p = new Person(this.world);
     p.cookie = this.cookie;
-    p.key = this.key;
     return p;
   }
 
@@ -447,8 +437,6 @@ export async function makeInstitute(w: World, boss: Person, o: { name: string; s
     const j = await person.post('/join', { code, password: PASSWORD });
     if (j.status !== 200) throw new Error(`join: ${j.text}`);
     await person.post('/consent', { agreed: true, adult: true });
-    const d = await person.device();
-    if (d.body.status !== 'active') throw new Error(`device: ${d.text}`);
     students.push({ person, id: id as string, phone });
   }
   return { id: made.body.id as string, owner, batchId, students };

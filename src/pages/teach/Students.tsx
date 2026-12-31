@@ -28,7 +28,7 @@ function fits(s: StudentLine, v: View): boolean {
   switch (v) {
     case '': return s.status !== 'left';
     case 'ready': case 'stuck': return s.status === 'active' && s.ready?.state === v;
-    case 'attention': return s.status === 'requested' || (s.status === 'active' && (s.deviceWaiting || s.consent === 'guardian_pending' || s.safetyFlags > 0));
+    case 'attention': return s.status === 'requested' || (s.status === 'active' && (s.consent === 'guardian_pending' || s.safetyFlags > 0));
     case 'quiet': return s.status === 'active' && last >= 5 * DAY;
     case 'unsafe': return s.status === 'active' && s.safetyFlags > 0;
     default: return s.status === v;
@@ -47,7 +47,6 @@ function noteOn(s: StudentLine): string | null {
   if (s.status === 'invited') return s.linkUntil ? 'Has a link, not joined yet' : 'Not joined, and the link has run out';
   if (s.erased) return null;
   if (s.status !== 'active') return STATUS[s.status];
-  if (s.deviceWaiting) return 'New device waiting';
   if (s.consent === 'guardian_pending') return 'Guardian’s form to confirm';
   if (s.safetyFlags) return 'Unsafe answer open';
   return null;

@@ -93,17 +93,17 @@ export default function Institutes() {
 function InstituteForm({ institute: i, onClose, onSaved }: { institute: InstituteLine | null; onClose: () => void; onSaved: (made: Links | null) => void }) {
   const go = useAction();
   const [form, setForm] = useState({
-    name: i?.name ?? '', seatLimit: String(i?.seatLimit ?? 40), maxDevices: String(i?.maxDevices ?? 1), dailySessions: String(i?.dailySessions ?? 2), totalSessions: String(i?.totalSessions ?? 100), ownerName: '', ownerEmail: '', ownerPhone: '',
+    name: i?.name ?? '', seatLimit: String(i?.seatLimit ?? 40), dailySessions: String(i?.dailySessions ?? 2), totalSessions: String(i?.totalSessions ?? 100), ownerName: '', ownerEmail: '', ownerPhone: '',
   });
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
   const err = (field: string) => (go.field === field ? go.problem ?? undefined : undefined);
-  const number = (key: 'seatLimit' | 'maxDevices' | 'dailySessions' | 'totalSessions', label: string, max: number) => (
+  const number = (key: 'seatLimit' | 'dailySessions' | 'totalSessions', label: string, max: number) => (
     <Input label={label} type="number" inputMode="numeric" min={1} max={max} value={form[key]} onChange={set(key)} required error={err(key)} />
   );
   const save = (e: FormEvent) => {
     e.preventDefault();
     void go.run(async () => {
-      const limits = { name: form.name, seatLimit: Number(form.seatLimit), maxDevices: Number(form.maxDevices), dailySessions: Number(form.dailySessions), totalSessions: Number(form.totalSessions) };
+      const limits = { name: form.name, seatLimit: Number(form.seatLimit), maxDevices: i?.maxDevices ?? 1, dailySessions: Number(form.dailySessions), totalSessions: Number(form.totalSessions) };
       if (i) {
         await api.patch(`/admin/institutes/${i.id}`, limits);
         onSaved(null);
@@ -117,9 +117,8 @@ function InstituteForm({ institute: i, onClose, onSaved }: { institute: Institut
     <Modal open onClose={onClose} title={i ? i.name : 'Add an institute'} description={i ? undefined : 'The owner gets a link, chooses a password, and brings in the students.'}>
       <form onSubmit={save} className="space-y-4">
         <Input label="Name of the institute" value={form.name} onChange={set('name')} required minLength={2} maxLength={160} error={err('name')} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           {number('seatLimit', 'Places for students', 5000)}
-          {number('maxDevices', 'Devices for each student', 3)}
           {number('dailySessions', 'Interviews a day', 10)}
           {number('totalSessions', 'Interviews in the course', 1000)}
         </div>
@@ -133,7 +132,7 @@ function InstituteForm({ institute: i, onClose, onSaved }: { institute: Institut
             </div>
           </fieldset>
         )}
-        {!['name', 'seatLimit', 'maxDevices', 'dailySessions', 'totalSessions', 'ownerName', 'ownerPhone', 'ownerEmail'].includes(go.field ?? '') && <Wrong>{go.problem}</Wrong>}
+        {!['name', 'seatLimit', 'dailySessions', 'totalSessions', 'ownerName', 'ownerPhone', 'ownerEmail'].includes(go.field ?? '') && <Wrong>{go.problem}</Wrong>}
         <div className="flex justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={go.busy}>{i ? 'Save' : 'Add and make a link'}</Button></div>
       </form>
     </Modal>

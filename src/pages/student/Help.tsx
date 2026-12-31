@@ -24,7 +24,7 @@ const ANSWERS: Array<{ q: string; a: ReactNode }> = [
   { q: 'What is the training ground?', a: <>NERV reads your answers and draws a <Link to="/training" className={go}>map of what you know</Link>: which ideas are solid, shaky or missing. Your next interviews and practice go by it. If it has something wrong, press “Not right?” and it is gone.</> },
   { q: 'What about how I come across?', a: 'If you allow it, the interviewer goes by your voice, words and face to help more or dig deeper. It is an estimate and never changes a mark. The camera picture stays on your device.' },
   { q: 'My internet stopped in the middle.', a: <>Your answers are saved as you give them. Open <Link to="/interviews" className={go}>Interviews</Link> again and choose Carry on. It stays open for three hours.</> },
-  { q: 'I have a new phone or laptop.', a: 'Sign in on it and ask your teacher to approve it. The old one stops working then.' },
+  { q: 'I have a new phone or laptop.', a: 'Just sign in on it. You can use any device, and the previous one is signed out automatically.' },
   { q: 'Something in a lesson or a question looks wrong.', a: 'Tell your teacher. Lessons that say “written by AI” have not been checked by a person yet.' },
 ];
 

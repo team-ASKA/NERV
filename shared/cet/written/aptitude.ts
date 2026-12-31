@@ -6,11 +6,15 @@ export const APTITUDE: Record<string, readonly Written[]> = {
     [2, 'Which number comes next? 1, 1, 2, 3, 5, 8, ___', '13', '11', '12', '15', 'Each is the sum of the two before it.'],
     [2, 'Which number comes next? 0, 7, 26, 63, ___', '124', '125', '120', '98', 'Cubes less one: 5³ − 1.'],
     [2, 'Which number does not belong? 4, 9, 16, 24, 36', '24', '9', '16', '36', 'The others are squares.'],
+    [2, 'Which number comes next? 3, 8, 15, 24, 35, ___', '48', '46', '49', '50', 'The differences increase by 2 each step (5, 7, 9, 11, 13), or n² − 1: 7² − 1 = 48.'],
+    [2, 'Which number comes next? 2, 6, 12, 20, 30, ___', '42', '40', '44', '38', 'Each term is n(n + 1): 6 × 7 = 42.'],
   ],
   coding: [
     [1, 'Which letters come next? AZ, BY, CX, ___', 'DW', 'DV', 'EW', 'DX', 'The first goes forward, the second goes back.'],
     [2, 'Which letter comes next? A, C, F, J, ___', 'O', 'N', 'M', 'P', 'Steps of 2, 3, 4, then 5.'],
     [2, 'If red is called blue, blue is called green and green is called white, what is the colour of the clear sky called?', 'green', 'blue', 'white', 'red', 'The sky is blue, and blue is called green.'],
+    [1, 'If NORTH is coded as HTRON, how is SOUTH coded?', 'HTUOS', 'HTOSU', 'SHTUO', 'OTUHS', 'The letters of the word are written in reverse order.'],
+    [2, 'In a certain code, A = 2, B = 4, C = 6, and so on. What is the code for ACE?', '2-6-10', '1-3-5', '2-4-6', '2-6-8', 'Each letter’s position (1, 3, 5) is multiplied by 2.'],
   ],
   analogy: [
     [1, 'Pilot is to aeroplane as captain is to', 'ship', 'port', 'sea', 'crew', 'One commands the other.'],
@@ -22,6 +26,8 @@ export const APTITUDE: Record<string, readonly Written[]> = {
     [2, 'Which does not belong? Pacific, Atlantic, Indian, Caspian', 'Caspian', 'Pacific', 'Atlantic', 'Indian', 'It is an inland sea, the others are oceans.'],
     [2, 'Lighthouse is to ship as traffic light is to', 'car', 'road', 'policeman', 'electricity', 'A signal and whom it guides.'],
     [2, 'Hunger is to food as thirst is to', 'water', 'glass', 'tongue', 'heat', 'A need and what ends it.'],
+    [1, 'Knot is to speed as fathom is to', 'depth', 'weight', 'time', 'wind', 'A knot measures ship speed; a fathom measures water depth.'],
+    [2, 'Anemometer is to wind speed as hygrometer is to', 'humidity', 'air pressure', 'sea depth', 'temperature', 'An anemometer measures wind speed, and a hygrometer measures moisture in the air.'],
   ],
   directions: [
     [1, 'A ship heading north turns 90° to starboard. It now heads', 'east', 'west', 'south', 'north', 'Starboard is to the right.'],
@@ -32,15 +38,22 @@ export const APTITUDE: Record<string, readonly Written[]> = {
     [2, 'A ship on a course of 045° turns 180°. Its new course is', '225°', '135°', '315°', '180°', '45 + 180.'],
     [3, 'Ravi’s mother is the only daughter of Mohan’s father. Mohan is Ravi’s', 'uncle', 'father', 'brother', 'grandfather', 'Ravi’s mother is Mohan’s sister, so he is the mother’s brother.'],
     [2, 'Five friends sit in a row. B is between A and C. D is to the right of C, and E is to the left of A. Who sits in the middle?', 'B', 'A', 'C', 'D', 'From the left: E, A, B, C, D.'],
+    [2, 'In the evening before sunset, a sailor stands facing the sun. To his left lies', 'south', 'north', 'east', 'west', 'The setting sun is in the west; facing west puts south on the left.'],
+    [2, 'A ship sails 10 km south, then 6 km north, and finally 3 km east. How far is she from the starting point?', '5 km', '7 km', '13 km', '19 km', 'Net displacement is 4 km south and 3 km east, so √(4² + 3²) = 5 km.'],
   ],
   percent: [
     [2, 'A price goes up by 10% and then down by 10%. The final price is', '1% lower', 'the same', '1% higher', '10% lower', '1.1 × 0.9 = 0.99.'],
     [2, 'The side of a square is made 10% longer. Its area grows by', '21%', '10%', '20%', '100%', '1.1² = 1.21.'],
     [2, 'A is 25% more than B. Then B is less than A by', '20%', '25%', '30%', '15%', 'B = 100, A = 125: 25 of 125.'],
+    [2, 'Two successive discounts of 20% and 10% are equal to a single discount of', '28%', '30%', '25%', '32%', 'After 20% off, 80 remains; 10% of 80 is 8, leaving 72, so total discount is 28%.'],
+    [1, 'What is the simple interest on ₹5,000 for 3 years at 8% per annum?', '₹1,200', '₹1,000', '₹1,500', '₹400', 'SI = PRT/100 = 5000 × 8 × 3 / 100 = ₹1,200.'],
+    [2, 'Two numbers are in the ratio 3 : 5 and their sum is 64. The larger number is', '40', '24', '32', '48', '8 parts equal 64, so 1 part is 8 and 5 parts equal 40.'],
   ],
   work: [
     [2, 'Three men can do a work in 8 days. Six men, working at the same speed, need', '4 days', '16 days', '6 days', '2 days', 'Twice as many men need half the time.'],
     [2, 'A clock takes 5 seconds to strike six. To strike twelve, it takes', '11 seconds', '10 seconds', '12 seconds', '9 seconds', 'Six strokes have 5 gaps, twelve have 11.'],
+    [2, 'Pipe A fills a tank in 6 hours and pipe B empties it in 12 hours. If both are open together, the tank fills in', '12 hours', '6 hours', '8 hours', '18 hours', 'Net rate per hour is 1/6 − 1/12 = 1/12, so it takes 12 hours.'],
+    [2, 'A boat has a speed of 10 km/h in still water and the river flows at 2 km/h. How long does it take to travel 24 km upstream?', '3 hours', '2 hours', '2.4 hours', '4 hours', 'Upstream speed is 10 − 2 = 8 km/h, so 24 / 8 = 3 hours.'],
   ],
   logic: [
     [2, 'All sailors can swim. Ravi is a sailor. So', 'Ravi can swim', 'everybody who can swim is a sailor', 'Ravi may not be able to swim', 'nothing follows', 'What is true for all is true for one of them.'],
@@ -54,5 +67,7 @@ export const APTITUDE: Record<string, readonly Written[]> = {
     [2, 'How many times in 24 hours are the hands of a clock exactly on top of each other?', '22', '24', '12', '20', 'Eleven times in 12 hours.'],
     [3, 'Four people shake hands, each with each of the others once. How many handshakes are there?', '6', '12', '8', '4', '4 × 3 / 2.'],
     [3, 'Statement: "Wear a helmet on deck." It is taken for granted that', 'something could hit your head there', 'helmets are cheap', 'nobody wears one', 'the deck is wet', 'Otherwise the order would have no sense.'],
+    [2, 'If 1 January of a non-leap year is a Monday, what day of the week is 1 January of the next year?', 'Tuesday', 'Monday', 'Wednesday', 'Sunday', 'A non-leap year has 365 days, which is 52 full weeks and 1 odd day.'],
+    [2, 'Four cadets stand in a line. R is ahead of P, Q is ahead of R, and S is behind P. Who is furthest ahead?', 'Q', 'R', 'P', 'S', 'From front to back the order is Q, R, P, S.'],
   ],
 };

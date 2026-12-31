@@ -35,6 +35,7 @@ const Asked = page(() => import('./pages/student/Asked'));
 const TestHome = page(() => import('./pages/test/Home'));
 const TestTopic = page(() => import('./pages/test/Topic'));
 const Sit = page(() => import('./pages/test/Sit'));
+const CustomSit = page(() => import('./pages/test/CustomSit'));
 const Interview = page(() => import('./pages/interview/Interview'));
 
 const Overview = page(() => import('./pages/teach/Overview'));
@@ -43,10 +44,12 @@ const Student = page(() => import('./pages/teach/Student'));
 const TeachReport = page(() => import('./pages/teach/Report'));
 const Batches = page(() => import('./pages/teach/Batches'));
 const Batch = page(() => import('./pages/teach/Batch'));
+const TeachCurriculum = page(() => import('./pages/teach/Curriculum'));
 const Work = page(() => import('./pages/teach/Work'));
 const Staff = page(() => import('./pages/teach/Staff'));
 const TeachAsked = page(() => import('./pages/teach/Asked'));
 const Tests = page(() => import('./pages/teach/Tests'));
+const CustomTestDetail = page(() => import('./pages/teach/CustomTestDetail'));
 const TestReport = page(() => import('./pages/teach/TestReport'));
 const Institute = page(() => import('./pages/teach/Institute'));
 
@@ -132,6 +135,7 @@ export default function App() {
                   <Route path="/practice" element={<Practice />} />
                   <Route path="/test" element={<TestHome />} />
                   <Route path="/test/topics/:id" element={<TestTopic />} />
+                  <Route path="/test/custom/:id" element={<CustomSit />} />
                   <Route path="/interviews" element={<Interviews />} />
                   <Route path="/rooms" element={<Navigate to="/interviews#companies" replace />} />
                   <Route path="/rooms/:id" element={<CompanyRoom />} />
@@ -146,8 +150,10 @@ export default function App() {
                   <Route path="/teach/reports/:id" element={<TeachReport />} />
                   <Route path="/teach/batches" element={<Batches />} />
                   <Route path="/teach/batches/:id" element={<Batch />} />
+                  <Route path="/teach/curriculum" element={<TeachCurriculum />} />
                   <Route path="/teach/work" element={<Work />} />
                   <Route path="/teach/tests" element={<Tests />} />
+                  <Route path="/teach/tests/custom/:id" element={<CustomTestDetail />} />
                   <Route path="/teach/tests/:id" element={<TestReport />} />
                   <Route path="/teach/asked" element={<TeachAsked />} />
                   <Route path="/teach/staff" element={<Staff />} />

@@ -64,6 +64,31 @@ export const PAPERS: readonly Paper[] = [
     counts: { physics: 12, maths: 13, chemistry: 5, english: 10, aptitude: 10 },
     note: 'Candidates report 50 questions in 30 minutes and half a mark off for a wrong answer. The split is ours. It is a test of speed: leave what you do not know.',
   },
+  {
+    id: 'imu-cet-sprint', name: 'IMU-CET 60-min Speed Sprint', minutes: 60, wrong: 0.25, basis: 'ours',
+    counts: { physics: 20, maths: 20, chemistry: 10, english: 10, gk: 10, aptitude: 10 },
+    note: '80 questions across all six subjects in one hour, with 0.25 off for a wrong answer. Faster than exam pace to sharpen time management.',
+  },
+  {
+    id: 'anglo-eastern', name: 'Anglo-Eastern style test', company: 'anglo-eastern', minutes: 120, wrong: 0.25, basis: 'reported',
+    counts: { physics: 25, maths: 25, chemistry: 15, english: 15, gk: 10, aptitude: 10 },
+    note: 'Candidates report 100 Class 12 questions in two hours across PCM, English, general knowledge and aptitude, with negative marking. The exact subject split is ours.',
+  },
+  {
+    id: 'bsm-torm-pcm', name: 'BSM / TORM Technical-PCM Mock', minutes: 90, wrong: 0.25, basis: 'ours',
+    counts: { physics: 35, maths: 35, chemistry: 15, aptitude: 15 },
+    note: '100 questions in 90 minutes focused on physics, mathematics, chemistry and quantitative reasoning, built for technical sponsorship screening.',
+  },
+  {
+    id: 'maritime-gk-aptitude', name: 'Maritime GK & Aptitude Drill', minutes: 45, wrong: 0.25, basis: 'ours',
+    counts: { gk: 25, aptitude: 20, english: 15 },
+    note: '60 questions in 45 minutes covering Indian ports, world straits, IMO conventions, verbal ability and logical reasoning.',
+  },
+  {
+    id: 'pcm-intensive', name: 'Full PCM Intensive Paper', minutes: 120, wrong: 0.25, basis: 'ours',
+    counts: { physics: 50, maths: 50, chemistry: 25 },
+    note: 'The full 125-question IMU-CET physics, mathematics and chemistry load in two hours, designed to build stamina on the heaviest scoring half of the paper.',
+  },
 ];
 export const paperById = (id: string | null | undefined): Paper | undefined => PAPERS.find((p) => p.id === id);
 export const sizeOf = (p: Pick<Paper, 'counts'>): number => Object.values(p.counts).reduce((a, b) => a + b, 0);

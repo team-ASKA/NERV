@@ -8,7 +8,6 @@ import { useInstitute } from '../lib/institute';
 import { setTheme, useTheme } from '../lib/theme';
 import { usePageTitle } from '../lib/usePageTitle';
 import { homeOf, useSession } from '../session/SessionContext';
-import { NewDevices } from './NewDevices';
 import { Menu } from './ui';
 
 interface Item {
@@ -36,6 +35,7 @@ const TEACHER: Item[] = [
   { to: '/teach', label: 'Overview', icon: LayoutDashboard, exact: true },
   { to: '/teach/students', label: 'Students', icon: Users },
   { to: '/teach/batches', label: 'Batches', icon: ListChecks },
+  { to: '/teach/curriculum', label: 'Curriculum', icon: BookOpen },
   { to: '/teach/work', label: 'Work', icon: ClipboardList },
   { to: '/teach/tests', label: 'Tests', icon: FilePenLine },
   { to: '/teach/asked', label: 'Real interviews', icon: MessageCircleQuestion },
@@ -135,7 +135,6 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
           You are looking at this institute as an administrator. Everything you change is logged. <Link to="/admin" className="font-medium text-white underline underline-offset-4">Back to admin</Link>
         </p>
       )}
-      {teaching && <NewDevices className={WIDTH.wide} />}
       <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 pt-7 outline-none sm:px-6 sm:pt-9', student ? 'pb-28 md:pb-16' : 'pb-16', WIDTH[width])}>{children}</main>
       {student && (
         <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-primary/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden" aria-label="Main">

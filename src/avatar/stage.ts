@@ -21,7 +21,7 @@ import { SplatRenderer } from '../../vendor/avatarz/src/render/splat';
 import { createTap, type Tap } from '../../vendor/avatarz/src/tap';
 import { createFrame, type Extractor } from '../../vendor/avatarz/src/types';
 import type { Sound } from '../voice/sound';
-import { feelingFor, headOf, postureOf, type Moment } from './face';
+import { expressionFor, headOf, postureOf, type Moment } from './face';
 import { Pace } from './pace';
 
 // Left out of the library's types. Without it every step of loading is written to the console.
@@ -186,8 +186,10 @@ export class Stage {
 
   private arrange(): void {
     const crowd = this.tables.size > 1;
+    const activeListening = this.moment.floor === 'you' && Boolean(this.moment.talking);
     for (const [who, seat] of this.seats) {
       seat.head.setState(postureOf(who, this.moment));
+      seat.head.life.setListeningActive(activeListening);
       // Nobody watches the ones who sit still. That leaves the device its strength for the one who speaks.
       seat.gap = crowd && who !== this.moment.by ? STILL_MS : LIVELY_MS;
     }
@@ -201,13 +203,12 @@ export class Stage {
     const dt = Math.min(0.1, Math.max(0.001, gap / 1000));
     const said = this.lips?.read() ?? this.silent;
     const tone = this.lips ? this.prosody.update(now, dt) : {};
-    const seen = feelingFor(this.moment.mood);
     let drawing = false;
     for (const [who, { head, seated }] of this.seats) {
       if (!seated) continue;
       drawing = true;
       const speaking = this.moment.floor === 'them' && who === this.moment.by;
-      head.setEmotionMix(speaking ? tone : seen);
+      head.setEmotionMix(expressionFor(who, this.moment, speaking ? tone : {}));
       head.frame(speaking ? said : this.silent, dt);
     }
     if (!drawing || !this.talking) return;

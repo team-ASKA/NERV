@@ -52,24 +52,12 @@ export interface Me {
   consentStatus: Consent | null;
   /** They agreed to an earlier wording. */
   consentAgain: boolean;
-  needsDevice: boolean;
-  /** Seconds until this device has to prove again that it is the registered one. */
-  deviceFor: number;
-  block: { code: 'no_access' | 'consent_required' | 'device_required'; message: string } | null;
+  block: { code: 'no_access' | 'consent_required'; message: string } | null;
 }
 
 export interface MeView {
   me: Me | null;
   site: Site;
-}
-
-export type DeviceStatus = 'active' | 'pending' | 'revoked';
-export interface DeviceView {
-  id: string;
-  label: string;
-  status: DeviceStatus;
-  lastSeenAt: Moment | null;
-  createdAt: Moment;
 }
 
 export interface SessionsView {
@@ -175,6 +163,10 @@ export interface LearnHome {
   assignments: AssignmentForStudent[];
   announcements: Announcement[];
   comments: Array<{ interviewId: string; author: string; at: Moment }>;
+  /** Live teacher-conducted tests available to this student. */
+  liveTests: StudentCustomTest[];
+  /** Count of resources (ebooks, PDFs, question banks) available in the student's institute. */
+  resourcesCount: number;
 }
 
 /** One idea under a topic, found in what the student said. */
@@ -261,8 +253,17 @@ export interface CourseView {
   week: number | null;
   course: string | null;
   startsOn: Day | null;
-  weeks: Array<{ week: number; title: string; benchmark: boolean; topics: Array<TopicState & { read: boolean }> }>;
+  weeks: Array<{
+    week: number;
+    title: string;
+    summary?: string;
+    benchmark: boolean;
+    customized?: boolean;
+    topics: Array<TopicState & { read: boolean }>;
+    customTopics?: Array<{ id: string; name: string; round: 'technical' | 'core' | 'hr' }>;
+  }>;
   extra: Array<TopicState & { read: boolean }>;
+  resources: ResourceItem[];
 }
 
 export interface LessonView extends LessonContent {
@@ -588,7 +589,7 @@ export interface ReviewFieldReport {
 // Teachers
 // ---------------------------------------------------------------------------
 
-export type AttentionReason = 'approve' | 'device' | 'guardian' | 'unsafe' | 'fair_play' | 'not_started' | 'quiet' | 'low';
+export type AttentionReason = 'approve' | 'guardian' | 'unsafe' | 'fair_play' | 'not_started' | 'quiet' | 'low';
 
 export interface TopicStanding {
   id: string;
@@ -654,7 +655,6 @@ export interface StudentLine {
   course: string | null;
   consent: Consent;
   hasNotes: boolean;
-  deviceWaiting: boolean;
   linkUntil: Moment | null;
   request: JoinRequest | null;
   joinedAt: Moment | null;
@@ -730,7 +730,6 @@ export interface StudentDetail {
     id: string; kind: SessionKind | null; company: string | null; date: Moment; percent: number | null; answered: number; unsafe: number; benchmark: boolean; comments: number; report: ReportStatus;
     fairPlay: FairPlayView['state'] | null;
   }>;
-  devices: DeviceView[];
   signedIn: Array<{ what: string; lastSeenAt: Moment }>;
   assignments: Array<{ id: string; title: string; dueOn: Day; doneAt: Moment | null }>;
   timeline: Array<{ action: string; by: string; detail: Record<string, unknown>; at: Moment }>;
@@ -875,16 +874,6 @@ export interface InstituteLine {
   createdAt: Moment;
 }
 
-/** Somebody signed in on a device that nobody has approved yet. */
-export interface WaitingDevice {
-  id: string;
-  studentId: string;
-  name: string;
-  batch: string | null;
-  label: string;
-  at: Moment;
-}
-
 export interface AdminOverview {
   /** What needs a person now, one sentence each. */
   attention: string[];
@@ -975,4 +964,194 @@ export interface UsageView {
   parts: { model: number; voice: number; hearing: number };
   days: Array<{ day: Day; rupees: number }>;
   institutes: Array<{ id: string | null; name: string; students: number; interviews: number; practice: number; rupees: number }>;
+}
+
+// ---------------------------------------------------------------------------
+// Teacher Curriculum, Resources (Ebooks, PDFs, Question Banks) & Custom Tests
+// ---------------------------------------------------------------------------
+
+export type ResourceKind = 'ebook' | 'pdf' | 'question_bank' | 'notes' | 'link';
+export type BankSubject = 'physics' | 'maths' | 'chemistry' | 'english' | 'gk' | 'aptitude' | 'maritime' | 'general';
+
+export interface CurriculumTopicRef {
+  id: string;
+  name: string;
+  round: 'technical' | 'core' | 'hr';
+  custom?: boolean;
+}
+
+export interface CurriculumWeekItem {
+  week: number;
+  title: string;
+  summary: string;
+  benchmark: boolean;
+  topics: CurriculumTopicRef[];
+  customized: boolean;
+  updatedAt: Moment | null;
+}
+
+export interface ResourceItem {
+  id: string;
+  kind: ResourceKind;
+  title: string;
+  description: string;
+  week: number | null;
+  batchId: string | null;
+  batchName: string | null;
+  url: string | null;
+  hasFile: boolean;
+  fileName: string | null;
+  mimeType: string | null;
+  fileSize: number | null;
+  author: string;
+  createdAt: Moment;
+}
+
+export interface BankQuestionItem {
+  id: string;
+  subject: BankSubject;
+  topic: string;
+  level: 1 | 2 | 3;
+  text: string;
+  options: [string, string, string, string];
+  answer: 0 | 1 | 2 | 3;
+  solution: string;
+  author: string;
+  createdAt: Moment;
+}
+
+export interface TeachCurriculumView {
+  weeks: CurriculumWeekItem[];
+  resources: ResourceItem[];
+  bank: BankQuestionItem[];
+  canEditAll: boolean;
+}
+
+export interface CustomTestQuestion {
+  id: string;
+  text: string;
+  options: [string, string, string, string];
+  answer: 0 | 1 | 2 | 3;
+  solution: string;
+  subject?: string;
+  topic?: string;
+  sourceId?: string;
+}
+
+export type CustomTestStatus = 'draft' | 'live' | 'closed';
+
+export interface TeacherTestSummary {
+  id: string;
+  title: string;
+  description: string;
+  batchId: string | null;
+  batchName: string | null;
+  minutes: number;
+  wrong: number;
+  status: CustomTestStatus;
+  dueOn: Day | null;
+  questionCount: number;
+  author: string;
+  createdAt: Moment;
+  updatedAt: Moment;
+  attempts: number;
+  submitted: number;
+  avgPercent: number | null;
+}
+
+export interface TeacherTestDetail {
+  test: TeacherTestSummary & { questions: CustomTestQuestion[] };
+  attempts: Array<{
+    id: string;
+    userId: string;
+    memberId: string | null;
+    name: string;
+    startedAt: Moment;
+    finishedAt: Moment | null;
+    score: number | null;
+    percent: number | null;
+    rightCount: number;
+    wrongCount: number;
+    blankCount: number;
+  }>;
+  questionStats: Array<{
+    id: string;
+    text: string;
+    subject: string;
+    rightCount: number;
+    wrongCount: number;
+    blankCount: number;
+    accuracy: number | null;
+  }>;
+}
+
+export interface PoolQuestionItem {
+  id: string;
+  source: 'cet' | 'institute';
+  subject: string;
+  topic: string;
+  level: number;
+  text: string;
+  options: [string, string, string, string];
+  answer: 0 | 1 | 2 | 3;
+  solution: string;
+}
+
+export interface StudentCustomTest {
+  id: string;
+  title: string;
+  description: string;
+  minutes: number;
+  wrong: number;
+  status: CustomTestStatus;
+  dueOn: Day | null;
+  questionCount: number;
+  author: string;
+  createdAt: Moment;
+  attempt: {
+    id: string;
+    startedAt: Moment;
+    endsAt: Moment;
+    finishedAt: Moment | null;
+    score: number | null;
+    percent: number | null;
+    rightCount: number;
+    wrongCount: number;
+    blankCount: number;
+  } | null;
+}
+
+export interface StudentCustomTestSession {
+  test: {
+    id: string;
+    title: string;
+    description: string;
+    minutes: number;
+    wrong: number;
+    status: CustomTestStatus;
+    author: string;
+  };
+  attempt: {
+    id: string;
+    startedAt: Moment;
+    endsAt: Moment;
+    finishedAt: Moment | null;
+    score: number | null;
+    percent: number | null;
+    rightCount: number;
+    wrongCount: number;
+    blankCount: number;
+  };
+  now: Moment;
+  questions: Array<{
+    n: number;
+    id: string;
+    text: string;
+    options: [string, string, string, string];
+    subject?: string;
+    topic?: string;
+    given: number | null;
+    right?: 0 | 1 | 2 | 3;
+    solution?: string;
+  }>;
 }

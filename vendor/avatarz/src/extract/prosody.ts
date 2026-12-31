@@ -126,29 +126,29 @@ export class ProsodyMeter {
         f.f0Rel = m - this.baseline; f.f0Var = v; f.f0Slope = slope;
       }
 
-      // Map features to a target blend. Continuous and gentle; a reply rarely needs more than 0.6 of anything.
+      // Map features to a target blend. Continuous, expressive and responsive to vocal intonation.
       const t = this.target;
-      const lively = clamp01((f.f0Var - 1.2) / 2.5) * 0.6 + clamp01((f.rate - 3) / 3) * 0.4;
-      const raised = clamp01(f.f0Rel / 3);
-      const lowered = clamp01(-f.f0Rel / 3);
-      const flat = clamp01((1.2 - f.f0Var) / 1.2);
+      const lively = clamp01((f.f0Var - 0.9) / 2.2) * 0.6 + clamp01((f.rate - 2.4) / 2.8) * 0.4;
+      const raised = clamp01(f.f0Rel / 2.6);
+      const lowered = clamp01(-f.f0Rel / 2.6);
+      const flat = clamp01((1.1 - f.f0Var) / 1.1);
       const quiet = clamp01((0.6 - f.level) / 0.4);
-      const slow = clamp01((2.5 - f.rate) / 2.5);
+      const slow = clamp01((2.6 - f.rate) / 2.6);
       if (speaking) {
-        t.amused = 0.55 * lively * (0.5 + 0.5 * raised);
-        t.warm = 0.5 * clamp01(0.6 * (1 - flat) + 0.4 * (1 - quiet)) * (1 - lively * 0.5);
-        t.concerned = 0.5 * lowered * flat * (0.5 + 0.5 * quiet);
-        t.thoughtful = 0.3 * slow * flat * (1 - lowered * 0.5);
-        // Surprise only on a real jump: a steep sustained rise with a loudness jump, and never above 0.35.
-        t.surprised = clamp01((f.f0Slope - 22) / 20) * clamp01((f.level - 1.1) / 0.5) * 0.35;
+        t.amused = 0.72 * lively * (0.45 + 0.55 * raised);
+        t.warm = 0.68 * clamp01(0.6 * (1 - flat) + 0.4 * (1 - quiet)) * (1 - lively * 0.4);
+        t.concerned = 0.55 * lowered * flat * (0.5 + 0.5 * quiet);
+        t.thoughtful = 0.42 * slow * flat * (1 - lowered * 0.45);
+        // Surprise on a genuine pitch rise with emphasis.
+        t.surprised = clamp01((f.f0Slope - 16) / 18) * clamp01((f.level - 1.0) / 0.5) * 0.48;
       } else if (this.silentSince && now - this.silentSince > 1500) {
-        // Long silence: ease back to neutral, keeping a little of the last warmth.
-        t.amused *= 0.9; t.surprised = 0; t.concerned *= 0.95; t.thoughtful *= 0.95; t.warm = Math.max(t.warm * 0.97, 0.1);
+        // Long silence: ease back to neutral, keeping a little warmth.
+        t.amused *= 0.9; t.surprised = 0; t.concerned *= 0.95; t.thoughtful *= 0.95; t.warm = Math.max(t.warm * 0.97, 0.16);
       }
     }
-    // Ease the shown mix toward the target: faster up for surprise, slow everywhere else.
+    // Ease the shown mix toward the target: quick enough to move with each phrase, smooth enough never to jitter.
     for (const k of Object.keys(this.mix) as (keyof EmotionMix)[]) {
-      const rate = k === 'surprised' ? (this.target[k] > this.mix[k] ? 6 : 3) : 1.2;
+      const rate = k === 'surprised' ? (this.target[k] > this.mix[k] ? 8 : 3.5) : 2.6;
       this.mix[k] += (this.target[k] - this.mix[k]) * (1 - Math.exp(-rate * dt));
     }
     return this.mix;

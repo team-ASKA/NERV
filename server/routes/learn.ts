@@ -22,6 +22,8 @@ import {
 import { AREAS } from '../../shared/rounds.js';
 import { courseById } from '../../shared/syllabus.js';
 import { IdParams, Maybe, Text, Uuid } from './schemas.js';
+import { studentResourcesFor, studentTestsFor } from './resources.js';
+import { mergedCurriculum } from './teach/curriculum.js';
 import type * as V from '../../shared/views.js';
 
 export const TopicParams = Type.Object({ topicId: Text(80, 3) });
@@ -62,15 +64,20 @@ export function learnRoutes(app: App, s: Services): void {
          where i.user_id = ${uid} and c.read_at is null and c.author_id is distinct from ${uid}::uuid order by c.created_at desc limit 10`),
     ]);
     const today = indiaDayStart();
-    const [reads, did, form, tallies] = await Promise.all([
+    const [reads, did, form, tallies, liveTests, resources] = await Promise.all([
       db.many<{ topic_id: string; today: boolean }>(sql`select topic_id, read_at >= ${today}::timestamptz as today from lesson_reads where user_id = ${uid} order by read_at desc`),
       db.one<{ practice: number; written: number }>(sql`select
         (select count(*)::int from answer_marks where user_id = ${uid} and source = 'practice' and created_at >= ${today}::timestamptz) as practice,
         (select coalesce(sum(answered), 0)::int from cet_attempts where user_id = ${uid} and coalesce(finished_at, started_at) >= ${today}::timestamptz) as written`),
-      loadForm(db, uid), topicTallies(db, uid),
+      loadForm(db, uid), topicTallies(db, uid), studentTestsFor(db, c), studentResourcesFor(db, c),
     ]);
     const week = weekOf(c);
+    const customWeek = c.member && week
+      ? await db.one<{ title: string; benchmark: boolean }>(sql`select title, benchmark from institute_curriculum where institute_id = ${c.member.institute_id} and week = ${week}`)
+      : null;
     const plan = COURSE_WEEKS.find((w) => w.week === week) ?? null;
+    const weekTitle = customWeek?.title ?? plan?.title ?? null;
+    const weekBenchmark = customWeek?.benchmark ?? plan?.benchmark ?? false;
     const theme = new Set(plan?.topics ?? []);
     const own = courseTopics(courseIdOf(c));
     const mine = new Set(own.map((t) => t.id));
@@ -84,9 +91,9 @@ export function learnRoutes(app: App, s: Services): void {
     // The one of this week they have answered least, or none in the weeks without new topics.
     const least = [...weekTopics].sort((a, b) => answers(tally.get(a)) - answers(tally.get(b)))[0];
     const cetTopic = CET_TOPICS.find((t) => t.id === least);
-    const kind = recommendKind(done, plan?.benchmark ?? false, week);
+    const kind = recommendKind(done, weekBenchmark, week);
     return {
-      week: plan ? { number: plan.week, of: COURSE_WEEKS.length, title: plan.title, benchmark: plan.benchmark, done } : null,
+      week: plan && weekTitle ? { number: plan.week, of: COURSE_WEEKS.length, title: weekTitle, benchmark: weekBenchmark, done } : null,
       next: { kind, label: SESSION_KINDS[kind].label },
       kinds: (Object.keys(SESSION_KINDS) as SessionKind[]).filter((k): k is CourseKind => k !== 'retake').map((k) => ({
         kind: k, label: SESSION_KINDS[k].label, minutes: k === 'mock' ? 30 : SESSION_KINDS[k].minutes,
@@ -115,15 +122,19 @@ export function learnRoutes(app: App, s: Services): void {
       assignments: work.map(assignmentView),
       announcements: news,
       comments: comments.map((x) => ({ interviewId: x.interview_id, author: x.author, at: x.at })),
+      liveTests: liveTests.filter((t) => t.status === 'live').slice(0, 6),
+      resourcesCount: resources.length,
     };
   });
 
-  /** All thirteen weeks, with where the student stands on each topic. */
+  /** All thirteen weeks (with any institute curriculum updates), plus institute resources. */
   app.get('/learn/course', { config: learner }, async (req): Promise<V.CourseView> => {
     const c = who(req);
-    const [mastery, reads] = await Promise.all([
+    const [mastery, reads, curriculum, resources] = await Promise.all([
       loadMastery(db, c.user.id),
       db.many<{ topic_id: string }>(sql`select topic_id from lesson_reads where user_id = ${c.user.id}`),
+      c.member ? mergedCurriculum(db, c.member.institute_id) : Promise.resolve(null),
+      studentResourcesFor(db, c),
     ]);
     const read = new Set(reads.map((r) => r.topic_id));
     const own = new Map(courseTopics(courseIdOf(c)).map((t) => [t.id, t]));
@@ -132,14 +143,30 @@ export function learnRoutes(app: App, s: Services): void {
       const m = mastery.get(id);
       return t ? [{ id, name: t.name, round: t.round, safety: t.safety, standing: standing(m), attempts: m?.attempts ?? 0, read: read.has(id) }] : [];
     };
-    const placed = new Set(COURSE_WEEKS.flatMap((w) => w.topics));
+    const weeks = curriculum
+      ? curriculum.map((w) => {
+          const builtIn = w.topics.filter((t) => !t.custom).flatMap((t) => view(t.id));
+          const customTopics = w.topics.filter((t) => t.custom || !own.has(t.id)).map((t) => ({ id: t.id, name: t.name, round: t.round }));
+          return {
+            week: w.week,
+            title: w.title,
+            summary: w.summary || undefined,
+            benchmark: w.benchmark,
+            customized: w.customized,
+            topics: builtIn,
+            ...(customTopics.length ? { customTopics } : {}),
+          };
+        })
+      : COURSE_WEEKS.map((w) => ({ week: w.week, title: w.title, benchmark: w.benchmark, topics: w.topics.flatMap(view) }));
+    const placed = new Set(weeks.flatMap((w) => w.topics.map((t) => t.id)));
     return {
       week: weekOf(c),
       course: courseById(courseIdOf(c))?.label ?? null,
       startsOn: c.batch?.starts_on ?? null,
-      weeks: COURSE_WEEKS.map((w) => ({ week: w.week, title: w.title, benchmark: w.benchmark, topics: w.topics.flatMap(view) })),
+      weeks,
       // Topics no week names, so nothing in the course is hidden.
       extra: [...own.keys()].filter((id) => !placed.has(id)).flatMap(view),
+      resources,
     };
   });
 

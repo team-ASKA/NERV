@@ -32,6 +32,7 @@ export class Life {
   private disengagedAt = -10;
   private lastGreetAt = -10;
   private lastPoseT = 0;
+  private activeListening = false;
 
   constructor(opts: MouthOptions = {}) {
     this.mouth = new Mouth(opts);
@@ -47,6 +48,15 @@ export class Life {
     // A blink closes a reply; a breath opens one.
     if (prev === 'speaking') this.eyes.blink();
     if (state === 'speaking') { this.head.breath(); this.eyes.breath(this.elapsed); }
+  }
+
+  /** True while the person across the table is actively speaking. Triggers an attentive nod on start. */
+  setListeningActive(on: boolean): void {
+    if (on && !this.activeListening && this.state === 'listening') {
+      this.head.nod(this.elapsed, false);
+      this.eyes.speechBeat(this.elapsed, 0.7);
+    }
+    this.activeListening = on;
   }
 
   setEmotion(e: Emotion, intensity = 1): void { this.emotion.set(e, intensity); }
@@ -70,14 +80,17 @@ export class Life {
     this.elapsed += dt;
     const t = this.elapsed, w = this.weights, st = this.state;
     this.speechEnv += ((v.speaking ? 1 : 0) - this.speechEnv) * (1 - Math.exp(-4 * dt));
-    const jumped = v.energy - this.lastEnergy > 0.28;
+    const jumped = v.energy - this.lastEnergy > 0.2;
     this.lastEnergy = v.energy;
-    if (v.speaking && jumped && Math.random() < 0.35) this.head.speechBeat(t);
+    if (v.speaking && jumped && Math.random() < 0.55) {
+      this.head.speechBeat(t);
+      this.eyes.speechBeat(t);
+    }
 
     this.mouth.apply(w, v, dt, t, this.speechEnv < 0.3, st === 'thinking');
-    if (this.level >= 1) this.eyes.apply(w, dt, t, st, this.viewer, this.head.yaw, this.head.pitch, this.speechEnv, this.mouth.modelFace, this.modelFaceMix);
+    if (this.level >= 1) this.eyes.apply(w, dt, t, st, this.viewer, this.head.yaw, this.head.pitch, this.speechEnv, this.mouth.modelFace, this.modelFaceMix, this.activeListening);
     else { for (const n of Object.keys(w)) if (/^eye|^brow|^cheek|^nose/.test(n)) w[n] = 0; }
-    if (this.level === 3 || this.level === 4) this.emotion.apply(w, dt, 1 - 0.75 * this.speechEnv);
+    if (this.level === 3 || this.level === 4) this.emotion.apply(w, dt, 1 - 0.52 * this.speechEnv);
     this.mouth.limit(w, dt);
   }
 
@@ -87,7 +100,7 @@ export class Life {
     const dt = this.lastPoseT ? Math.min(0.05, (now - this.lastPoseT) / 1000) : 0.016;
     this.lastPoseT = now;
     if (this.level < 2 || this.level === 3) { const still: Pose = {}; for (const b of bones) still[b] = [0, 0, 0]; this.head.lastPose = still; return still; }
-    return this.head.pose(bones, dt, this.elapsed, this.state, this.viewer, this.eyes.contactMix, this.speechEnv, this.weights.jawOpen ?? 0);
+    return this.head.pose(bones, dt, this.elapsed, this.state, this.viewer, this.eyes.contactMix, this.speechEnv, this.weights.jawOpen ?? 0, this.activeListening);
   }
 
   /** Everything applied this frame, flat, for the motion recorder. */

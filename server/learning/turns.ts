@@ -132,7 +132,7 @@ export async function* respond(
     const reply = new ReplyReader(move.mayFollowUp, move.mayGoDeeper);
     try {
       const prompt = plannedUserPrompt({ plan, round: st.round, courseId: st.interview.course ?? undefined, turns, move });
-      for await (const delta of model.stream(plannedSystemPrompt(plan.style, by, plan.company), prompt, { maxTokens: 200, temperature: 0.7, signal: o.signal, payer: o.payer })) {
+      for await (const delta of model.stream(plannedSystemPrompt(plan.style, by, plan.company), prompt, { maxTokens: 260, temperature: 0.78, signal: o.signal, payer: o.payer })) {
         const p = piece(reply.push(delta), false);
         if (p) yield p;
       }

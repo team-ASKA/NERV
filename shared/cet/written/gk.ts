@@ -14,6 +14,9 @@ export const GK: Record<string, readonly Written[]> = {
     [2, 'Which port was built up after 1947 because Karachi was no longer in India?', 'Kandla', 'Mumbai', 'Chennai', 'Kolkata', 'Karachi went to Pakistan, and Kandla was built for the north-west.'],
     [2, 'The Coromandel coast lies along', 'the Bay of Bengal', 'the Arabian Sea', 'the Gulf of Kutch', 'the Red Sea', 'It is the south-east coast. The Malabar coast is in the south-west.'],
     [1, 'Port Blair, now Sri Vijaya Puram, is the capital of', 'the Andaman and Nicobar Islands', 'Lakshadweep', 'Puducherry', 'Daman and Diu', 'It was given the new name in 2024.'],
+    [2, 'Mundra Port, India’s largest private commercial port, is located in', 'Gujarat', 'Maharashtra', 'Tamil Nadu', 'Andhra Pradesh', 'It sits on the northern shore of the Gulf of Kutch in Gujarat.'],
+    [2, 'Which major port of India was the first to be run as a public company, at Ennore near Chennai?', 'Kamarajar Port', 'Paradip Port', 'Kochi Port', 'Mormugao Port', 'Ennore Port, now Kamarajar Port Limited, was the first corporatised major port in India.'],
+    [2, 'Kochi Port, known as the Queen of the Arabian Sea, is located in', 'Kerala', 'Karnataka', 'Goa', 'Tamil Nadu', 'It is a natural harbour on the Malabar coast with the Vallarpadam container terminal.'],
   ],
   waters: [
     [1, 'The Suez Canal joins the Mediterranean Sea and', 'the Red Sea', 'the Black Sea', 'the Arabian Sea', 'the Atlantic Ocean', 'It saves the way round Africa. It was opened in 1869.'],
@@ -29,6 +32,9 @@ export const GK: Record<string, readonly Written[]> = {
     [1, 'The largest and deepest ocean is', 'the Pacific', 'the Atlantic', 'the Indian', 'the Arctic', 'It covers about a third of the earth.'],
     [2, 'Ships going from Asia to Europe without the Suez Canal go round', 'the Cape of Good Hope', 'Cape Horn', 'Cape Comorin', 'North Cape', 'It adds about ten days or more.'],
     [3, 'The Strait of Dover joins the English Channel and', 'the North Sea', 'the Baltic Sea', 'the Bay of Biscay', 'the Norwegian Sea', 'It lies between England and France.'],
+    [2, 'The Dardanelles strait connects the Sea of Marmara to', 'the Aegean Sea', 'the Black Sea', 'the Red Sea', 'the Caspian Sea', 'Together with the Bosphorus, it links the Black Sea to the Mediterranean.'],
+    [2, 'The Strait of Magellan lies near the southern tip of', 'South America', 'Africa', 'Australia', 'India', 'It connects the Atlantic and Pacific oceans north of Tierra del Fuego.'],
+    [2, 'The Eight Degree Channel separates Minicoy Island from', 'the Maldives', 'the Andaman Islands', 'Sri Lanka', 'Sumatra', 'The Nine Degree Channel separates Minicoy from the main Lakshadweep islands.'],
   ],
   ships: [
     [1, 'The left side of a ship, looking forward, is called', 'port', 'starboard', 'bow', 'stern', 'It carries the red light.'],
@@ -45,6 +51,9 @@ export const GK: Record<string, readonly Written[]> = {
     [1, 'The kitchen of a ship is called the', 'galley', 'bridge', 'hold', 'cabin', 'The bridge is where the ship is steered.'],
     [2, 'One fathom is equal to', '6 feet', '3 feet', '10 feet', '12 feet', 'About 1.83 metres. Old charts give the depth in it.'],
     [2, 'The head of the engine department on a merchant ship is the', 'chief engineer', 'chief officer', 'bosun', 'second mate', 'The master commands the whole ship.'],
+    [2, 'In shipping, the beam of a vessel refers to its', 'greatest width', 'total length from bow to stern', 'depth below the waterline', 'height of the mast', 'Length overall is bow to stern, beam is the widest breadth, and draught is depth in water.'],
+    [2, 'Deadweight tonnage (DWT) measures how much weight a ship can safely carry, including', 'cargo, fuel, fresh water, ballast and crew', 'only the empty steel hull', 'only the volume of the cabins', 'only the engine room machinery', 'The weight of the empty ship itself is called lightship weight.'],
+    [1, 'A Ro-Ro vessel is designed for cargo that is', 'driven on and off on wheels', 'pumped through pipelines', 'lifted only by bulk grabs', 'frozen in liquid nitrogen', 'Ro-Ro stands for Roll-on/Roll-off, such as car carriers and vehicle ferries.'],
   ],
   maritime: [
     [1, 'The head office of the International Maritime Organization is in', 'London', 'Geneva', 'New York', 'Singapore', 'It is an agency of the United Nations.'],
@@ -59,6 +68,9 @@ export const GK: Record<string, readonly Written[]> = {
     [2, 'A CDC is', 'a seafarer’s identity and record book', 'a cargo document', 'a chart of the coast', 'a diving certificate', 'Continuous Discharge Certificate: it records service at sea.'],
     [2, 'The rules for preventing collisions at sea are known as', 'COLREGs', 'MARPOL', 'SOLAS', 'ISPS', 'They say who gives way, and which lights are shown.'],
     [2, 'The ISPS Code is about', 'the security of ships and ports', 'the stability of ships', 'spare parts', 'pilotage', 'It came after the attacks of September 2001.'],
+    [2, 'Under UNCLOS, a coastal state’s territorial sea may extend up to how many nautical miles from its baseline?', '12 nautical miles', '200 nautical miles', '50 nautical miles', '3 nautical miles', 'The Exclusive Economic Zone extends up to 200 nautical miles, while territorial sea is 12 NM.'],
+    [2, 'Which annex of MARPOL prohibits the disposal of plastics into the sea?', 'Annex V', 'Annex I', 'Annex II', 'Annex VI', 'MARPOL Annex V covers prevention of pollution by garbage from ships.'],
+    [2, 'The ISM Code requires shipping companies to maintain a', 'Safety Management System', 'Cargo Insurance Fund', 'Naval Escort Charter', 'Crew Tax Register', 'International Safety Management Code sets global standards for safe ship operation and pollution prevention.'],
   ],
   india: [
     [1, 'The Constitution of India came into force on', '26 January 1950', '15 August 1947', '26 November 1949', '2 October 1950', 'It was adopted on 26 November 1949.'],
@@ -73,6 +85,8 @@ export const GK: Record<string, readonly Written[]> = {
     [2, 'The largest lagoon in India is', 'Chilika', 'Vembanad', 'Pulicat', 'Sambhar', 'It is in Odisha.'],
     [2, 'The first aircraft carrier built in India, commissioned in 2022, is', 'INS Vikrant', 'INS Vikramaditya', 'INS Viraat', 'INS Arihant', 'It was built at Kochi. Its name comes from India’s first carrier.'],
     [1, 'Members of the Lok Sabha are elected for', '5 years', '6 years', '4 years', '2 years', 'Members of the Rajya Sabha sit for six.'],
+    [2, 'National Waterway 1 of India runs along the Ganga-Bhagirathi-Hooghly river system between Haldia and', 'Prayagraj', 'Varanasi', 'Patna', 'Haridwar', 'At 1,620 km, NW-1 from Prayagraj (Allahabad) to Haldia is India’s longest operational inland waterway.'],
+    [1, 'Indian Navy Day is observed every year on', '4 December', '5 April', '15 January', '8 October', 'It commemorates Operation Trident during the 1971 war. National Maritime Day is 5 April.'],
   ],
   world: [
     [1, 'The United Nations was founded in', '1945', '1919', '1950', '1939', 'Its head office is in New York.'],
@@ -87,5 +101,6 @@ export const GK: Record<string, readonly Written[]> = {
     [2, 'The instrument that measures the pressure of the air is the', 'barometer', 'anemometer', 'hygrometer', 'thermometer', 'An anemometer measures wind, a hygrometer moisture. A falling barometer warns of bad weather.'],
     [2, 'Ferdinand Magellan’s expedition was the first to', 'sail round the world', 'reach India by sea', 'reach the south pole', 'cross the Atlantic', 'He died on the way, in 1521. Vasco da Gama reached India in 1498.'],
     [2, 'The International Date Line follows roughly the meridian of', '180°', '0°', '90° east', '90° west', 'Going west across it, you lose a day.'],
+    [2, 'The Beaufort scale is used by mariners to describe', 'wind force and sea state', 'earthquakes under the ocean', 'salinity of sea water', 'ship hull thickness', 'It runs from Force 0 (calm) to Force 12 (hurricane force winds).'],
   ],
 };

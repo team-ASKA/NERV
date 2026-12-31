@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MOODS, type Mood } from '../../shared/mood';
 import { PANELISTS } from '../../shared/panel';
 import { existsSync } from 'node:fs';
-import { feelingFor, headOf, photoOf, postureOf } from './face';
+import { expressionFor, feelingFor, headOf, photoOf, postureOf } from './face';
 import { Pace } from './pace';
 import { Life } from '../../vendor/avatarz/src/life/index';
 import { VISEME_INDEX, createFrame } from '../../vendor/avatarz/src/types';
@@ -24,6 +24,32 @@ describe('a face at the table', () => {
 
   it('has a head and a photograph for everybody', () => {
     for (const p of PANELISTS) expect([headOf(p), photoOf(p)].map((f) => existsSync(`public${f}`))).toEqual([true, true]);
+  });
+
+  it('blends conversational mood, posture, panelist character, and vocal prosody without exceeding 1', () => {
+    const thinking = expressionFor('chief', { floor: 'nobody', by: 'chief', mood: null });
+    expect(thinking.thoughtful).toBeGreaterThan(0.4);
+    const activeListen = expressionFor('hr', { floor: 'you', by: 'hr', mood: null, talking: true });
+    const idleListen = expressionFor('hr', { floor: 'you', by: 'hr', mood: null, talking: false });
+    expect(activeListen.warm!).toBeGreaterThan(idleListen.warm!);
+    const speaking = expressionFor('hr', { floor: 'them', by: 'hr', mood: mood('tense', 1), purpose: 'hint' }, { amused: 0.4, warm: 0.6 });
+    expect(speaking.warm!).toBeGreaterThan(0.5);
+    expect(speaking.amused!).toBeGreaterThan(0.3);
+    for (const v of Object.values(speaking)) expect(v).toBeLessThanOrEqual(1);
+  });
+
+  it('produces visible head nods and speech emphasis beats on the neck chain', () => {
+    const life = new Life();
+    life.setState('listening');
+    life.setListeningActive(true);
+    let maxPitch = 0;
+    for (let i = 0; i < 120; i++) {
+      life.frame(createFrame(), 1 / 60);
+      const pose = life.head.pose(['neck', 'head'], 1 / 60, life.t, 'listening', null, 0, 0, 0, true);
+      const totalPitchDeg = ((pose.neck![0] + pose.head![0]) * 180) / Math.PI;
+      maxPitch = Math.max(maxPitch, Math.abs(totalPitchDeg));
+    }
+    expect(maxPitch).toBeGreaterThan(1.2);
   });
 });
 

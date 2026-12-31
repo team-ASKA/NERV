@@ -39,7 +39,7 @@ async function teacherOf(owner: Person, email: string, batchIds: string[] | null
 }
 
 const filled = (path: string) =>
-  path.replace(':action', 'pause').replace(':topicId', 'maritime.moments').replace(':questionId', 'some.question.id').replace(':fingerprint', 'a'.repeat(24)).replace(/:\w+/g, () => uuid());
+  path.replace(':action', 'pause').replace(':topicId', 'maritime.moments').replace(':questionId', 'some.question.id').replace(':fingerprint', 'a'.repeat(24)).replace(':week', '1').replace(/:\w+/g, () => uuid());
 
 describe('every route', () => {
   it('lets in exactly who its rule names', async () => {
@@ -111,7 +111,6 @@ describe('every route', () => {
     const report = (await one.person.get(`/reports/${interviewId}`)).body.report;
     const mark = report.answers[0].id as string;
     const comment = (await a.owner.post(`/teach/reports/${interviewId}/comments`, { body: 'Well done.' })).body.id as string;
-    const device = (await a.owner.get(`/teach/students/${one.id}`)).body.devices[0].id as string;
     const work = (await a.owner.post('/teach/assignments', { type: 'interview', kind: 'drill', dueOn: day(3), batchId: a.batchId })).body.assignment.id as string;
     const both = (await a.owner.post('/teach/assignments', { type: 'practice', dueOn: day(3), memberIds: [one.id, two.id] })).body.assignment.id as string;
     const news = (await a.owner.post('/teach/announcements', { title: 'Hello', body: '', batchId: a.batchId })).body.id as string;
@@ -134,6 +133,22 @@ describe('every route', () => {
     const drill = (await one.person.post('/cet/attempts', { what: 'topic:physics.motion' })).body.id as string;
     const paper = (await one.person.post('/cet/attempts', { what: 'subject:physics' })).body.id as string;
 
+    // Teacher curriculum, resource PDF, custom question bank item, and a live custom test.
+    await a.owner.put('/teach/curriculum/2', { title: 'Custom Week 2', summary: 'Focus on safety.', benchmark: false, topics: [] });
+    const pdfData = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF').toString('base64');
+    const resourceId = (await a.owner.post('/teach/resources', {
+      kind: 'pdf', title: 'Bridge Watch Guide', batchId: a.batchId,
+      file: { name: 'bridge.pdf', mimeType: 'application/pdf', dataBase64: pdfData },
+    })).body.resource.id as string;
+    const bankQId = (await a.owner.post('/teach/question-bank', {
+      questions: [{ subject: 'maritime', topic: 'COLREGs', level: 2, text: 'Which side is port?', options: ['Left', 'Right', 'Bow', 'Stern'], answer: 0, solution: 'Port is left.' }],
+    })).body.questions[0].id as string;
+    const customTestId = (await a.owner.post('/teach/custom-tests', {
+      title: 'Batch Quiz 1', batchId: a.batchId, minutes: 20, wrong: 0.25, status: 'live',
+      questions: [{ text: 'What is the SI unit of force?', options: ['Newton', 'Pascal', 'Joule', 'Watt'], answer: 0, solution: 'Force is measured in Newtons.' }],
+    })).body.test.id as string;
+    await one.person.post(`/custom-tests/${customTestId}/start`, {});
+
     type Try = [method: string, path: string, body?: unknown];
     /** Every staff and owner route that carries an id, with a request its own institute could really make. */
     const staff: Record<string, Try[]> = {
@@ -141,7 +156,6 @@ describe('every route', () => {
       'PATCH /teach/students/:id': [['PATCH', `/teach/students/${one.id}`, { name: 'Changed Name' }]],
       'DELETE /teach/students/:id': [['DELETE', `/teach/students/${two.id}`]],
       'POST /teach/students/:id/:action': (['pause', 'resume', 'sign-out', 'reset-password', 'leave', 'restore', 'reset-consent'] as const).map((x) => ['POST', `/teach/students/${two.id}/${x}`, {}]),
-      'POST /teach/students/:id/devices/:deviceId/:action': [['POST', `/teach/students/${one.id}/devices/${device}/remove`, {}]],
       'POST /teach/students': [['POST', '/teach/students', { batchId: a.batchId, people: [{ name: 'Mole' }] }]],
       'POST /teach/students/bulk': [['POST', '/teach/students/bulk', { ids: [one.id, two.id], action: 'set-batch', batchId: a.batchId }]],
       'GET /teach/batches/:id': [['GET', `/teach/batches/${a.batchId}`]],
@@ -164,6 +178,12 @@ describe('every route', () => {
       'DELETE /teach/batches/:id': [['DELETE', `/teach/batches/${a.batchId}`]],
       'PATCH /teach/staff/:id': [['PATCH', `/teach/staff/${other.id}`, { name: 'Changed', batchIds: null }]],
       'POST /teach/staff/:id/:action': (['pause', 'resume', 'sign-out', 'reset-password', 'leave', 'restore'] as const).map((x) => ['POST', `/teach/staff/${other.id}/${x}`, {}]),
+      'GET /teach/resources/:id/file': [['GET', `/teach/resources/${resourceId}/file`]],
+      'DELETE /teach/resources/:id': [['DELETE', `/teach/resources/${resourceId}`]],
+      'DELETE /teach/question-bank/:id': [['DELETE', `/teach/question-bank/${bankQId}`]],
+      'GET /teach/custom-tests/:id': [['GET', `/teach/custom-tests/${customTestId}`]],
+      'PATCH /teach/custom-tests/:id': [['PATCH', `/teach/custom-tests/${customTestId}`, { title: 'Batch Quiz Updated' }]],
+      'DELETE /teach/custom-tests/:id': [['DELETE', `/teach/custom-tests/${customTestId}`]],
     };
     /** The same for what belongs to one student. */
     const own: Record<string, Try[]> = {
@@ -183,10 +203,15 @@ describe('every route', () => {
       'POST /reports/:id/retry': [['POST', `/reports/${interviewId}/retry`, {}]],
       'POST /interviews/:id/finish': [['POST', `/interviews/${live}/finish`, {}]],
       'POST /interviews': [['POST', '/interviews', { assignmentId: work, replace: true }]],
+      'GET /resources/:id/file': [['GET', `/resources/${resourceId}/file`]],
+      'POST /custom-tests/:id/start': [['POST', `/custom-tests/${customTestId}/start`, {}]],
+      'PUT /custom-tests/:id/answers': [['PUT', `/custom-tests/${customTestId}/answers`, { answers: [0] }]],
+      'GET /custom-tests/:id/result': [['GET', `/custom-tests/${customTestId}/result`]],
+      'POST /custom-tests/:id/submit': [['POST', `/custom-tests/${customTestId}/submit`, { answers: [0] }]],
       'DELETE /auth/sessions/:id': [['DELETE', `/auth/sessions/${session}`]],
     };
-    /** Ids that are not anybody's: topics and questions everyone shares, and reading news, which is answered the same whatever was sent. */
-    const shared = ['GET /cet/topics/:topicId', 'GET /learn/lessons/:topicId', 'POST /learn/lessons/:topicId/read', 'GET /practice/questions/:questionId/audio', 'POST /announcements/:id/read'];
+    /** Ids that are not anybody's: topics and questions everyone shares, week numbers scoped by caller's institute, and reading news. */
+    const shared = ['GET /cet/topics/:topicId', 'GET /learn/lessons/:topicId', 'POST /learn/lessons/:topicId/read', 'GET /practice/questions/:questionId/audio', 'POST /announcements/:id/read', 'PUT /teach/curriculum/:week', 'DELETE /teach/curriculum/:week'];
     const known = new Set([...Object.keys(staff), ...Object.keys(own), ...shared]);
     const missing = w.app.rules.filter((r) => !r.socket && r.path.includes(':') && ['staff', 'owner', 'account', 'learner'].includes(r.gate)).map((r) => `${r.method} ${r.path}`).filter((r) => !known.has(r));
     expect(missing).toEqual([]);
@@ -217,6 +242,11 @@ describe('every route', () => {
         await rows(sql`select * from coach_sessions where user_id in ${users} order by id`),
         await rows(sql`select * from cet_attempts where user_id in ${users} order by id`),
         await rows(sql`select turn_id, ms from answer_sounds where interview_id = ${interviewId}`),
+        await rows(sql`select * from institute_curriculum where institute_id = ${a.id} order by week`),
+        await rows(sql`select id, title, kind, batch_id from institute_resources where institute_id = ${a.id} order by id`),
+        await rows(sql`select id, text from institute_question_bank where institute_id = ${a.id} order by id`),
+        await rows(sql`select id, title, status from teacher_tests where institute_id = ${a.id} order by id`),
+        await rows(sql`select id, answers, finished_at from teacher_test_attempts where institute_id = ${a.id} order by id`),
         await rows(sql`select id from audit_log where institute_id = ${a.id} order by id`),
       ];
     };
@@ -273,7 +303,6 @@ describe('people who have moved on', () => {
     const teacher = await teacherOf(a.owner, 'moves@former.test', null);
     const s = a.students[0]!;
     await interview(s.person);
-    const device = (await a.owner.get(`/teach/students/${s.id}`)).body.devices[0].id as string;
     expect((await a.owner.get('/teach/students')).body.students[0]).toMatchObject({ sessions: 1, average: 75 });
 
     await a.owner.post(`/teach/students/${s.id}/leave`);
@@ -290,7 +319,7 @@ describe('people who have moved on', () => {
     for (const [method, path, body] of [
       ['PATCH', `/teach/students/${s.id}`, { phone: '9000000001' }], ['PATCH', `/teach/students/${s.id}`, { name: 'Someone Else' }],
       ['POST', `/teach/students/${s.id}/reset-password`, {}], ['POST', `/teach/students/${s.id}/sign-out`, {}], ['POST', `/teach/students/${s.id}/pause`, {}],
-      ['POST', `/teach/students/${s.id}/restore`, {}], ['POST', `/teach/students/${s.id}/devices/${device}/remove`, {}], ['POST', `/teach/students/${s.id}/devices/${device}/approve`, {}],
+      ['POST', `/teach/students/${s.id}/restore`, {}],
       ['PATCH', `/teach/staff/${teacher.id}`, { email: 'thief@former.test' }], ['POST', `/teach/staff/${teacher.id}/reset-password`, {}], ['POST', `/teach/staff/${teacher.id}/sign-out`, {}],
       ['POST', `/teach/staff/${teacher.id}/restore`, {}],
     ] as const) expect([method, path, (await a.owner.call(method, path, body)).status]).toEqual([method, path, 409]);
@@ -305,7 +334,7 @@ describe('people who have moved on', () => {
     const line = (await a.owner.get('/teach/students')).body.students.find((x: { id: string }) => x.id === s.id);
     expect(line).toMatchObject({ status: 'left', sessions: 0, average: null, lastActiveAt: null });
     const detail = (await a.owner.get(`/teach/students/${s.id}`)).body;
-    expect([detail.interviews, detail.devices, detail.signedIn, detail.stats.sessions]).toEqual([[], [], [], 0]);
+    expect([detail.interviews, detail.signedIn, detail.stats.sessions]).toEqual([[], [], 0]);
     expect((await a.owner.get('/teach/staff')).body.staff.find((x: { id: string }) => x.id === teacher.id).lastSignInAt).toBeNull();
     const now = (await b.owner.get('/teach/students')).body.students[0];
     expect(now).toMatchObject({ status: 'active', sessions: 1, average: 75 });
@@ -399,10 +428,11 @@ describe('guessing', () => {
     for (let i = 0; i < 4; i++) expect((await person.delete('/me', { password: 'not it' })).status).toBe(400);
     expect((await change(PASSWORD)).status).toBe(429);
     expect((await person.post('/auth/password', { current: PASSWORD, password: 'another lantern 48' })).status).toBe(429);
-    // It is not the sign-in count: the owner still gets in elsewhere, and can sign this browser out.
+    // It is not the sign-in count: the owner still gets in elsewhere, and signing in immediately signs out the old browser.
     const elsewhere = w.person();
     expect((await elsewhere.signIn(phone)).body).toEqual({ next: 'home' });
-    expect((await elsewhere.post('/auth/sessions/end-others')).body.signedOut).toBeGreaterThan(0);
+    expect((await person.get('/me')).body.me).toBeNull();
+    expect((await elsewhere.post('/auth/sessions/end-others')).body.signedOut).toBe(0);
     await w.db.run(sql`update login_failures set locked_until = now() - interval '1 second'`);
     expect((await elsewhere.patch('/me', { email: 'really@nerv.test', password: PASSWORD })).status).toBe(200);
   });

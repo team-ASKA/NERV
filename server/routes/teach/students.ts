@@ -1,4 +1,4 @@
-/** Students: the list, one student, adding, importing, moving, pausing, links, devices, export. */
+/** Students: the list, one student, adding, importing, moving, pausing, links, export. */
 
 import { ideaView, loadIdeas, loadMind, mindView } from '../../learning/mind.js';
 import { Type } from 'typebox';
@@ -7,7 +7,7 @@ import { eraseMember } from '../../learning/privacy.js';
 import { issueLink } from '../../auth/accounts.js';
 import { describeAgent } from '../../auth/sessions.js';
 import { and, sql, type Db } from '../../db/index.js';
-import { ApiError, conflict, invalid, notFound } from '../../errors.js';
+import { ApiError, conflict, invalid } from '../../errors.js';
 import { block, cleanEmail, cleanPhone, line } from '../../lib/contact.js';
 import { toCsv } from '../../../shared/csv.js';
 import { courseTopics, courseWeek, standing, topicById, type SessionKind } from '../../../shared/learning.js';
@@ -54,7 +54,6 @@ export interface StudentRow extends Member {
   weak_safety: number | null;
   /** Lately, interviews in which something stood out that no teacher has looked at. */
   to_look_at: number;
-  devices_waiting: number;
   link_until: string | null;
 }
 
@@ -64,7 +63,6 @@ export const listStudents = (db: Db, s: Scope): Promise<StudentRow[]> =>
     select m.*, b.name as batch_name, st.sessions_done, st.practice_done, st.last_active_at, st.last_percent, st.average_percent,
            st.benchmarks, st.weak_topics, st.safety_flags, st.written_done, st.written_last, st.written_best, st.scored_done, st.recent, st.full_recent, st.weak_safety,
            (select count(*)::int from interviews i where i.user_id = m.user_id and i.institute_id = m.institute_id and i.fair_play = 'look' and i.counted_at > now() - interval '14 days' and m.status <> 'left') as to_look_at,
-           (select count(*)::int from devices d where d.user_id = m.user_id and d.status = 'pending' and m.status <> 'left') as devices_waiting,
            (select max(v.expires_at) from invites v where v.member_id = m.id and v.redeemed_at is null and v.revoked_at is null and v.expires_at > now()) as link_until
       from members m
       left join batches b on b.id = m.batch_id
@@ -95,7 +93,6 @@ export const studentView = (r: StudentRow): V.StudentLine => ({
   course: r.course,
   consent: consentOf(r),
   hasNotes: r.notes !== '',
-  deviceWaiting: r.devices_waiting > 0,
   linkUntil: r.link_until,
   request: requestView(r),
   joinedAt: r.joined_at,
@@ -163,7 +160,7 @@ export function studentRoutes(app: App, s: Services): void {
     const scope = await scopeOf(db, req);
     const m = await studentIn(db, scope, req.params.id);
     const uid = m.status === 'left' ? null : m.user_id;
-    const [batch, stats, mastery, interviews, devices, sessions, timeline, lessons, assignments, tests, mind, ideas] = await Promise.all([
+    const [batch, stats, mastery, interviews, sessions, timeline, lessons, assignments, tests, mind, ideas] = await Promise.all([
       m.batch_id ? db.one<{ id: string; name: string; course: string | null; starts_on: string }>(sql`select id, name, course, starts_on from batches where id = ${m.batch_id}`) : null,
       uid ? db.one<{ sessions_done: number; practice_done: number; average_percent: number | null; last_percent: number | null; last_active_at: string | null; benchmarks: Array<{ at: string; percent: number }>; safety_flags: number; written_done: number; written_last: number | null; written_best: number | null; scored_done: number; recent: number[]; full_recent: number[]; weak_safety: number }>(sql`select * from learner_stats where user_id = ${uid}`) : null,
       uid ? loadMastery(db, uid) : new Map(),
@@ -177,7 +174,6 @@ export function studentRoutes(app: App, s: Services): void {
              where i.user_id = ${uid} and i.institute_id = ${m.institute_id} and i.counted_at is not null and i.retake_of is null
              order by i.counted_at desc limit 200`)
         : [],
-      uid ? db.many<{ id: string; label: string; status: V.DeviceStatus; last_seen_at: string | null; created_at: string }>(sql`select id, label, status, last_seen_at, created_at from devices where user_id = ${uid} order by created_at desc`) : [],
       uid ? db.many<{ user_agent: string; last_seen_at: string }>(sql`select user_agent, last_seen_at from auth_sessions where user_id = ${uid} and expires_at > now() order by last_seen_at desc limit 10`) : [],
       db.many<{ action: string; actor_name: string; detail: Record<string, unknown>; created_at: string }>(sql`select action, actor_name, detail, created_at from audit_log where member_id = ${m.id} order by created_at desc limit 60`),
       uid ? db.many<{ topic_id: string }>(sql`select topic_id from lesson_reads where user_id = ${uid}`) : [],
@@ -214,7 +210,6 @@ export function studentRoutes(app: App, s: Services): void {
         id: i.id, kind: i.kind, company: i.company, date: i.counted_at, percent: i.percent, answered: i.answered, unsafe: i.unsafe, benchmark: i.benchmark === true, comments: i.comments,
         report: reportStatus(i), fairPlay: i.fair_play,
       })),
-      devices: devices.map((d) => ({ id: d.id, label: d.label, status: d.status, lastSeenAt: d.last_seen_at, createdAt: d.created_at })),
       signedIn: sessions.map((x) => ({ what: describeAgent(x.user_agent), lastSeenAt: x.last_seen_at })),
       assignments: assignments.map((a) => ({ id: a.id, title: a.title, dueOn: a.due_on, doneAt: a.done_at })),
       timeline: timeline.map((e) => ({ action: e.action, by: e.actor_name, detail: e.detail, at: e.created_at })),
@@ -384,41 +379,5 @@ export function studentRoutes(app: App, s: Services): void {
       }
     }
     return { done, failed };
-  });
-
-  /** Asked for every few seconds by every open staff page, so it is one small query. */
-  app.get('/teach/devices', { config: { gate: 'staff', limit: 'staffRead' }, schema: { querystring: InstituteQuery } }, async (req): Promise<{ waiting: V.WaitingDevice[] }> => {
-    const scope = await scopeOf(db, req);
-    return {
-      waiting: await db.many<V.WaitingDevice>(sql`select d.id, m.id as "studentId", m.name, b.name as batch, d.label, d.created_at as at from devices d
-        join members m on m.user_id = d.user_id and m.role = 'student' and m.status = 'active' left join batches b on b.id = m.batch_id
-        where d.status = 'pending' and ${inScope(scope)} order by d.last_seen_at desc nulls last, d.created_at desc limit 20`),
-    };
-  });
-
-  app.post('/teach/students/:id/devices/:deviceId/:action', {
-    config: write,
-    schema: { params: Type.Object({ id: Uuid, deviceId: Uuid, action: Type.Union([Type.Literal('approve'), Type.Literal('remove')]) }), querystring: InstituteQuery },
-  }, async (req) => {
-    const scope = await scopeOf(db, req);
-    const m = await studentIn(db, scope, req.params.id);
-    stillHere(m);
-    if (!m.user_id) throw notFound('That device');
-    await db.tx(async (t) => {
-      await t.one(sql`select id from users where id = ${m.user_id} for update`);
-      const all = await t.many<{ id: string; status: string; label: string }>(sql`select id, status, label from devices where user_id = ${m.user_id} order by created_at`);
-      const d = all.find((x) => x.id === req.params.deviceId);
-      if (!d) throw notFound('That device');
-      if (req.params.action === 'approve') {
-        const max = (await t.one<{ max_devices: number }>(sql`select max_devices from institutes where id = ${m.institute_id}`))!.max_devices;
-        // A new phone replaces the oldest one, so the limit always holds.
-        const active = all.filter((x) => x.status === 'active' && x.id !== d.id);
-        const retire = active.slice(0, Math.max(0, active.length - max + 1)).map((x) => x.id);
-        if (retire.length) await t.run(sql`update devices set status = 'revoked', updated_at = now() where id = any(${retire}::uuid[])`);
-      }
-      await t.run(sql`update devices set status = ${req.params.action === 'approve' ? 'active' : 'revoked'}, approved_by = ${who(req).user.id}, updated_at = now() where id = ${d.id}`);
-      await audit(t, req, { action: `device.${req.params.action}`, instituteId: m.institute_id, memberId: m.id, detail: { label: d.label } });
-    });
-    return { saved: true };
   });
 }

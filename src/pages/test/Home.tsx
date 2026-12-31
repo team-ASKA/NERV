@@ -1,13 +1,13 @@
 /** The written test: pastel hero card, visual topic cards, papers, subject grid, and past results. */
 import { Link } from 'react-router';
-import { ArrowRight, ChevronDown, Clock, FilePenLine, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Clock, FilePenLine, Sparkles } from 'lucide-react';
 import { SUBJECT_TEST, type Subject } from '../../../shared/cet/papers';
-import type { CetHome, CetTopicState } from '../../../shared/views';
+import type { CetHome, CetTopicState, StudentCustomTest } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
 import { LineChart } from '../../components/charts';
 import { LinkButton, PageTitle, Quiet, Section, Stage, Stale, Wrong, day, pending, plural, textLink } from '../../components/parts';
 import { Shell } from '../../components/Shell';
-import { BannerArt, IconTile, Pill, SUBJECT_META, SegmentedBar, StandingPill, TONE, companyTone } from '../../components/visual';
+import { BannerArt, IconTile, Pill, RadialRing, SUBJECT_META, SegmentedBar, StandingPill, TONE, companyTone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useBegin } from './useBegin';
@@ -16,11 +16,12 @@ type Paper = CetHome['papers'][number];
 
 export default function TestHome() {
   const home = useApi<CetHome>('/cet');
+  const custom = useApi<{ tests: StudentCustomTest[] }>('/custom-tests');
   const d = home.data;
   return (
     <Shell title="Written test">
-      <PageTitle note={d && !d.needed ? 'Your course does not need IMU-CET, but most companies hold a written test before the interview. Practise for that here.' : 'IMU-CET is a computer test with 200 questions, and no interview. The companies hold the interview: practise that from Home.'}>Written test</PageTitle>
-      {pending(home) ?? <Content d={d!} />}
+      <PageTitle note={d && !d.needed ? 'Company written tests & teacher tests.' : 'IMU-CET papers, subject drills & live teacher tests.'}>Written test</PageTitle>
+      {pending(home) ?? <Content d={d!} customTests={custom.data?.tests ?? []} />}
       <Stale problem={d ? home.problem : null} />
     </Shell>
   );
@@ -58,7 +59,7 @@ const Topic = ({ t }: { t: CetTopicState }) => {
   );
 };
 
-function Content({ d }: { d: CetHome }) {
+function Content({ d, customTests }: { d: CetHome; customTests: StudentCustomTest[] }) {
   const { begin, busy, problem } = useBegin();
   const week = d.weeks.find((w) => w.week === d.week) ?? d.weeks[0]!;
   const topic = new Map(d.topics.map((t) => [t.id, t]));
@@ -111,6 +112,42 @@ function Content({ d }: { d: CetHome }) {
         </div>
       )}
       <Wrong className="mt-3">{problem}</Wrong>
+
+      {customTests.length > 0 && (
+        <Section title="Tests from your teacher">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {customTests.map((t) => {
+              const done = Boolean(t.attempt?.finishedAt);
+              const running = Boolean(t.attempt && !t.attempt.finishedAt);
+              return (
+                <Link
+                  key={t.id}
+                  to={`/test/custom/${t.id}`}
+                  className={cn(
+                    'group flex items-center gap-3.5 rounded-[14px] border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong',
+                    !done && t.status === 'live' ? 'border-[rgb(var(--edge-emerald))]' : 'border-border',
+                  )}
+                >
+                  {done && t.attempt?.percent !== null && t.attempt?.percent !== undefined ? (
+                    <RadialRing value={t.attempt.percent} max={100} size={48} stroke={5} tone={t.attempt.percent >= 70 ? 'emerald' : t.attempt.percent >= 45 ? 'blue' : 'amber'} center={`${t.attempt.percent}%`} label={t.title} />
+                  ) : (
+                    <IconTile icon={FilePenLine} tone={running ? 'amber' : 'emerald'} size="md" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {done ? <Pill tone="slate" icon={Check}>Completed</Pill> : running ? <Pill tone="amber" icon={Clock}>In progress</Pill> : t.status === 'live' ? <Pill tone="emerald">Live</Pill> : <Pill tone="slate">Closed</Pill>}
+                      <span className="tnum text-[12px] text-calm">{t.questionCount} Qs · {t.minutes}m{t.wrong ? ` · -${t.wrong}` : ''}</span>
+                    </div>
+                    <h3 className="mt-1.5 truncate text-[15px] font-semibold text-white">{t.title}</h3>
+                    <span className="block truncate text-[12px] text-calm-faint">By {t.author}{t.dueOn ? ` · Due ${day(t.dueOn)}` : ''}</span>
+                  </div>
+                  <ArrowRight size={16} className="shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+                </Link>
+              );
+            })}
+          </div>
+        </Section>
+      )}
 
       {list.length > 0 && (
         <Section title={week.topics.length ? 'This week’s topics' : 'What needs work'} note="Read the note, then answer ten questions. You see the solution after each one.">

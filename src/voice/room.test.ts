@@ -163,8 +163,8 @@ describe('a round on the page', () => {
     await until(() => room.view.at === 2 && room.view.floor === 'you');
     // What was said about the last answer, and what is asked now, never run into one another.
     expect(room.view.remark).toBe('Good.');
-    expect(room.view.question).not.toMatch(/Good\.|Let me ask you something else/);
-    expect(room.view.turns[2]!.text).toBe(`Good. Let me ask you something else. ${room.view.question}`);
+    expect(room.view.question).not.toMatch(/Good\.|Let me ask you about something else/);
+    expect(room.view.turns[2]!.text).toBe(`Good. Let me ask you about something else. ${room.view.question}`);
     expect(voice.log).toEqual(['begin 1', 'begin 2']);
     // The time from their last word to the first sound went on the record.
     const t = await w.db.one<{ timing: { gap: number } }>(sql`select timing from interview_turns where id = ${room.view.turns[2]!.id}`);

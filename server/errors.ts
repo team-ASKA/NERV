@@ -10,7 +10,6 @@ const STATUS: Record<ApiErrorCode, number> = {
   forbidden: 403,
   no_access: 403,
   consent_required: 403,
-  device_required: 403,
   not_found: 404,
   conflict: 409,
   payload_too_large: 413,

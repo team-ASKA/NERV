@@ -18,7 +18,6 @@ export type ApiErrorCode =
   /** Not a member, suspended, or outside the course dates. */
   | 'no_access'
   | 'consent_required'
-  | 'device_required'
   /** The day's or the course's sessions are used up. */
   | 'quota';
 

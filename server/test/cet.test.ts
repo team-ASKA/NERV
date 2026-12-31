@@ -8,6 +8,7 @@ import { approveAll, exportContent, importContent } from '../learning/transfer.j
 import { checkAll } from '../ops/check.js';
 import { day, makeInstitute, makeWorld, type Person, type World } from './harness.js';
 import { packAnswers } from '../../shared/cet/engine.js';
+import { PAPERS } from '../../shared/cet/papers.js';
 import type { CetAttempt } from '../../shared/views.js';
 
 let w: World;
@@ -202,7 +203,7 @@ describe('the bank', () => {
     await expect(strict.start(me, 'topic:maths.sets', true)).rejects.toMatchObject({ code: 'unavailable' });
     const bank = (await boss.get('/admin/cet')).body;
     expect(bank.questions.length).toBeGreaterThan(1_000);
-    expect(bank.missing).toHaveLength(7);
+    expect(bank.missing).toHaveLength(PAPERS.length);
     const own = bank.questions.filter((q: { topicId: string }) => q.topicId === 'maths.sets').map((q: { id: string; version: number }) => ({ id: q.id, version: q.version }));
     expect((await boss.post('/admin/cet/decide', { status: 'approved', items: [...own, { id: own[0].id, version: 9 }] })).body).toEqual({ saved: own.length, skipped: 1 });
     strict.forget();

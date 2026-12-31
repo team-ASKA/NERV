@@ -71,7 +71,7 @@ describe('an interview', () => {
     expect(view.report.answers[0].answer).toBe(LONG_ANSWER);
     const turns = (await p.get(`/interviews/${id}`)).body.turns as Array<{ role: string; text: string }>;
     expect(turns.map((t) => t.role).join()).toBe(Array(5).fill('interviewer,candidate').join());
-    expect(turns[0]!.text).toMatch(/^Hello, good to meet you\. I am \w+\. \S/);
+    expect(turns[0]!.text).toMatch(/^Hello, good to meet you\. I'm \w+\. \S/);
     expect(turns[2]!.text).toMatch(/^Good\. \S/);
     for (const a of view.report.answers) expect(turns.some((t) => t.text.endsWith(a.question))).toBe(true);
 

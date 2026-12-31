@@ -1,43 +1,64 @@
-/** The thirteen weeks: visual hero card for this week, written-test banner, and expandable week cards. */
+/** The curriculum & resource library: visual hero for this week, ebooks/PDFs/question banks, and expandable week cards. */
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, BookOpen, Check, ChevronDown, FilePenLine, ShieldAlert, Sparkles } from 'lucide-react';
-import type { CourseView } from '../../../shared/views';
+import { ArrowRight, BookMarked, BookOpen, Check, ChevronDown, Download, ExternalLink, FilePenLine, FileQuestion, FileText, Library, Link2, ShieldAlert, Sparkles } from 'lucide-react';
+import type { CourseView, ResourceItem, ResourceKind } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
 import { PageTitle, Section, day, pending, sentence } from '../../components/parts';
 import { Shell } from '../../components/Shell';
-import { BannerArt, IconTile, Pill, ROUND_META, SafetyPill, SegmentedBar, StandingPill } from '../../components/visual';
+import { BannerArt, IconTile, Pill, ROUND_META, SafetyPill, SegmentedBar, StandingPill, type Tone } from '../../components/visual';
 import { cn } from '../../lib/cn';
 
 type Week = CourseView['weeks'][number];
 type Topic = Week['topics'][number];
 
+const KIND_META: Record<ResourceKind, { label: string; tone: Tone; icon: typeof FileText }> = {
+  pdf: { label: 'PDF', tone: 'rose', icon: FileText },
+  ebook: { label: 'Ebook', tone: 'violet', icon: BookMarked },
+  question_bank: { label: 'Question Bank', tone: 'amber', icon: FileQuestion },
+  notes: { label: 'Notes', tone: 'blue', icon: BookOpen },
+  link: { label: 'Link', tone: 'cyan', icon: Link2 },
+};
+
+const formatSize = (bytes: number | null) => {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
 export default function Course() {
   const course = useApi<CourseView>('/learn/course');
   const d = course.data;
   const now = d?.weeks.find((w) => w.week === d.week) ?? null;
+  const [filter, setFilter] = useState<ResourceKind | 'all'>('all');
+  const resources = d?.resources ?? [];
+  const shownResources = filter === 'all' ? resources : resources.filter((r) => r.kind === filter);
+
   return (
     <Shell title="Course">
-      <PageTitle note={d && `${d.course ? `${d.course}. ` : ''}Thirteen weeks, each with its own topics. Read a lesson, practise it, then meet it in an interview.${d.startsOn && !d.week ? ` It starts on ${day(d.startsOn)}.` : ''}`}>Your course</PageTitle>
+      <PageTitle note={d && `${d.course ? `${d.course} · ` : ''}${d.weeks.length} weeks${d.startsOn && !d.week ? ` · Starts ${day(d.startsOn)}` : ''}`}>Course & Library</PageTitle>
       {pending(course) ?? (
         <>
           {now && (
             <div className="settle settle-1 mt-6 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
-              {/* Pastel header band (Ref 1 style) */}
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[rgb(var(--edge-blue))] bg-[rgb(var(--tint-blue))]/55 px-5 py-5 sm:px-7">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-white shadow-sm">
                       <Sparkles size={12} className="text-[rgb(var(--hue-blue))]" aria-hidden />
-                      Week {now.week} of {d!.weeks.length}
+                      Week {now.week}/{d!.weeks.length}
                     </span>
-                    {now.benchmark && <Pill tone="violet">Progress test</Pill>}
+                    {now.benchmark && <Pill tone="violet">Benchmark</Pill>}
+                    {now.customized && <Pill tone="cyan">Updated by teacher</Pill>}
                   </div>
-                  <h2 className="mt-2.5 font-montserrat text-[22px] font-bold leading-[1.2] tracking-[-0.02em] text-white sm:text-[25px]">{now.title}</h2>
-                  {now.benchmark && <p className="mt-1.5 text-[13.5px] text-calm">There is a progress test this week: do the full mock first.</p>}
+                  <h2 className="mt-2 font-montserrat text-[21px] font-bold leading-[1.2] tracking-[-0.02em] text-white sm:text-[24px]">{now.title}</h2>
+                  {now.summary && <p className="mt-1.5 max-w-[60ch] whitespace-pre-line text-[13.5px] leading-[1.5] text-calm">{now.summary}</p>}
                   {now.topics.length > 0 && (
-                    <div className="mt-3.5 max-w-[260px]">
-                      <div className="tnum mb-1 text-[12px] font-medium text-calm">
-                        {now.topics.filter((t) => t.standing === 'strong').length} of {now.topics.length} topics strong
+                    <div className="mt-3 max-w-[240px]">
+                      <div className="tnum mb-1 flex justify-between text-[11.5px] font-medium text-calm">
+                        <span>Mastered</span>
+                        <span>{now.topics.filter((t) => t.standing === 'strong').length}/{now.topics.length}</span>
                       </div>
                       <SegmentedBar
                         value={now.topics.filter((t) => t.standing === 'strong').length}
@@ -49,33 +70,69 @@ export default function Course() {
                     </div>
                   )}
                 </div>
-                <BannerArt kind="course" className="hidden h-[68px] w-[96px] shrink-0 sm:block" />
+                <BannerArt kind="course" className="hidden h-[66px] w-[92px] shrink-0 sm:block" />
               </div>
 
               <div className="p-4 sm:p-6">
-                {now.topics.length ? (
-                  <Topics topics={now.topics} />
+                {now.topics.length || now.customTopics?.length ? (
+                  <>
+                    {now.topics.length > 0 && <Topics topics={now.topics} />}
+                    {now.customTopics && now.customTopics.length > 0 && <CustomTopicChips list={now.customTopics} className={now.topics.length ? 'mt-3' : ''} />}
+                  </>
                 ) : (
-                  <p className="max-w-[60ch] text-[14px] leading-[1.55] text-calm">{now.week === 12 ? 'No new topics. Interviews this week go back to what you find hardest.' : 'No new topics. Full mocks, as close to the day as we can make them.'}</p>
+                  <p className="text-[13.5px] text-calm">Revision & full mock week.</p>
                 )}
               </div>
             </div>
           )}
 
-          {/* Written test banner card */}
-          <Link to="/test" className="group mt-5 flex items-center gap-4 rounded-[16px] border border-[rgb(var(--edge-cyan))] bg-[rgb(var(--tint-cyan))]/45 p-4 shadow-[var(--lift)] transition-all hover:border-[rgb(var(--hue-cyan))] sm:p-5">
-            <IconTile icon={FilePenLine} tone="cyan" size="lg" className="!bg-surface" />
+          {/* Library: Ebooks, PDFs, Question Banks & Notes from the Institute */}
+          {resources.length > 0 && (
+            <Section
+              id="library"
+              title="Library & Resources"
+              action={
+                <div className="flex flex-wrap gap-1.5">
+                  {(['all', 'pdf', 'ebook', 'question_bank', 'notes', 'link'] as const).map((k) => {
+                    const count = k === 'all' ? resources.length : resources.filter((r) => r.kind === k).length;
+                    if (k !== 'all' && count === 0) return null;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setFilter(k)}
+                        className={cn(
+                          'tnum rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors',
+                          filter === k ? 'border-accent bg-accent text-accent-on' : 'border-border bg-surface text-calm hover:border-border-strong hover:text-white',
+                        )}
+                      >
+                        {k === 'all' ? 'All' : KIND_META[k].label} · {count}
+                      </button>
+                    );
+                  })}
+                </div>
+              }
+            >
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {shownResources.map((r) => <ResourceCard key={r.id} r={r} />)}
+              </div>
+            </Section>
+          )}
+
+          {/* Compact Written test link banner */}
+          <Link to="/test" className="group mt-6 flex items-center gap-3.5 rounded-[15px] border border-[rgb(var(--edge-cyan))] bg-[rgb(var(--tint-cyan))]/40 p-4 shadow-[var(--lift)] transition-all hover:border-[rgb(var(--hue-cyan))]">
+            <IconTile icon={FilePenLine} tone="cyan" size="md" className="!bg-surface" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-white">The written test has a plan of its own</span>
-              <span className="mt-0.5 block text-[13.5px] text-calm">Thirteen weeks of physics, maths, chemistry, English, general knowledge and aptitude.</span>
+              <span className="block text-[14.5px] font-semibold text-white">IMU-CET & Teacher Written Tests</span>
+              <span className="block text-[12.5px] text-calm">Papers, subject drills & live tests</span>
             </span>
-            <ArrowRight size={18} className="shrink-0 text-[rgb(var(--hue-cyan))] transition-transform group-hover:translate-x-0.5" aria-hidden />
+            <ArrowRight size={17} className="shrink-0 text-[rgb(var(--hue-cyan))] transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
 
-          <Section title={now ? 'All weeks' : 'The weeks'}>
+          <Section title={now ? 'All weeks' : 'Curriculum'}>
             <div className="space-y-2.5">
-              {d!.weeks.map((w) => <WeekRow key={w.week} week={w} state={!d!.week ? 'ahead' : w.week < d!.week ? 'past' : w.week === d!.week ? 'now' : 'ahead'} />)}
-              {d!.extra.length > 0 && <WeekRow week={{ week: 0, title: 'More topics for your course', benchmark: false, topics: d!.extra }} state="ahead" />}
+              {d!.weeks.map((w) => <WeekRow key={w.week} week={w} resources={resources.filter((r) => r.week === w.week)} state={!d!.week ? 'ahead' : w.week < d!.week ? 'past' : w.week === d!.week ? 'now' : 'ahead'} />)}
+              {d!.extra.length > 0 && <WeekRow week={{ week: 0, title: 'Extra topics', benchmark: false, topics: d!.extra }} resources={[]} state="ahead" />}
             </div>
           </Section>
         </>
@@ -84,7 +141,55 @@ export default function Course() {
   );
 }
 
-function WeekRow({ week: w, state }: { week: Week; state: 'past' | 'now' | 'ahead' }) {
+function ResourceCard({ r }: { r: ResourceItem }) {
+  const m = KIND_META[r.kind];
+  const href = r.hasFile ? `/api/v1/resources/${r.id}/file` : r.url || '#';
+  return (
+    <div className="flex flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+      <div className="flex items-start justify-between gap-2">
+        <IconTile icon={m.icon} tone={m.tone} size="sm" />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Pill tone={m.tone}>{m.label}</Pill>
+          {r.week && <Pill tone="slate" className="tnum">W{r.week}</Pill>}
+        </div>
+      </div>
+      <h3 className="mt-3 text-[14.5px] font-semibold leading-snug text-white">{r.title}</h3>
+      {r.description && <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.45] text-calm">{r.description}</p>}
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+        <span className="tnum truncate text-[11.5px] text-calm-faint">
+          {r.hasFile ? formatSize(r.fileSize) || r.fileName : r.author}
+        </span>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-primary px-2.5 py-1 text-[12.5px] font-semibold text-white transition-colors hover:bg-white/10"
+        >
+          {r.hasFile ? <Download size={13} aria-hidden /> : <ExternalLink size={13} aria-hidden />}
+          {r.hasFile ? 'Open' : 'Visit'}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function CustomTopicChips({ list, className }: { list: Array<{ id: string; name: string; round: 'technical' | 'core' | 'hr' }>; className?: string }) {
+  return (
+    <div className={cn('flex flex-wrap gap-2', className)}>
+      {list.map((t) => {
+        const meta = ROUND_META[t.round];
+        return (
+          <span key={t.id} className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[13.5px] font-medium text-white">
+            <IconTile icon={meta.icon} tone={meta.tone} size="sm" className="!h-6 !w-6 !rounded-md" />
+            {t.name}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function WeekRow({ week: w, resources, state }: { week: Week; resources: ResourceItem[]; state: 'past' | 'now' | 'ahead' }) {
   const strong = w.topics.filter((t) => t.standing === 'strong').length;
   return (
     <details className={cn('group overflow-hidden rounded-[14px] border bg-surface shadow-[var(--lift)]', state === 'now' ? 'border-[rgb(var(--edge-blue))]' : 'border-border')}>
@@ -104,11 +209,12 @@ function WeekRow({ week: w, state }: { week: Week; state: 'past' | 'now' | 'ahea
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className={cn('text-[15px] font-semibold', state === 'ahead' ? 'text-white/85' : 'text-white')}>{w.title}</span>
-            {state === 'now' && <Pill tone="blue">This week</Pill>}
-            {w.benchmark && <Pill tone="violet">Progress test</Pill>}
+            {state === 'now' && <Pill tone="blue">Now</Pill>}
+            {w.benchmark && <Pill tone="violet">Benchmark</Pill>}
+            {resources.length > 0 && <Pill tone="cyan" icon={Library} className="tnum">{resources.length}</Pill>}
           </span>
-          <span className="tnum mt-0.5 block text-[12.5px] text-calm">
-            {w.topics.length > 0 ? `${strong} of ${w.topics.length} topics strong` : 'No new topics'}
+          <span className="tnum mt-0.5 block text-[12px] text-calm">
+            {w.topics.length > 0 ? `${strong}/${w.topics.length} mastered` : w.customTopics?.length ? `${w.customTopics.length} custom topics` : 'Revision & mock'}
           </span>
         </span>
         {w.topics.length > 0 && (
@@ -119,7 +225,14 @@ function WeekRow({ week: w, state }: { week: Week; state: 'past' | 'now' | 'ahea
         <ChevronDown size={16} className="shrink-0 text-calm transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="border-t border-border bg-primary/30 p-3.5 sm:p-4">
-        {w.topics.length ? <Topics topics={w.topics} /> : <p className="text-[13.5px] text-calm">Interviews go back to the topics you find hardest.</p>}
+        {w.summary && <p className="mb-3 whitespace-pre-line text-[13.5px] leading-[1.5] text-calm">{w.summary}</p>}
+        {w.topics.length ? <Topics topics={w.topics} /> : !w.customTopics?.length ? <p className="text-[13px] text-calm">Revision on weakest topics.</p> : null}
+        {w.customTopics && w.customTopics.length > 0 && <CustomTopicChips list={w.customTopics} className={w.topics.length ? 'mt-3' : ''} />}
+        {resources.length > 0 && (
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {resources.map((r) => <ResourceCard key={r.id} r={r} />)}
+          </div>
+        )}
       </div>
     </details>
   );

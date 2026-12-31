@@ -1,4 +1,3 @@
-import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +20,7 @@ describe('the door', () => {
     expect((await s.get('/healthz')).body).toEqual({ ok: true });
     expect((await s.get('/readyz')).body).toEqual({ ok: true });
     expect((await s.get('/me')).body.me).toBeNull();
-    for (const p of ['/learn', '/practice', '/interviews', '/teach/overview', '/admin/overview', '/devices']) {
+    for (const p of ['/learn', '/practice', '/interviews', '/teach/overview', '/admin/overview']) {
       const r = await s.get(p);
       expect([p, r.status, r.body.error.code]).toEqual([p, 401, 'unauthorized']);
     }
@@ -107,19 +106,20 @@ describe('the door', () => {
 });
 
 describe('accounts', () => {
-  it('lets a person sign in by phone or email, list and end sessions, and change the password', async () => {
+  it('lets a person sign in by phone or email, keeps only the newest session, and changes the password', async () => {
     const { students } = await makeInstitute(w, boss, { name: 'Signing Academy' });
     const { person, phone } = students[0]!;
     const second = w.person();
     expect((await second.signIn(`+91 ${phone.slice(0, 5)} ${phone.slice(5)}`)).body).toEqual({ next: 'home' });
+    // Signing in on a second device signs out the first one immediately.
+    expect((await person.get('/learn')).status).toBe(401);
     const list = (await second.get('/auth/sessions')).body.sessions;
-    expect(list).toHaveLength(2);
+    expect(list).toHaveLength(1);
     expect(list.filter((x: { current: boolean }) => x.current)).toHaveLength(1);
     expect(list[0].what).toBe('Chrome on Android');
     expect((await second.post('/auth/password', { current: 'wrong', password: 'another good phrase 9' })).body.error.field).toBe('current');
     expect((await second.post('/auth/password', { current: PASSWORD, password: '12345678' })).status).toBe(400);
-    expect((await second.post('/auth/password', { current: PASSWORD, password: 'another good phrase 9' })).body).toEqual({ signedOut: 1 });
-    expect((await person.get('/learn')).status).toBe(401);
+    expect((await second.post('/auth/password', { current: PASSWORD, password: 'another good phrase 9' })).body).toEqual({ signedOut: 0 });
     expect((await second.post('/auth/logout')).status).toBe(200);
     expect(second.cookie).toBe('');
   });
@@ -181,7 +181,7 @@ describe('joining', () => {
     expect(JSON.stringify((await owner.get('/teach/students')).body)).not.toContain(code);
     // Already in: a second institute's link does not move them.
     const me = (await p.get('/me')).body.me;
-    expect(me).toMatchObject({ role: 'student', course: 'dns', week: 2, consentStatus: 'needed', needsDevice: true });
+    expect(me).toMatchObject({ role: 'student', course: 'dns', week: 2, consentStatus: 'needed' });
   });
 
   it('puts class link sign-ups in a queue, matches the roster, and lets nobody practise before approval', async () => {
@@ -296,8 +296,6 @@ describe('joining', () => {
     expect((await p.post('/consent', { agreed: true, adult: true })).status).toBe(409);
     expect((await p.get('/practice')).body.error.code).toBe('consent_required');
     await owner.post(`/teach/students/${added[0].id}/confirm-guardian`);
-    expect((await p.get('/practice')).body.error.code).toBe('device_required');
-    await p.device();
     expect((await p.get('/practice')).status).toBe(200);
   });
 });
@@ -327,88 +325,47 @@ describe('the roster', () => {
     expect((await owner.patch(`/teach/students/${a!.id}`, { rollNo: 'r2' })).body.error.field).toBe('rollNo');
     expect((await owner.patch(`/teach/students/${a!.id}`, { phone: b!.phone })).status).toBe(409);
     expect((await owner.patch(`/teach/students/${a!.id}`, { name: 'Asha', phone: '9500000001', notes: 'Shy at first.' })).status).toBe(200);
-    expect((await w.person().signIn('9500000001')).status).toBe(200);
+    const signed = w.person();
+    expect((await signed.signIn('9500000001')).status).toBe(200);
     await owner.post(`/teach/students/${a!.id}/pause`);
-    expect((await a!.person.get('/practice')).body.error.code).toBe('no_access');
-    expect((await a!.person.get('/interviews')).status).toBe(200);
+    expect((await signed.get('/practice')).body.error.code).toBe('no_access');
+    expect((await signed.get('/interviews')).status).toBe(200);
     await owner.post(`/teach/students/${a!.id}/resume`);
-    expect((await a!.person.get('/practice')).status).toBe(200);
+    expect((await signed.get('/practice')).status).toBe(200);
     await owner.post(`/teach/students/${a!.id}/leave`);
-    expect((await a!.person.get('/practice')).status).toBe(403);
+    expect((await signed.get('/practice')).status).toBe(403);
     await owner.post(`/teach/students/${a!.id}/restore`);
-    expect((await a!.person.get('/practice')).status).toBe(200);
+    expect((await signed.get('/practice')).status).toBe(200);
     const d = (await owner.get(`/teach/students/${a!.id}`)).body;
     expect(d.student).toMatchObject({ name: 'Asha', notes: 'Shy at first.', batchId });
-    expect(d.timeline.map((e: { action: string }) => e.action)).toEqual(expect.arrayContaining(['member.pause', 'member.resume', 'member.leave', 'member.restore', 'member.edited', 'device.registered']));
+    expect(d.timeline.map((e: { action: string }) => e.action)).toEqual(expect.arrayContaining(['member.pause', 'member.resume', 'member.leave', 'member.restore', 'member.edited']));
     expect(JSON.stringify(d.timeline)).not.toContain('Shy');
   });
 });
 
-describe('devices', () => {
-  it('registers the first, holds the second, refuses forged and replayed proof, and moves on approval', async () => {
+describe('single active session', () => {
+  it('lets anyone sign in on another device without teacher approval and immediately signs out the previous device', async () => {
     const { owner, students } = await makeInstitute(w, boss, { name: 'Device Academy' });
-    const { person, id, phone } = students[0]!;
-    const other = w.person();
-    await other.signIn(phone);
-    // Signed in, but this browser is not the registered one.
-    expect((await other.get('/practice')).body.error.code).toBe('device_required');
-    expect((await other.device()).body).toEqual({ status: 'pending' });
-    // The page is told the reason, so it can explain it.
-    expect((await other.get('/me')).body.me.block.code).toBe('device_required');
-    expect((await other.get('/practice')).body.error.code).toBe('device_required');
+    const { person: first, phone } = students[0]!;
+    expect((await first.get('/practice')).status).toBe(200);
 
-    // A copied public key without its private key.
-    const { challenge } = (await other.post('/devices/challenge')).body;
-    const thief = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-    const { kty, crv, x, y } = person.key.publicKey.export({ format: 'jwk' });
-    const publicKey = { kty, crv, x, y };
-    const forged = sign('sha256', Buffer.from(challenge), { key: thief.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
-    expect((await other.post('/devices/connect', { challenge, signature: forged, publicKey })).status).toBe(403);
-    // Even the right signature cannot reuse a spent challenge.
-    const right = sign('sha256', Buffer.from(challenge), { key: person.key.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
-    expect((await other.post('/devices/connect', { challenge, signature: right, publicKey })).status).toBe(403);
+    // Signing in on a second device works right away with no teacher approval.
+    const second = w.person();
+    expect((await second.signIn(phone)).body).toEqual({ next: 'home' });
+    expect((await second.get('/me')).body.me.block).toBeNull();
+    expect((await second.get('/practice')).status).toBe(200);
+    expect((await owner.get('/teach/overview')).body.attention).toEqual([]);
 
-    const d = (await owner.get(`/teach/students/${id}`)).body.devices as Array<{ id: string; status: string }>;
-    expect(d.map((v) => v.status).sort()).toEqual(['active', 'pending']);
-    expect((await owner.get('/teach/overview')).body.attention[0].reason).toBe('device');
-    await owner.post(`/teach/students/${id}/devices/${d.find((v) => v.status === 'pending')!.id}/approve`);
-    expect((await person.get('/practice')).body.error.code).toBe('device_required');
-    expect((await other.device()).body.status).toBe('active');
-    expect((await other.get('/me')).body.me.block).toBeNull();
-    expect((await other.get('/practice')).status).toBe(200);
-  });
+    // The previous device is signed out immediately.
+    expect((await first.get('/me')).body.me).toBeNull();
+    expect((await first.get('/practice')).status).toBe(401);
+    expect((await second.get('/auth/sessions')).body.sessions).toHaveLength(1);
 
-  it('knows the same phone again after its browser threw the key away, but never takes over one in use', async () => {
-    const { owner, students } = await makeInstitute(w, boss, { name: 'Safari Academy' });
-    const { person, id, phone } = students[0]!;
-    const newKey = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });
-    const listed = async () => ((await owner.get(`/teach/students/${id}`)).body.devices as Array<{ id: string; status: string }>).map((d) => [d.id, d.status]);
-    const idle = (days: number) => w.db.run(sql`update devices set last_seen_at = now() - make_interval(days => ${days}) where status = 'active' and user_id = (select user_id from members where id = ${id})`);
-    const before = await listed();
-
-    // Yesterday it still had its key, so this looks like a copied cookie.
-    await idle(1);
-    const copied = w.person();
-    copied.known = person.known;
-    await copied.signIn(phone);
-    expect((await copied.device()).body).toEqual({ status: 'pending' });
-    // Asking again with yet another key does not fill the teacher's list.
-    expect((await copied.device(newKey())).body).toEqual({ status: 'pending' });
-    expect(await listed()).toHaveLength(2);
-    await owner.post(`/teach/students/${id}/devices/${(await listed()).find((d) => d[1] === 'pending')![0]}/remove`);
-
-    // After a week away the key is gone and the cookie is not.
-    await idle(8);
-    const stranger = w.person();
-    await stranger.signIn(phone);
-    expect((await stranger.device()).body).toEqual({ status: 'pending' });
-    person.key = newKey();
-    expect((await person.device()).body.status).toBe('active');
-    expect((await person.get('/practice')).status).toBe(200);
-    expect((await listed()).filter((d) => d[1] === 'active')).toEqual(before);
-    expect((await owner.get(`/teach/students/${id}`)).body.timeline.map((e: { action: string }) => e.action)).toContain('device.renewed');
-    // Just used, so it cannot be moved on with the cookie either.
-    expect((await person.device(newKey())).body).toEqual({ status: 'pending' });
+    // Switching back to the first device (or a third) works without getting stuck.
+    expect((await first.signIn(phone)).body).toEqual({ next: 'home' });
+    expect((await first.get('/practice')).status).toBe(200);
+    expect((await second.get('/me')).body.me).toBeNull();
+    expect((await second.get('/practice')).status).toBe(401);
   });
 });
 
@@ -487,10 +444,9 @@ describe('institutes apart', () => {
     const assignment = (await a.owner.post('/teach/assignments', { type: 'practice', dueOn: day(3), batchId: a.batchId })).body.assignment.id;
     const note = (await a.owner.post('/teach/announcements', { title: 'Hello', body: '', batchId: null })).body.id;
     const staffId = (await a.owner.get('/teach/staff')).body.staff[0].id;
-    const device = (await a.owner.get(`/teach/students/${sid}`)).body.devices[0].id;
     const tries: Array<[string, string, unknown?]> = [
       ['GET', `/teach/students/${sid}`], ['PATCH', `/teach/students/${sid}`, { name: 'Hacked' }], ['POST', `/teach/students/${sid}/pause`], ['POST', `/teach/students/${sid}/reset-password`],
-      ['POST', `/teach/students/${sid}/devices/${device}/remove`], ['GET', `/teach/batches/${a.batchId}`], ['PATCH', `/teach/batches/${a.batchId}`, { name: 'Hacked' }],
+      ['GET', `/teach/batches/${a.batchId}`], ['PATCH', `/teach/batches/${a.batchId}`, { name: 'Hacked' }],
       ['DELETE', `/teach/batches/${a.batchId}`], ['POST', `/teach/batches/${a.batchId}/link`, { action: 'open' }], ['PATCH', `/teach/staff/${staffId}`, { name: 'Hacked' }],
       ['POST', `/teach/staff/${staffId}/reset-password`], ['GET', `/teach/assignments/${assignment}`], ['DELETE', `/teach/assignments/${assignment}`], ['DELETE', `/teach/announcements/${note}`],
       ['POST', '/teach/assignments', { type: 'practice', dueOn: day(3), memberIds: [sid] }], ['POST', '/teach/announcements', { title: 'x', body: '', batchId: a.batchId }],

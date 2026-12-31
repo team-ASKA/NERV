@@ -15,6 +15,9 @@ export const ENGLISH: Record<string, readonly Written[]> = {
     [2, 'Choose the word closest in meaning to HAZARDOUS.', 'Dangerous', 'Foggy', 'Lucky', 'Difficult to see', 'Hazardous cargo needs special care.'],
     [2, 'Choose the word that is spelt correctly.', 'Lieutenant', 'Leutenant', 'Lieutenent', 'Liutenant', 'Lieu, then tenant.'],
     [2, 'Choose the word that is spelt correctly.', 'Accommodation', 'Accomodation', 'Acommodation', 'Accomodetion', 'Two c and two m.'],
+    [2, 'Choose the word closest in meaning to PRAGMATIC.', 'Practical', 'Dreamy', 'Careless', 'Hostile', 'A pragmatic decision focuses on what works in real life.'],
+    [2, 'Choose the word opposite in meaning to BENEVOLENT.', 'Cruel', 'Kind', 'Generous', 'Polite', 'Benevolent means kind and wishing others well.'],
+    [2, 'Choose the word that is spelt correctly.', 'Maintenance', 'Maintainance', 'Maintanance', 'Maintenence', 'Notice "ten" in the middle: main-ten-ance.'],
   ],
   oneword: [
     [1, 'One word for a person who studies the stars and planets', 'Astronomer', 'Astrologer', 'Astronaut', 'Geologist', 'An astrologer claims to read the future from them.'],
@@ -29,6 +32,9 @@ export const ENGLISH: Record<string, readonly Written[]> = {
     [2, 'The idiom "to call it a day" means', 'to stop working', 'to name a date', 'to wake up early', 'to celebrate', 'It means to finish for now.'],
     [3, 'The idiom "to show the white feather" means', 'to show fear', 'to make peace', 'to win', 'to be polite', 'It is an old sign of cowardice.'],
     [2, 'The idiom "to nip in the bud" means', 'to stop something at its beginning', 'to pick flowers', 'to be too early', 'to help something to grow', 'A bud that is cut never opens.'],
+    [2, 'One word for a person who draws maps and sea charts', 'Cartographer', 'Calligrapher', 'Choreographer', 'Biographer', 'Cartography is the art and science of making maps and charts.'],
+    [2, 'The idiom "to weather the storm" means', 'to survive a difficult period safely', 'to forecast bad rain', 'to cancel a voyage', 'to argue loudly', 'Just as a ship endures rough seas and comes through intact.'],
+    [2, 'The idiom "to burn the midnight oil" means', 'to work or study late into the night', 'to waste fuel on board', 'to start a small fire', 'to wake up at dawn', 'It comes from studying by an oil lamp after midnight.'],
   ],
   voice: [
     [1, 'Change to the passive: "The cadet cleans the deck."', 'The deck is cleaned by the cadet.', 'The deck was cleaned by the cadet.', 'The deck is being cleaned by the cadet.', 'The deck has been cleaned by the cadet.', 'Present simple: is + third form.'],
@@ -41,6 +47,8 @@ export const ENGLISH: Record<string, readonly Written[]> = {
     [2, 'Change to reported speech: He said, "I will come tomorrow."', 'He said that he would come the next day.', 'He said that he will come tomorrow.', 'He said that he would come tomorrow itself.', 'He said that I would come the next day.', 'will becomes would, tomorrow becomes the next day.'],
     [2, 'Change to reported speech: The officer said to them, "Do not smoke here."', 'The officer told them not to smoke there.', 'The officer told them to not smoke here.', 'The officer said them do not smoke there.', 'The officer asked them that they do not smoke here.', 'An order becomes "told … not to …", and here becomes there.'],
     [3, 'Change to the active: "By whom was this window broken?"', 'Who broke this window?', 'Who has broken this window?', 'Who breaks this window?', 'Whom broke this window?', '"was broken" is past simple, so "broke".'],
+    [2, 'Change to the passive: "The officer must inspect the lifeboats."', 'The lifeboats must be inspected by the officer.', 'The lifeboats must inspected by the officer.', 'The lifeboats are being inspected by the officer.', 'The lifeboats were inspected by the officer.', 'With a modal verb, the passive form is modal + be + third form.'],
+    [2, 'Change to reported speech: The teacher said, "Water boils at 100 degrees Celsius."', 'The teacher said that water boils at 100 degrees Celsius.', 'The teacher said that water boiled at 100 degrees Celsius.', 'The teacher said that water had boiled at 100 degrees Celsius.', 'The teacher told that water boils at 100 degrees Celsius.', 'A universal scientific truth keeps the present simple tense in reported speech.'],
   ],
   grammar: [
     [1, 'Choose the correct sentence.', 'One of the boys is absent.', 'One of the boys are absent.', 'One of the boy is absent.', 'One of the boys were absent.', 'The subject is "one".'],
@@ -55,6 +63,9 @@ export const ENGLISH: Record<string, readonly Written[]> = {
     [2, 'It is time we ___ home.', 'went', 'go', 'will go', 'have gone', 'After "it is time we", the past form is used.'],
     [1, 'The plural of "crew member" is', 'crew members', 'crews member', 'crews members', 'crew’s member', 'The last word takes the s.'],
     [2, 'Choose the correct tag: "You have finished the work, ___?"', 'haven’t you', 'have you', 'didn’t you', 'aren’t you', 'A positive sentence has a negative tag with the same helping verb.'],
+    [2, 'Hardly had the vessel berthed ___ the cranes began unloading.', 'when', 'than', 'then', 'that', 'Hardly and scarcely pair with "when", whereas no sooner pairs with "than".'],
+    [2, 'Find the part with the mistake: "The new cabin / has very / nice furnitures / for two cadets."', 'nice furnitures', 'The new cabin', 'has very', 'for two cadets', 'Furniture is an uncountable noun and has no plural form "furnitures".'],
+    [2, 'Choose the correct sentence.', 'Unless you study daily, you will not clear the exam.', 'Unless you do not study daily, you will not clear the exam.', 'Unless you will study daily, you will not clear the exam.', 'Unless you studied daily, you will not clear the exam.', 'Unless already means "if not", so do not add "not" in the same clause.'],
   ],
   prepositions: [
     [1, 'She is good ___ mathematics.', 'at', 'in', 'on', 'for', 'Good at, bad at, quick at.'],
@@ -68,6 +79,8 @@ export const ENGLISH: Record<string, readonly Written[]> = {
     [2, 'He has been ill ___ Monday.', 'since', 'for', 'from', 'by', 'Since a point in time, for a length of time.'],
     [2, 'The meeting was put ___ until Friday because the manager was away.', 'off', 'on', 'out', 'up', 'To put off means to do it later.'],
     [2, 'She is afraid ___ heights.', 'of', 'from', 'with', 'by', 'Afraid of, ashamed of, proud of.'],
+    [2, 'Crew members must abstain ___ alcohol before going on watch.', 'from', 'of', 'with', 'off', 'The verb abstain always takes the preposition "from".'],
+    [1, 'I prefer tea ___ coffee during a night watch.', 'to', 'than', 'over', 'from', 'Prefer takes "to", not "than".'],
   ],
   sentences: [
     [2, 'Put in order: P. He took a taxi. Q. Ravi woke up late. R. So he reached the station in time. S. The bus had already left.', 'Q S P R', 'Q P S R', 'P Q S R', 'S Q R P', 'First the cause, then the missed bus, then the taxi, then the result.'],
@@ -80,5 +93,7 @@ export const ENGLISH: Record<string, readonly Written[]> = {
     [2, 'Choose the best word: "The report was short ___ complete."', 'but', 'so', 'because', 'or', 'Short and complete stand against each other a little.'],
     [2, 'Read: "The cook ordered 40 loaves for four days. On the first two days the crew ate 12 a day." How many were left for each of the other days?', '8', '10', '16', '28', '40 − 24 = 16 for two days.'],
     [2, 'Choose the best word: "Work hard, ___ you will not pass."', 'otherwise', 'therefore', 'however', 'although', 'It tells what happens if you do not.'],
+    [2, 'Put in order: P. A harbour pilot came aboard by boat. Q. The ship slowed down near the breakwater. R. Finally, tugs pushed her gently to the berth. S. He guided the captain through the narrow channel.', 'Q P S R', 'P Q S R', 'Q S P R', 'S Q P R', 'Slowing down comes first, then the pilot boards, guides the ship, and tugs berth her.'],
+    [2, 'Read: "Container ships spend less than a day at many terminals because gantry cranes work round the clock." Why are port stays short for container ships?', 'Cranes load and unload containers continuously', 'Container ships carry very little cargo', 'Ports forbid ships from staying overnight', 'The crew refuses to go ashore', 'The passage directly links short stays to gantry cranes working round the clock.'],
   ],
 };

@@ -1,4 +1,4 @@
-/** The student's first page: KPI snapshot, today's visual plan, teacher notes, and quick cards. */
+/** The student's first page: visual-first snapshot, compact mission grid, live tests, and quick visual cards. */
 import { Link } from 'react-router';
 import {
   AlertTriangle,
@@ -7,8 +7,11 @@ import {
   BrainCircuit,
   Building2,
   Check,
+  Clock,
   FilePenLine,
   FileText,
+  Flame,
+  Library,
   Megaphone,
   MessageSquare,
   Mic,
@@ -17,12 +20,12 @@ import {
   Sparkles,
   UserRound,
 } from 'lucide-react';
-import type { AssignmentForStudent, LearnHome } from '../../../shared/views';
+import type { AssignmentForStudent, LearnHome, StudentCustomTest } from '../../../shared/views';
 import { api } from '../../api/client';
 import { useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
-import { LinkButton, PageTitle, Score, Section, Stage, Stale, Wrong, ago, day, due, kindOf, lower, pending, plural, sentence, textLink } from '../../components/parts';
-import { IconTile, KpiCard, Pill, ROUND_META, SegmentedBar, StepTrack, VisualCard, type TrackStep } from '../../components/visual';
+import { LinkButton, Score, Section, Stage, Stale, Wrong, ago, day, due, kindOf, lower, pending, plural, sentence, textLink } from '../../components/parts';
+import { DayDots, IconTile, Pill, ROUND_META, RadialRing, SegmentedBar, SparkLine, TONE, VisualCard, type Tone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useSession } from '../../session/SessionContext';
@@ -38,9 +41,42 @@ export default function Home() {
   const week = data?.week;
   return (
     <Shell title="Home">
-      <PageTitle note={data && (week ? `Week ${week.number} of ${week.of}: ${lower(week.title)}.${data.streak > 1 ? ` You have practised ${data.streak} days in a row.` : ''}` : me?.batch && Date.parse(me.batch.startsOn) > Date.now() ? `Your course starts on ${day(me.batch.startsOn)}. You can practise until then.` : data.history.length ? 'Each interview is built from what you still need to work on.' : `Welcome${me?.institute ? ` to ${me.institute.name} on NERV` : ''}.`)}>
-        {first ? <>Hello, <span className="font-cursive text-[1.25em] font-semibold tracking-normal">{first}.</span></> : 'Hello.'}
-      </PageTitle>
+      <div className="settle flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-montserrat text-[30px] font-bold leading-[1.12] tracking-[-0.03em] text-white sm:text-[36px]">
+            {first ? <>Hello, <span className="font-cursive text-[1.22em] font-semibold tracking-normal">{first}.</span></> : 'Hello.'}
+          </h1>
+          {data && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {week ? (
+                <Link to="/course" className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[12.5px] font-medium text-white shadow-sm transition-colors hover:border-border-strong">
+                  <span className="tnum font-semibold text-[rgb(var(--hue-blue))]">W{week.number}/{week.of}</span>
+                  <span className="h-3 w-px bg-border" aria-hidden />
+                  <span className="max-w-[260px] truncate text-calm sm:max-w-[360px]">{sentence(week.title)}</span>
+                </Link>
+              ) : me?.batch && Date.parse(me.batch.startsOn) > Date.now() ? (
+                <Pill tone="blue" icon={Clock}>Starts {day(me.batch.startsOn)}</Pill>
+              ) : null}
+              {data.streak > 0 && <Pill tone="amber" icon={Flame} className="tnum">{data.streak}d streak</Pill>}
+              {data.resourcesCount > 0 && (
+                <Link to="/course#library">
+                  <Pill tone="cyan" icon={Library} className="tnum hover:brightness-110">{plural(data.resourcesCount, 'resource')}</Pill>
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+        {data && week && (
+          <div className="hidden w-36 sm:block">
+            <div className="tnum mb-1 flex justify-between text-[11px] font-medium text-calm">
+              <span>Course</span>
+              <span>{Math.round((week.number / Math.max(1, week.of)) * 100)}%</span>
+            </div>
+            <SegmentedBar value={week.number} max={week.of} segments={Math.min(13, week.of)} tone="blue" label="Course progress" />
+          </div>
+        )}
+      </div>
+
       {pending(home) ?? <Content data={data!} home={home} />}
       <Stale problem={data ? home.problem : null} />
     </Shell>
@@ -66,45 +102,73 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
 
   return (
     <>
-      {/* At-a-glance KPI cards once the student has begun */}
+      {/* Visual KPI strip: radial gauges, sparkline, allowance dots, habit squares */}
       {data.history.length > 0 && (
         <div className="settle mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <KpiCard
-            label="Recent average"
-            value={recentAvg === null ? '—' : `${recentAvg}%`}
-            badge="Last 5"
-            tone="blue"
-            spark={scored.length > 0 ? { kind: 'line', values: scored.slice(-10) } : undefined}
-            progress={recentAvg !== null ? { value: recentAvg, max: 100, caption: `${recentAvg}% of 100` } : undefined}
-          />
-          <KpiCard
-            label="Interviews"
-            value={data.history.length}
-            badge="Today"
-            tone="violet"
-            note={`${data.allowance.today} of ${data.allowance.perDay} used today`}
-            progress={{ value: data.allowance.today, max: Math.max(1, data.allowance.perDay), caption: data.allowance.limit !== null ? `${data.allowance.total} of ${data.allowance.limit} in course` : 'Daily allowance' }}
-          />
-          <KpiCard
-            label="Topics strong"
-            value={`${totalStrong}/${data.topics.length}`}
-            badge="Mastery"
-            tone="emerald"
-            note={data.mistakes > 0 ? `${plural(data.mistakes, 'mistake')} to revisit` : 'No open mistakes'}
-            progress={{ value: totalStrong, max: Math.max(1, data.topics.length), caption: `${Math.round((totalStrong / Math.max(1, data.topics.length)) * 100)}% strong` }}
-          />
-          <KpiCard
-            label="Streak"
-            value={`${data.streak}d`}
-            badge="Habit"
-            tone="amber"
-            note={data.streak > 0 ? 'Keep the chain going' : 'Practise today to start'}
-            progress={{ value: Math.min(7, data.streak), max: 7, caption: `${Math.min(7, data.streak)} of 7 days this week` }}
-          />
+          <div className="flex flex-col justify-between rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium text-calm">Average</span>
+              <RadialRing value={recentAvg ?? 0} max={100} size={46} stroke={5} tone="blue" center={recentAvg === null ? '—' : `${recentAvg}%`} label="Recent average" />
+            </div>
+            <div className="mt-3">
+              <SparkLine values={scored.slice(-10)} tone="blue" className="h-6" />
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium text-calm">Interviews</span>
+              <IconTile icon={Mic} tone="violet" size="sm" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="tnum font-montserrat text-[28px] font-bold leading-none text-white">{data.history.length}</span>
+              <span className="tnum text-[12px] text-calm">{data.allowance.today}/{data.allowance.perDay} today</span>
+            </div>
+            <div className="mt-3">
+              <SegmentedBar value={data.allowance.today} max={Math.max(1, data.allowance.perDay)} segments={Math.min(8, Math.max(2, data.allowance.perDay))} tone="violet" label="Today's interviews" />
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium text-calm">Mastery</span>
+              <RadialRing value={totalStrong} max={Math.max(1, data.topics.length)} size={46} stroke={5} tone="emerald" center={`${Math.round((totalStrong / Math.max(1, data.topics.length)) * 100)}%`} label="Topics mastered" />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-1">
+              <span className="tnum text-[13px] font-semibold text-white">{totalStrong}/{data.topics.length}</span>
+              {data.mistakes > 0 && (
+                <Link to="/practice?mode=mistakes" className="tnum inline-flex items-center gap-1 rounded-full bg-[rgb(var(--tint-rose))] px-2 py-0.5 text-[11px] font-semibold text-[rgb(var(--hue-rose))]">
+                  {data.mistakes} to fix
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium text-calm">Streak</span>
+              <IconTile icon={Flame} tone="amber" size="sm" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="tnum font-montserrat text-[28px] font-bold leading-none text-white">{data.streak}d</span>
+            </div>
+            <div className="mt-3">
+              <DayDots count={Math.min(7, data.streak)} total={7} tone="amber" label="7-day streak" />
+            </div>
+          </div>
         </div>
       )}
 
       {data.history.length || data.active ? <Today data={data} /> : <First data={data} />}
+
+      {/* Live tests conducted by teachers */}
+      {data.liveTests.length > 0 && (
+        <Section title="Live tests" action={<Link to="/test" className={textLink}>All tests</Link>}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {data.liveTests.map((t) => <LiveTestCard key={t.id} test={t} />)}
+          </div>
+        </Section>
+      )}
 
       {(tasks.length > 0 || data.comments.length > 0 || news.length > 0) && (
         <Section title="From your teacher">
@@ -114,18 +178,18 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
                 <IconTile icon={Megaphone} tone="amber" size="sm" className="!bg-surface" />
                 <div className="min-w-0 flex-1">
                   <h3 className="text-[15px] font-semibold text-white">{a.title}</h3>
-                  {a.body && <p className="mt-1 max-w-[62ch] whitespace-pre-line text-[14px] leading-[1.55] text-calm">{a.body}</p>}
+                  {a.body && <p className="mt-1 max-w-[62ch] whitespace-pre-line text-[13.5px] leading-[1.5] text-calm">{a.body}</p>}
                   <p className="mt-2 flex flex-wrap items-center gap-x-3 text-[12px] text-calm">{a.author} · {ago(a.at).toLowerCase()}<button type="button" onClick={() => seen(a.id)} aria-label={`Got it: ${a.title}`} className={cn(textLink, '!text-[12px]')}>Got it</button></p>
                 </div>
               </li>
             ))}
             {data.comments.map((c) => (
               <li key={c.interviewId + c.at}>
-                <Link to={`/reports/${c.interviewId}`} className="flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+                <Link to={`/reports/${c.interviewId}`} className="flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-3.5 shadow-[var(--lift)] transition-colors hover:border-border-strong">
                   <IconTile icon={MessageSquare} tone="violet" size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold text-white">{c.author} wrote about your interview</span>
-                    <span className="block text-[13px] text-calm">{ago(c.at)}</span>
+                    <span className="block text-[14.5px] font-semibold text-white">{c.author} left feedback</span>
+                    <span className="block text-[12px] text-calm">{ago(c.at)}</span>
                   </span>
                   <ArrowRight size={16} className="shrink-0 text-calm" aria-hidden />
                 </Link>
@@ -136,18 +200,18 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
         </Section>
       )}
 
-      {/* Visual card grid: Worth another look */}
+      {/* Visual card grid: Focus */}
       {(data.history.length > 0 || data.mistakes > 0 || weak.length > 0) && (
-        <Section title="Worth another look">
+        <Section title="Focus">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Link to="/training" className="block focus-visible:outline-none">
               <VisualCard
                 tone="violet"
                 art="training"
-                badge="Knowledge map"
+                badge="AI Coach"
                 badgeIcon={BrainCircuit}
                 title="Training ground"
-                detail="See what you know across every topic, with an AI coach to close gaps."
+                detail="Knowledge map & gap drills"
               />
             </Link>
             {data.mistakes > 0 && (
@@ -155,10 +219,10 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
                 <VisualCard
                   tone="rose"
                   art="mistakes"
-                  badge={plural(data.mistakes, 'question')}
+                  badge={`${data.mistakes} open`}
                   badgeIcon={AlertTriangle}
-                  title="Go over your mistakes"
-                  detail="Retry questions where you scored 2 or less and lock in stronger answers."
+                  title="Fix mistakes"
+                  detail="Retry low-scored answers"
                 />
               </Link>
             )}
@@ -169,11 +233,10 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
                   <div className="flex h-full flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
                     <div className="flex items-start justify-between gap-2">
                       <IconTile icon={t.safety ? ShieldAlert : meta.icon} tone={t.safety ? 'rose' : meta.tone} size="sm" />
-                      <Pill tone={t.safety ? 'rose' : 'amber'}>{t.safety ? 'Safety' : t.standing === 'weak' ? 'Needs work' : 'Due'}</Pill>
+                      <Pill tone={t.safety ? 'rose' : 'amber'}>{t.safety ? 'Safety' : t.standing === 'weak' ? 'Weak' : 'Due'}</Pill>
                     </div>
                     <h3 className="mt-3 text-[15px] font-semibold leading-snug text-white">{sentence(t.name)}</h3>
-                    <p className="mt-1 text-[13px] text-calm">{t.standing === 'weak' ? (t.safety ? 'Needs work, and it is about safety' : 'Needs work') : 'Due for revision'}</p>
-                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-semibold text-white">Practise <ArrowRight size={14} aria-hidden /></span>
+                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[12.5px] font-semibold text-white">Practise <ArrowRight size={13} aria-hidden /></span>
                   </div>
                 </Link>
               );
@@ -182,17 +245,17 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
         </Section>
       )}
 
-      {/* Visual card grid: Your course */}
-      <Section title="Your course">
+      {/* Visual card grid: Explore */}
+      <Section title="Explore">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Link to="/course" className="block focus-visible:outline-none">
             <VisualCard
               tone="blue"
               art="course"
-              badge={data.week ? `Week ${data.week.number}` : '13 weeks'}
+              badge={data.week ? `W${data.week.number}` : '13 weeks'}
               badgeIcon={BookOpen}
-              title={data.week ? sentence(data.week.title) : 'The thirteen weeks'}
-              detail={data.week && theme.length ? `${strong} of ${plural(theme.length, 'topic')} strong. Every lesson is here.` : 'A structured lesson for every topic.'}
+              title={data.week ? sentence(data.week.title) : 'Course & Library'}
+              detail={data.resourcesCount > 0 ? `${data.resourcesCount} PDFs & resources` : 'Lessons & curriculum'}
               footer={theme.length > 0 ? <SegmentedBar value={strong} max={theme.length} segments={Math.min(8, theme.length)} tone="blue" label="This week's mastery" /> : undefined}
             />
           </Link>
@@ -203,7 +266,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
               badge="Panels"
               badgeIcon={Building2}
               title="Company rooms"
-              detail="How each shipping company chooses, and a panel interview in its style."
+              detail="Sponsorship panel mocks"
             />
           </Link>
           {data.history.length > 0 && !data.formFilled ? (
@@ -211,10 +274,10 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
               <VisualCard
                 tone="emerald"
                 art="form"
-                badge="3 minutes"
+                badge="3 min"
                 badgeIcon={UserRound}
-                title="Fill in your form"
-                detail="The panel reads your marks, hobbies and family and asks about you."
+                title="Candidate form"
+                detail="Marks, hobbies & background"
               />
             </Link>
           ) : (
@@ -224,8 +287,8 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
                 art="written"
                 badge="IMU-CET"
                 badgeIcon={FilePenLine}
-                title="Written test"
-                detail="Physics, maths, chemistry, English, GK and aptitude against the clock."
+                title="Written tests"
+                detail="Papers, subjects & teacher tests"
               />
             </Link>
           )}
@@ -233,7 +296,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
       </Section>
 
       {last.length > 0 && (
-        <Section title="Your last reports" action={<Link to="/reports" className={textLink}>See all</Link>}>
+        <Section title="Recent reports" action={<Link to="/reports" className={textLink}>See all</Link>}>
           <ul className="space-y-2">
             {last.map((h) => (
               <li key={h.id}>
@@ -241,7 +304,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
                   <IconTile icon={FileText} tone={h.benchmark ? 'violet' : 'blue'} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] font-semibold text-white">{day(h.date)}</span>
-                    {h.benchmark && <span className="block text-[12px] text-calm">Progress test</span>}
+                    {h.benchmark && <Pill tone="violet" className="mt-0.5">Benchmark</Pill>}
                   </span>
                   {h.percent !== null && (
                     <div className="hidden w-24 sm:block">
@@ -259,99 +322,134 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
   );
 }
 
-/** Why no interview can be started now, or null. */
-function spentOf({ allowance: a }: LearnHome): string | null {
-  return a.limit !== null && a.total >= a.limit ? 'No interviews left' : a.today >= a.perDay ? 'Tomorrow' : null;
+function LiveTestCard({ test: t }: { test: StudentCustomTest }) {
+  const done = Boolean(t.attempt?.finishedAt);
+  const running = Boolean(t.attempt && !t.attempt.finishedAt);
+  return (
+    <Link
+      to={`/test/custom/${t.id}`}
+      className={cn(
+        'group flex items-center gap-3.5 rounded-[15px] border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong',
+        done ? 'border-border' : 'border-[rgb(var(--edge-emerald))]',
+      )}
+    >
+      {done && t.attempt?.percent !== null && t.attempt?.percent !== undefined ? (
+        <RadialRing value={t.attempt.percent} max={100} size={46} stroke={5} tone={t.attempt.percent >= 70 ? 'emerald' : t.attempt.percent >= 45 ? 'blue' : 'amber'} center={`${t.attempt.percent}%`} label={t.title} />
+      ) : (
+        <IconTile icon={FilePenLine} tone={running ? 'amber' : 'emerald'} size="lg" />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {done ? <Pill tone="slate" icon={Check}>Done</Pill> : running ? <Pill tone="amber" icon={Clock}>In progress</Pill> : <Pill tone="emerald">Live</Pill>}
+          <span className="tnum text-[12px] text-calm">{t.questionCount} Qs · {t.minutes}m</span>
+        </div>
+        <h3 className="mt-1.5 truncate text-[15px] font-semibold text-white">{t.title}</h3>
+      </div>
+      <ArrowRight size={17} className="shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+    </Link>
+  );
 }
 
-interface Step {
+/** Why no interview can be started now, or null. */
+function spentOf({ allowance: a }: LearnHome): string | null {
+  return a.limit !== null && a.total >= a.limit ? 'Course limit' : a.today >= a.perDay ? 'Done today' : null;
+}
+
+interface Mission {
   key: string;
-  short: string;
-  title: string;
-  detail: string;
+  label: string;
+  topic?: string;
+  chip: string;
+  tone: Tone;
   done: boolean;
-  /** What to press. A step may be done more than once. */
   to?: string;
   press?: () => void;
   verb: string;
   icon: typeof BookOpen;
 }
 
-/** Steps in the order to do them: Ref 2 horizontal track + icon-badged step rows. */
-function Steps({ steps, busy }: { steps: Step[]; busy: boolean }) {
-  const now = steps.findIndex((s) => !s.done);
-  const track: TrackStep[] = steps.map((s, i) => ({
-    key: s.key,
-    label: s.short,
-    sublabel: s.done ? 'Done' : i === now ? 'Up next' : 'Waiting',
-    state: s.done ? 'done' : i === now ? 'active' : 'todo',
-  }));
+/** Compact 2x2 visual mission tiles with clear color-coded state & minimal text. */
+function MissionGrid({ items, busy }: { items: Mission[]; busy: boolean }) {
+  const nextIdx = items.findIndex((s) => !s.done);
   return (
-    <>
-      <StepTrack steps={track} className="mt-5 hidden sm:grid" />
-      <ol className="mt-5 space-y-2.5">
-        {steps.map((s, i) => {
-          const isNow = i === now;
-          const look = { variant: isNow ? 'primary' : 'secondary', className: 'shrink-0', size: 'sm' } as const;
-          return (
-            <li
-              key={s.key}
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      {items.map((m, i) => {
+        const isNext = i === nextIdx;
+        return (
+          <div
+            key={m.key}
+            className={cn(
+              'flex items-center gap-3.5 rounded-[14px] border p-3.5 transition-all',
+              m.done
+                ? 'border-border bg-primary/40 opacity-85'
+                : isNext
+                  ? cn(TONE[m.tone].border, TONE[m.tone].soft, 'shadow-sm')
+                  : 'border-border bg-surface hover:border-border-strong',
+            )}
+          >
+            <span
               className={cn(
-                'flex items-center gap-3.5 rounded-[12px] border p-3.5 transition-colors sm:gap-4',
-                s.done
-                  ? 'border-border bg-primary/40'
-                  : isNow
-                    ? 'border-[rgb(var(--edge-violet))] bg-[rgb(var(--tint-violet))]/45'
-                    : 'border-border bg-surface',
+                'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border',
+                m.done
+                  ? 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))] text-[rgb(var(--hue-emerald))]'
+                  : isNext
+                    ? cn('border-transparent', TONE[m.tone].solid)
+                    : cn(TONE[m.tone].soft, TONE[m.tone].border, TONE[m.tone].text),
               )}
+              aria-hidden
             >
-              <span className={cn('tnum flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-[14px] font-semibold', s.done ? 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))] text-[rgb(var(--hue-emerald))]' : isNow ? 'border-transparent bg-accent text-accent-on' : 'border-border bg-primary text-calm')}>
-                {s.done ? <><Check size={17} strokeWidth={2.5} aria-hidden /><span className="sr-only">Done</span></> : <s.icon size={17} strokeWidth={1.9} aria-hidden />}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className={cn('block text-[15px] font-semibold', s.done ? 'text-calm' : 'text-white')}>{s.title}</span>
-                <span className="block text-[13px] leading-[1.45] text-calm">{s.detail}</span>
-              </span>
-              {s.to ? <LinkButton {...look} to={s.to} aria-label={`${s.verb}: ${s.title}`}>{s.verb}</LinkButton>
-                : s.press ? <Button {...look} disabled={busy} aria-label={`${s.verb}: ${s.title}`} onClick={s.press}>{s.verb}</Button> : null}
-            </li>
-          );
-        })}
-      </ol>
-    </>
+              {m.done ? <Check size={19} strokeWidth={2.5} /> : <m.icon size={19} strokeWidth={2} />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className={cn('truncate text-[14.5px] font-semibold', m.done ? 'text-calm line-through decoration-calm/50' : 'text-white')}>{m.label}</span>
+              </div>
+              <div className="mt-0.5 flex items-center gap-2">
+                <span className="tnum text-[12px] font-medium text-calm">{m.chip}</span>
+                {m.topic && <span className="truncate text-[12px] text-calm-faint">· {m.topic}</span>}
+              </div>
+            </div>
+            {m.to ? (
+              <LinkButton size="sm" variant={isNext ? 'primary' : 'secondary'} className="shrink-0" to={m.to} aria-label={`${m.verb}: ${m.label}`}>{m.verb}</LinkButton>
+            ) : m.press ? (
+              <Button size="sm" variant={isNext ? 'primary' : 'secondary'} className="shrink-0" disabled={busy} aria-label={`${m.verb}: ${m.label}`} onClick={m.press}>{m.verb}</Button>
+            ) : (
+              <Pill tone="slate">{m.verb}</Pill>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
-const title = 'font-montserrat text-[22px] font-bold tracking-[-0.02em] sm:text-[25px]';
-const note = 'mt-1.5 max-w-[56ch] text-[14px] leading-[1.55] text-calm';
+const title = 'font-montserrat text-[20px] font-bold tracking-[-0.02em] sm:text-[22px]';
 
-/** Before the first interview: what this is, and three short steps into it. */
+/** Before the first interview: 3 visual onboarding tiles. */
 function First({ data }: { data: LearnHome }) {
   const { start, busy, problem } = useStart();
   const drill = data.kinds.find((k) => k.kind === 'drill')!;
+  const items: Mission[] = [
+    { key: 'try', label: 'Try one question', chip: '2 min · Mic check', tone: 'blue', icon: PenLine, done: data.practiceDone > 0, to: '/practice', verb: data.practiceDone > 0 ? 'Again' : 'Try' },
+    { key: 'form', label: 'Candidate form', chip: '3 min', tone: 'emerald', icon: UserRound, done: data.formFilled, to: '/form', verb: data.formFilled ? 'View' : 'Fill' },
+    { key: 'interview', label: 'First mock interview', chip: `${drill.questions} Qs · ${drill.minutes}m`, tone: 'violet', icon: Mic, done: false, press: () => start({ kind: 'drill' }), verb: 'Start' },
+  ];
   return (
     <Stage className="mt-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill tone="violet" icon={Sparkles}>Welcome</Pill>
-        <span className="text-[12px] text-calm">3 quick steps</span>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Pill tone="violet" icon={Sparkles}>Start here</Pill>
+          <span className="tnum text-[12.5px] text-calm">{items.filter((x) => x.done).length}/{items.length}</span>
+        </div>
+        <Link to="/help" className={cn(textLink, '!text-[12.5px]')}>Mic test & Help</Link>
       </div>
-      <h2 className={cn(title, 'mt-2')}>Start here</h2>
-      <p className={note}>NERV interviews you aloud, as a company would, and then shows you how to answer better. Three short steps, and you know how it works.</p>
-      <Steps
-        busy={busy}
-        steps={[
-          { key: 'try', short: 'First answer', icon: PenLine, title: 'Answer one question', detail: 'Speak or type. It also tests your microphone. 2 minutes', done: data.practiceDone > 0, to: '/practice', verb: data.practiceDone > 0 ? 'Again' : 'Try it' },
-          { key: 'form', short: 'Your form', icon: UserRound, title: 'Tell the panel about you', detail: 'Your marks, hobbies and family, as on a real form. 3 minutes', done: data.formFilled, to: '/form', verb: data.formFilled ? 'Look' : 'Fill in' },
-          { key: 'interview', short: 'First mock', icon: Mic, title: 'Do your first interview', detail: `${drill.questions} questions, about ${drill.minutes} minutes. Nobody expects you to be good yet`, done: false, press: () => start({ kind: 'drill' }), verb: 'Start' },
-        ]}
-      />
+      <MissionGrid items={items} busy={busy} />
       <Wrong className="mt-2">{problem}</Wrong>
-      <p className="mt-4 border-t border-border pt-3.5 text-[13px] text-calm">Microphone trouble, or a question? <Link to="/help" className="font-medium text-white underline underline-offset-4">Open Help</Link></p>
     </Stage>
   );
 }
 
-/** The day's plan. */
+/** Today's visual mission board. */
 function Today({ data }: { data: LearnHome }) {
   const { start, busy, problem } = useStart();
   const { allowance: a, active, today: t } = data;
@@ -360,50 +458,62 @@ function Today({ data }: { data: LearnHome }) {
   if (active) {
     return (
       <Stage className="mt-6">
-        <Pill tone="amber" icon={Mic}>In progress</Pill>
-        <h2 className={cn(title, 'mt-2')}>You have an interview open</h2>
-        <p className={note}>{kindOf(active.plan.kind, active.plan.company)}, started {ago(active.startedAt).toLowerCase()}. Your answers so far are saved.</p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <LinkButton to={`/interviews/${active.id}`} size="lg" rightIcon={<ArrowRight size={16} aria-hidden />}>Carry on</LinkButton>
-          <Button size="lg" variant="ghost" loading={busy} onClick={() => start({ replace: true })}>End it and start a new one</Button>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Pill tone="amber" icon={Mic}>In progress</Pill>
+            <h2 className={cn(title, 'mt-2')}>{kindOf(active.plan.kind, active.plan.company)}</h2>
+            <p className="mt-1 text-[13px] text-calm">Started {ago(active.startedAt).toLowerCase()} · Progress saved</p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <LinkButton to={`/interviews/${active.id}`} size="lg" rightIcon={<ArrowRight size={16} aria-hidden />}>Resume</LinkButton>
+            <Button size="lg" variant="ghost" loading={busy} onClick={() => start({ replace: true })}>Restart</Button>
+          </div>
         </div>
-        <Wrong className="mt-4">{problem}</Wrong>
+        <Wrong className="mt-3">{problem}</Wrong>
       </Stage>
     );
   }
-  const steps: Step[] = [
-    ...(t.lesson ? [{ key: 'lesson', short: 'Lesson', icon: BookOpen, title: `Read: ${lower(t.lesson.name)}`, detail: 'One short lesson, about 3 minutes', done: t.lesson.read, to: `/lessons/${encodeURIComponent(t.lesson.id)}`, verb: 'Read' }] : []),
-    { key: 'practice', short: 'Practice', icon: PenLine, title: `Answer ${t.practice.of} practice questions`, detail: t.practice.done ? `${t.practice.done} done today` : 'Marked at once, on what you need most', done: t.practice.done >= t.practice.of, to: '/practice', verb: 'Practise' },
+  const items: Mission[] = [
+    ...(t.lesson ? [{
+      key: 'lesson', label: sentence(t.lesson.name), chip: t.lesson.read ? 'Done' : '3 min read', tone: 'blue' as Tone, icon: BookOpen,
+      done: t.lesson.read, to: `/lessons/${encodeURIComponent(t.lesson.id)}`, verb: t.lesson.read ? 'Re-read' : 'Read',
+    }] : []),
+    {
+      key: 'practice', label: 'Practice drill', chip: `${t.practice.done}/${t.practice.of} Qs`, tone: 'emerald', icon: PenLine,
+      done: t.practice.done >= t.practice.of, to: '/practice', verb: 'Go',
+    },
     ...(t.written ? [{
-      key: 'written', short: 'Written test', icon: FilePenLine, title: `Answer ${t.written.of} written-test questions`, detail: [t.written.topic && `This week: ${lower(t.written.topic.name)}`, t.written.done > 0 && `${t.written.done} done today`].filter(Boolean).join('. ') || 'Go back to what is weak',
+      key: 'written', label: 'Written test', topic: t.written.topic ? lower(t.written.topic.name) : undefined, chip: `${t.written.done}/${t.written.of} Qs`, tone: 'cyan' as Tone, icon: FilePenLine,
       done: t.written.done >= t.written.of, to: t.written.topic ? `/test/topics/${t.written.topic.id}` : '/test', verb: 'Open',
     }] : []),
     {
-      key: 'interview', short: 'Interview', icon: Mic, title: kind.label, done: a.today > 0, verb: 'Start',
-      detail: spent ? (spent === 'Tomorrow' ? 'The next one opens tomorrow' : 'Every interview in your course is done') : `${kind.questions} questions aloud, about ${kind.minutes} minutes${data.week?.benchmark && kind.kind === 'mock' ? '. This is a progress test' : ''}`,
+      key: 'interview', label: kind.label, chip: a.today > 0 ? `${a.today}/${a.perDay} today` : `${kind.questions} Qs · ${kind.minutes}m`, tone: 'violet', icon: Mic,
+      done: a.today > 0, verb: spent ?? 'Start',
       ...(spent ? {} : { press: () => start({ kind: kind.kind }) }),
     },
   ];
-  const done = steps.filter((s) => s.done).length;
+  const done = items.filter((s) => s.done).length;
   return (
     <Stage className="mt-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div>
-          <h2 className={title}>{done === steps.length ? 'Today is done' : 'Your plan for today'}</h2>
-          {done === steps.length && <p className={note}>Good work. Rest, or carry on if you like.</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className={title}>{done === items.length ? 'Today complete' : 'Today'}</h2>
+          <Pill tone={done === items.length ? 'emerald' : 'violet'} className="tnum">{done}/{items.length}</Pill>
         </div>
-        <Pill tone={done === steps.length ? 'emerald' : 'violet'}>{done} of {steps.length} done</Pill>
+        <div className="flex items-center gap-3">
+          <div className="hidden w-28 sm:block">
+            <SegmentedBar value={done} max={Math.max(1, items.length)} segments={items.length} tone={done === items.length ? 'emerald' : 'violet'} label="Today's plan" />
+          </div>
+          <Link to="/interviews" className={cn(textLink, '!text-[12.5px]')}>All interviews</Link>
+        </div>
       </div>
-      <Steps steps={steps} busy={busy} />
+      <MissionGrid items={items} busy={busy} />
       <Wrong className="mt-2">{problem}</Wrong>
-      <p className="tnum mt-4 border-t border-border pt-3.5 text-[13px] text-calm">
-        {a.today} of {a.perDay} interviews done today{a.limit !== null && `, ${a.total} of ${a.limit} in the course`}. <Link to="/interviews" className="font-medium text-white underline underline-offset-4">Choose another kind of interview</Link>
-      </p>
     </Stage>
   );
 }
 
-/** `spent` says why an interview cannot be started now, when it cannot. */
+/** Teacher-assigned task row. */
 function Task({ task: t, spent }: { task: AssignmentForStudent; spent: string | null }) {
   const interview = useStart();
   const test = useBegin();
@@ -412,24 +522,25 @@ function Task({ task: t, spent }: { task: AssignmentForStudent; spent: string | 
   const when = due(t.dueOn);
   const topic = t.topic ? sentence(t.topic) : null;
   const what =
-    t.type === 'interview' ? `${kindOf(t.kind, t.company)}${topic ? ` on ${lower(topic)}` : ''}`
+    t.type === 'interview' ? `${kindOf(t.kind, t.company)}${topic ? ` · ${lower(topic)}` : ''}`
     : t.type === 'test' ? sizeWords(t.paper ?? '')
-    : t.type === 'lesson' ? `Read the lesson on ${lower(topic ?? 'this topic')}`
-    : `${plural(t.amount ?? 1, 'practice answer')}${topic ? ` on ${lower(topic)}` : ''}${t.soFar > 0 ? `, ${t.soFar} done` : ''}`;
+    : t.type === 'lesson' ? `Lesson · ${lower(topic ?? '')}`
+    : `${plural(t.amount ?? 1, 'answer')}${t.soFar > 0 ? ` (${t.soFar} done)` : ''}`;
   const icon = t.type === 'interview' ? Mic : t.type === 'test' ? FilePenLine : t.type === 'lesson' ? BookOpen : PenLine;
   return (
-    <li className="flex flex-wrap items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+    <li className="flex flex-wrap items-center gap-3.5 rounded-[14px] border border-border bg-surface p-3.5 shadow-[var(--lift)]">
       <IconTile icon={icon} tone={when.late ? 'amber' : 'blue'} size="sm" />
       <div className="min-w-0 flex-1 basis-56">
-        <p className="text-[15px] font-semibold text-white">{t.title || what}</p>
-        {t.title && t.title !== what && <p className="text-[13px] text-calm">{what}</p>}
-        {t.note && <p className="mt-1 max-w-[60ch] whitespace-pre-line text-[13px] leading-[1.5] text-calm">{t.note}</p>}
-        <p className="mt-1.5"><Pill tone={when.late ? 'amber' : 'slate'}>{when.text}</Pill></p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[14.5px] font-semibold text-white">{t.title || what}</p>
+          <Pill tone={when.late ? 'amber' : 'slate'}>{when.text}</Pill>
+        </div>
+        {t.note && <p className="mt-1 max-w-[60ch] whitespace-pre-line text-[13px] text-calm">{t.note}</p>}
         <Wrong className="mt-1">{problem}</Wrong>
       </div>
       {t.type === 'interview' ? (spent ? <Pill tone="slate">{spent}</Pill> : <Button size="sm" variant="secondary" loading={busy} onClick={() => interview.start({ assignmentId: t.id })}>Start</Button>)
         : t.type === 'test' ? <Button size="sm" variant="secondary" loading={busy} onClick={() => test.begin({ what: t.paper!, clock: clockOf(t.paper!) ?? undefined })}>Start</Button>
-        : <LinkButton size="sm" variant="secondary" to={t.type === 'lesson' ? `/lessons/${encodeURIComponent(t.topicId ?? '')}` : `/practice${t.topicId ? `?topic=${encodeURIComponent(t.topicId)}` : ''}`}>{t.type === 'lesson' ? 'Read' : 'Practise'}</LinkButton>}
+        : <LinkButton size="sm" variant="secondary" to={t.type === 'lesson' ? `/lessons/${encodeURIComponent(t.topicId ?? '')}` : `/practice${t.topicId ? `?topic=${encodeURIComponent(t.topicId)}` : ''}`}>{t.type === 'lesson' ? 'Read' : 'Go'}</LinkButton>}
     </li>
   );
 }

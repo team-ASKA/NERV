@@ -2,7 +2,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me, MeView, Site } from '../../shared/views';
 import { ApiProblem, api, watch, words } from '../api/client';
-import { connectDevice, setDeviceOwner } from '../api/device';
 import { forgetAnswers } from '../api/useApi';
 import { useToast } from '../components/ui';
 
@@ -40,7 +39,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const turnTo = useCallback((me: Me | null) => {
     if (who.current !== (me?.id ?? null)) forgetAnswers();
     who.current = me?.id ?? null;
-    setDeviceOwner(me?.needsDevice ? me.id : null, me?.deviceFor);
   }, []);
 
   const ask = useCallback((): Promise<Me | null> => {
@@ -95,8 +93,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [gone, toast]);
 
   useEffect(() => {
-    watch.accessChanged = () => void refresh();
-    watch.prove = async () => (await connectDevice()) === 'active';
+    watch.accessChanged = (p) => {
+      if (p.code === 'unauthorized' && who.current !== null) {
+        leave('You were signed out. Only one device can stay signed in at a time.');
+        return;
+      }
+      void refresh();
+    };
     const told = (e: MessageEvent) => (e.data === 'left' ? leave() : void ask());
     channel?.addEventListener('message', told);
     void refresh();

@@ -41,7 +41,7 @@ export default function More() {
       <Section title="You and this device">
         <ul className="space-y-2">
           <Card to="/help" icon={HelpCircle} tone="pink" title="Help" detail="Test your microphone and camera, and how things work" />
-          <Card to="/settings" icon={Settings} tone="slate" title="Settings" detail="Text size, password, devices, your data" />
+          <Card to="/settings" icon={Settings} tone="slate" title="Settings" detail="Text size, password, sign-in, your data" />
         </ul>
       </Section>
       <Button className="mt-8" variant="secondary" leftIcon={<LogOut size={16} aria-hidden />} onClick={() => void signOut()}>Sign out</Button>

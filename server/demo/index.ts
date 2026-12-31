@@ -51,12 +51,11 @@ interface Sketch {
   unsafe?: string;
   guardian?: 'pending' | 'confirmed';
   parent?: string;
-  newPhone?: boolean;
   /** Joined but never began. */
   idle?: boolean;
   /** Their last interview is a full mock with something in it that is worth a question. */
   odd?: boolean;
-  /** For showing: whoever signs in first makes their browser the device, and today's interviews are all left. */
+  /** For showing: today's interviews are all left. */
   ready?: boolean;
 }
 
@@ -71,7 +70,7 @@ const MORNING: Sketch[] = [
   { name: 'Rohan Kulkarni', start: 0.3, gain: 0.06, pace: 4.5, course: 'dns' },
   { name: 'Joseph Fernandes', start: 0.52, gain: 0.2, pace: 4, quiet: 8, course: 'dns' },
   { name: 'Neha Chauhan', start: 0.55, gain: 0.28, pace: 6, course: 'btech-marine' },
-  { name: 'Vikram Rathore', start: 0.42, gain: 0.22, pace: 5, course: 'dns', newPhone: true },
+  { name: 'Vikram Rathore', start: 0.42, gain: 0.22, pace: 5, course: 'dns' },
   { name: 'Sai Kiran', start: 0.48, gain: 0.3, pace: 5.5, course: 'btech-marine', odd: true },
   { name: 'Fatima Shaikh', start: 0.6, gain: 0.26, pace: 5.5, course: 'bsc-nautical', guardian: 'confirmed', parent: 'Rafiq Shaikh' },
   { name: 'Aditya Verma', start: 0.36, gain: 0.26, pace: 5, course: 'dns' },
@@ -198,11 +197,6 @@ export async function seedDemo(db: Db, cfg: Config, log: FastifyBaseLogger, o: {
         consent: p.guardian === 'pending' ? 'guardian_pending' : p.guardian === 'confirmed' ? 'guardian_confirmed' : 'self', guardian: p.parent,
       });
       await note('member.joined', { id: who.u, name: p.name }, joined, who.m);
-      if (!p.ready) await device(t, who.u, 'Chrome on Android', 'active', joined, waking(now - (p.quiet ?? 0) * DAY - 5 * HOUR, now));
-      if (p.newPhone) {
-        await device(t, who.u, 'Safari on iPhone', 'pending', waking(now - 3 * HOUR, now), waking(now - 3 * HOUR, now));
-        await note('device.waiting', { id: who.u, name: p.name }, now - 3 * HOUR, who.m, { label: 'Safari on iPhone' });
-      }
       if (p.guardian === 'pending' || p.idle) continue;
       const form = batchId === a || n % 2 ? FORMS[n % FORMS.length]! : null;
       if (form) await t.run(sql`insert into candidate_forms (user_id, data, updated_at) values (${who.u}, ${json(form)}, ${new Date(joined).toISOString()})`);
@@ -244,12 +238,9 @@ export async function seedDemo(db: Db, cfg: Config, log: FastifyBaseLogger, o: {
   Owner     owner@example.com
   Password  ${password}
 
-Open ${cfg.publicUrl}/login. The first browser that signs in as Arjun becomes Arjun’s device.
+Open ${cfg.publicUrl}/login.
 Run the same command again to start over, or add --remove to take it away.`;
 }
-
-const device = (t: Db, userId: string, label: string, status: 'active' | 'pending', made: number, seen: number) =>
-  t.run(sql`insert into devices (user_id, key_id, public_key, label, status, last_seen_at, created_at) values (${userId}, ${randomBytes(24).toString('base64url')}, ${json({ sample: true })}, ${label}, ${status}, ${new Date(seen).toISOString()}, ${new Date(made).toISOString()})`);
 
 interface Life {
   p: Sketch;

@@ -20,6 +20,9 @@ export class Eyes {
   private blinkDouble = false;
   private greetAt = -10;
   private breathAt = -10;
+  private beatAt = -10;
+  private beatAmp = 0;
+  private beatSide = 0;
   private contact = { x: 0, y: 0, tx: 0, ty: 0, nextAt: 0 };
   private readonly phase = Array.from({ length: 8 }, () => Math.random() * Math.PI * 2);
 
@@ -31,11 +34,18 @@ export class Eyes {
   greet(t: number): void { this.greetAt = t; this.blink(); }
   /** The brows lift for half a second at the start of a reply. */
   breath(t: number): void { this.breathAt = t; }
+  /** A smooth eyebrow lift synced with a stressed syllable or attentive reaction. */
+  speechBeat(t: number, strength = 1): void {
+    if (t - this.beatAt < 0.35) return;
+    this.beatAt = t;
+    this.beatAmp = (0.14 + Math.random() * 0.1) * strength;
+    this.beatSide = (Math.random() - 0.5) * 0.06;
+  }
   /** Point the eyes somewhere for a glance; the head follows on its own spring. */
   glance(x: number, y: number, t: number): void { this.gaze.tx = x; this.gaze.ty = y; this.gaze.nextAt = t + 1.2 + Math.random(); }
 
   apply(w: Record<string, number>, dt: number, t: number, st: HeadState, viewer: Viewer | null,
-    headYaw: number, headPitch: number, speechEnv: number, modelFace: Record<string, number>, modelFaceMix: number): void {
+    headYaw: number, headPitch: number, speechEnv: number, modelFace: Record<string, number>, modelFaceMix: number, activeListening = false): void {
     const ph = this.phase;
     this.t = t;
     const drift = (i: number, f: number) => Math.sin(t * f + ph[i]);
@@ -100,29 +110,32 @@ export class Eyes {
     w.eyeLookUpLeft = w.eyeLookUpRight = Math.max(0, gy);
     w.eyeLookDownLeft = w.eyeLookDownRight = Math.max(0, -gy);
 
-    // Brows and cheeks: slow drift, never still, never symmetric; the model's own upper face blended in.
-    const browBase = st === 'listening' ? 0.18 : st === 'thinking' ? 0.22 : 0.06;
+    // Brows and cheeks: slow drift, never still, subtly asymmetric; synced with speech emphasis and listening.
+    const browBase = st === 'listening' ? (activeListening ? 0.24 : 0.19) : st === 'thinking' ? 0.24 : 0.08;
     const m = modelFace, mix = modelFaceMix;
-    const breath = Math.max(0, 1 - (t - this.breathAt) / 0.5) * 0.15;
-    w.browInnerUp = clamp01(browBase + breath + 0.06 * drift(2, 0.23) + 0.15 * speechEnv + mix * (m.browInnerUp ?? 0));
-    w.browOuterUpLeft = clamp01(0.03 + breath * 0.6 + 0.05 * drift(3, 0.19) + 0.1 * speechEnv + mix * (m.browOuterUpLeft ?? 0));
-    w.browOuterUpRight = clamp01(0.03 + breath * 0.6 + 0.05 * drift(4, 0.17) + 0.1 * speechEnv + mix * (m.browOuterUpRight ?? 0));
-    w.browDownLeft = clamp01((st === 'thinking' ? 0.12 + 0.05 * drift(5, 0.31) : 0) + mix * (m.browDownLeft ?? 0));
-    w.browDownRight = clamp01((st === 'thinking' ? 0.12 + 0.05 * drift(5, 0.31) : 0) + mix * (m.browDownRight ?? 0));
-    w.eyeSquintLeft = w.eyeSquintRight = clamp01(0.03 + 0.03 * drift(6, 0.27));
-    w.eyeWideLeft = w.eyeWideRight = st === 'listening' ? clamp01(0.08 + 0.04 * drift(5, 0.17)) : 0;
-    w.cheekSquintLeft = clamp01(0.03 + 0.03 * drift(7, 0.21) + mix * (m.cheekSquintLeft ?? 0));
-    w.cheekSquintRight = clamp01(0.03 + 0.03 * drift(7, 0.21) + mix * (m.cheekSquintRight ?? 0));
+    const breath = Math.max(0, 1 - (t - this.breathAt) / 0.55) * 0.22;
+    const beatU = (t - this.beatAt) / 0.42;
+    const beat = beatU >= 0 && beatU <= 1 ? Math.sin(Math.PI * beatU) * this.beatAmp : 0;
+    w.browInnerUp = clamp01(browBase + breath + beat + 0.07 * drift(2, 0.23) + 0.21 * speechEnv + mix * (m.browInnerUp ?? 0));
+    w.browOuterUpLeft = clamp01(0.04 + breath * 0.7 + beat * 0.85 + Math.max(0, this.beatSide) + 0.06 * drift(3, 0.19) + 0.14 * speechEnv + mix * (m.browOuterUpLeft ?? 0));
+    w.browOuterUpRight = clamp01(0.04 + breath * 0.7 + beat * 0.85 + Math.max(0, -this.beatSide) + 0.06 * drift(4, 0.17) + 0.14 * speechEnv + mix * (m.browOuterUpRight ?? 0));
+    w.browDownLeft = clamp01((st === 'thinking' ? 0.16 + 0.06 * drift(5, 0.31) : 0) + mix * (m.browDownLeft ?? 0));
+    w.browDownRight = clamp01((st === 'thinking' ? 0.11 + 0.05 * drift(5, 0.29) : 0) + mix * (m.browDownRight ?? 0));
+    w.eyeSquintLeft = clamp01(0.04 + (st === 'listening' && activeListening ? 0.05 : 0) + 0.04 * speechEnv + 0.03 * drift(6, 0.27));
+    w.eyeSquintRight = clamp01(0.04 + (st === 'listening' && activeListening ? 0.05 : 0) + 0.04 * speechEnv + 0.03 * drift(6, 0.25));
+    w.eyeWideLeft = w.eyeWideRight = st === 'listening' ? clamp01((activeListening ? 0.11 : 0.08) + 0.04 * drift(5, 0.17)) : 0;
+    w.cheekSquintLeft = clamp01(0.04 + (st === 'listening' && activeListening ? 0.07 : 0) + 0.06 * speechEnv + 0.03 * drift(7, 0.21) + mix * (m.cheekSquintLeft ?? 0));
+    w.cheekSquintRight = clamp01(0.04 + (st === 'listening' && activeListening ? 0.06 : 0) + 0.06 * speechEnv + 0.03 * drift(7, 0.19) + mix * (m.cheekSquintRight ?? 0));
 
     // Reactions to the viewer: an eyebrow flash when they return, a mirrored smile, brighter when close.
     const greet = Math.max(0, 1 - (t - this.greetAt) / 0.6);
     const flash = greet < 0.5 ? greet * 2 : (1 - greet) * 2;
-    w.browInnerUp = clamp01(w.browInnerUp + 0.3 * flash);
-    w.browOuterUpLeft = clamp01(w.browOuterUpLeft + 0.3 * flash); w.browOuterUpRight = clamp01(w.browOuterUpRight + 0.3 * flash);
+    w.browInnerUp = clamp01(w.browInnerUp + 0.32 * flash);
+    w.browOuterUpLeft = clamp01(w.browOuterUpLeft + 0.32 * flash); w.browOuterUpRight = clamp01(w.browOuterUpRight + 0.32 * flash);
     const targetSmile = viewer ? viewer.smile * 0.6 + viewer.near * 0.1 : 0;
     this.userSmile += (targetSmile - this.userSmile) * (1 - Math.exp(-3 * dt));
-    const smile = (st === 'listening' ? 0.3 : st === 'thinking' ? 0.08 : 0.2) + this.userSmile;
-    w.mouthSmileLeft = Math.max(w.mouthSmileLeft, smile + 0.03 * drift(2, 0.13));
-    w.mouthSmileRight = Math.max(w.mouthSmileRight, smile + 0.03 * drift(3, 0.11));
+    const smile = (st === 'listening' ? (activeListening ? 0.34 : 0.30) : st === 'thinking' ? 0.10 : 0.22) + this.userSmile;
+    w.mouthSmileLeft = Math.max(w.mouthSmileLeft, smile + 0.025 * drift(2, 0.13));
+    w.mouthSmileRight = Math.max(w.mouthSmileRight, smile - 0.01 + 0.025 * drift(3, 0.11));
   }
 }

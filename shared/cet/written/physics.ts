@@ -8,6 +8,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [1, 'Which quantity has no dimensions?', 'Strain', 'Stress', 'Surface tension', 'Impulse', 'Strain is a length divided by a length.'],
     [1, 'Pascal second is the unit of which quantity?', 'Viscosity', 'Pressure', 'Surface tension', 'Impulse', 'The coefficient of viscosity is measured in N·s/m², which is Pa·s.'],
     [2, 'Planck’s constant has the same dimensions as which quantity?', 'Angular momentum', 'Energy', 'Power', 'Linear momentum', 'h = E/f gives [ML²T⁻¹], the same as mvr.'],
+    [2, 'The dimensional formula of surface tension is', '[MT⁻²]', '[MLT⁻²]', '[ML⁻¹T⁻²]', '[ML²T⁻²]', 'Surface tension is force per unit length: [MLT⁻²]/[L] = [MT⁻²].'],
   ],
   motion: [
     [1, 'At the highest point of its path, a projectile has', 'only a horizontal velocity', 'no velocity', 'only a vertical velocity', 'no acceleration', 'The vertical part is zero there. The horizontal part never changes, and gravity still acts.'],
@@ -15,6 +16,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [1, 'The area under a velocity-time graph gives', 'displacement', 'acceleration', 'force', 'speed', 'Velocity times time is displacement. The slope would be the acceleration.'],
     [2, 'A body moves in a circle at constant speed. Which of these stays constant?', 'Its kinetic energy', 'Its velocity', 'Its acceleration', 'Its momentum', 'Speed is constant, so ½mv² is. The others are vectors, and their direction keeps changing.'],
     [2, 'A stone dropped from a moving train is seen by a person beside the track to follow', 'a parabola', 'a straight vertical line', 'a circle', 'a straight sloping line', 'It keeps the train’s horizontal speed while it falls.'],
+    [2, 'A boat crosses a river flowing at 3 m/s by steering straight across at 4 m/s relative to the water. Its speed relative to the bank is', '5 m/s', '7 m/s', '1 m/s', '3.5 m/s', 'The two velocities are at a right angle, so √(3² + 4²) = 5 m/s.'],
   ],
   forces: [
     [1, 'A passenger falls forward when a bus stops suddenly. Which law explains it?', 'Newton’s first law', 'Newton’s second law', 'Newton’s third law', 'Law of gravitation', 'The body keeps its motion by inertia while the feet stop with the bus.'],
@@ -23,6 +25,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [1, 'Which is usually the smallest?', 'Rolling friction', 'Static friction', 'Sliding friction', 'Limiting friction', 'That is why heavy loads are put on wheels.'],
     [2, 'A cricketer pulls the hands back while catching a ball in order to', 'make the time longer and the force smaller', 'make the momentum change smaller', 'make the time shorter', 'make the impulse smaller', 'The change of momentum is fixed. A longer time needs a smaller force.'],
     [2, 'A lift falls freely. A person standing on a scale in it reads', 'zero', 'the usual weight', 'twice the weight', 'half the weight', 'N = m(g − a), and with a = g that is zero.'],
+    [2, 'Why are curved roads banked on the outer edge?', 'To supply part of the centripetal force without relying only on friction', 'To reduce the weight of the vehicle', 'To increase rolling friction', 'To make the road narrower', 'The horizontal component of the normal reaction helps turn the vehicle safely.'],
   ],
   energy: [
     [1, 'A porter walks on level ground with a suitcase on the head. The work done against gravity is', 'zero', 'mgh', 'more than mgh', 'half of mgh', 'The force is upwards and the movement sideways, so cos 90° = 0.'],
@@ -30,6 +33,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'If the momentum of a body is doubled, its kinetic energy becomes', 'four times', 'twice', 'half', 'eight times', 'Kinetic energy = p²/2m.'],
     [2, 'Two bodies have the same kinetic energy. Which has the greater momentum?', 'The heavier one', 'The lighter one', 'Both the same', 'The faster one', 'p = √(2mK), so with the same K the larger mass wins.'],
     [1, 'A spring is stretched to twice the extension. The energy stored becomes', 'four times', 'twice', 'the same', 'half', 'Energy = ½kx².'],
+    [2, 'A body of mass 2 kg moves at 3 m/s and is brought to rest by friction. The work done by friction is', '−9 J', '9 J', '−6 J', '−18 J', 'Work done equals the change in kinetic energy: 0 − ½(2)(3²) = −9 J.'],
   ],
   rotation: [
     [1, 'A spinning skater pulls in the arms and turns faster, because of the conservation of', 'angular momentum', 'energy', 'linear momentum', 'mass', 'With no torque, Iω stays the same. A smaller I needs a bigger ω.'],
@@ -37,6 +41,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'A solid sphere, a disc and a ring roll down the same slope from rest. Which reaches the bottom first?', 'The sphere', 'The disc', 'The ring', 'All together', 'The smaller I/MR² is, the less energy goes into turning: ⅖, ½ and 1.'],
     [1, 'The turning effect of a force is called its', 'moment', 'momentum', 'impulse', 'power', 'Moment, or torque, is the force times the distance at a right angle.'],
     [2, 'The moment of inertia of a uniform rod of mass M and length L about an end is', 'ML²/3', 'ML²/12', 'ML²/2', 'ML²', 'About the middle it is ML²/12. Add M(L/2)² by the parallel axes theorem.'],
+    [2, 'A solid cylinder of mass M and radius R rolls about its central axis. Its radius of gyration is', 'R/√2', 'R', 'R/2', '√2 R', 'I = ½MR² = Mk², so k = R/√2.'],
   ],
   gravitation: [
     [1, 'An astronaut in an orbiting station feels weightless because', 'the station and the astronaut fall together', 'there is no gravity there', 'there is no air there', 'the moon pulls as strongly as the earth', 'Both have the same acceleration towards the earth, so nothing presses on the feet.'],
@@ -45,6 +50,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'The value of g is greatest at', 'the poles', 'the equator', 'the centre of the earth', 'the top of a mountain', 'The poles are a little nearer to the centre, and there is no loss from the earth’s spin.'],
     [1, 'At the centre of the earth, the weight of a body is', 'zero', 'the greatest', 'the same as at the surface', 'infinite', 'The pulls from all sides cancel.'],
     [2, 'Kepler’s second law, equal areas in equal times, follows from the conservation of', 'angular momentum', 'energy', 'linear momentum', 'mass', 'The pull points to the sun, so it has no torque about it.'],
+    [2, 'The ratio of escape velocity to orbital velocity for a satellite close to the earth is', '√2 : 1', '2 : 1', '1 : √2', '1 : 2', 'Escape speed is √(2gR) and low orbital speed is √(gR), so their ratio is √2 : 1.'],
   ],
   matter: [
     [1, 'A ship goes from the sea into a river. It', 'sinks a little deeper', 'rises a little', 'stays at the same level', 'turns over', 'River water is less dense, so more of it has to be pushed aside.'],
@@ -53,6 +59,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'Which is the most elastic, in the sense of physics?', 'Steel', 'Rubber', 'Copper', 'Glass', 'Elastic means it resists a change of shape: steel has the largest Young’s modulus of these.'],
     [1, 'Drops of water are round because of', 'surface tension', 'viscosity', 'gravity', 'air pressure', 'The surface pulls itself together to the smallest area.'],
     [2, 'When the temperature rises, the viscosity of a liquid and of a gas', 'falls for the liquid and rises for the gas', 'rises for both', 'falls for both', 'rises for the liquid and falls for the gas', 'In liquids it comes from the pull between molecules, in gases from their collisions.'],
+    [2, 'Water rises in a narrow glass capillary tube mainly because', 'adhesion to glass is stronger than cohesion in water', 'cohesion in water is stronger than adhesion to glass', 'atmospheric pressure pushes it up from below', 'water has high viscosity', 'Water wets glass and forms a concave meniscus, pulling the column upward until balanced by weight.'],
   ],
   heat: [
     [1, 'Food cooks faster in a pressure cooker because', 'water boils at a higher temperature', 'water boils at a lower temperature', 'more heat is lost', 'the steam is dry', 'A higher pressure raises the boiling point to about 120 °C.'],
@@ -61,6 +68,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [1, 'Heat reaches us from the sun by', 'radiation', 'conduction', 'convection', 'evaporation', 'Only radiation needs no medium.'],
     [2, 'Water has its greatest density at', '4 °C', '0 °C', '100 °C', '−4 °C', 'That is why lakes freeze from the top.'],
     [2, 'Why are tanks for hot oil often painted silver?', 'Bright surfaces give off and take in less heat', 'Silver paint conducts heat well', 'It makes the metal lighter', 'It raises the boiling point', 'Good absorbers are good emitters. Bright surfaces are poor at both.'],
+    [2, 'In an isothermal expansion of an ideal gas, the heat supplied to the gas equals', 'the work done by the gas', 'the rise in internal energy', 'zero', 'twice the work done', 'At constant temperature ΔU = 0, so by the first law ΔQ = ΔW.'],
   ],
   shm: [
     [1, 'In simple harmonic motion, the acceleration is greatest', 'at the ends', 'in the middle', 'halfway to the end', 'nowhere, it is constant', 'a = −ω²x, so it grows with the distance from the middle.'],
@@ -68,6 +76,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'The mass on a spring is made four times as large. The period becomes', 'twice', 'four times', 'half', 'the same', 'T = 2π√(m/k), and √4 = 2.'],
     [1, 'The bob of a pendulum is replaced by one twice as heavy. The period', 'does not change', 'doubles', 'halves', 'becomes √2 times', 'The mass is not in T = 2π√(l/g).'],
     [2, 'At what distance from the middle are kinetic and potential energy equal? The amplitude is A.', 'A/√2', 'A/2', 'A', 'A/4', 'Potential energy is ½kx². It is half of ½kA² when x = A/√2.'],
+    [2, 'Two identical springs each of constant k are connected in parallel. The effective spring constant is', '2k', 'k/2', 'k', '4k', 'Both springs stretch together, so the restoring force doubles: k_eff = k + k = 2k.'],
   ],
   waves: [
     [1, 'Sound cannot travel through', 'a vacuum', 'steel', 'water', 'air', 'It is a wave in matter.'],
@@ -76,6 +85,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [1, 'A wave goes from one medium into another. What does not change?', 'Its frequency', 'Its speed', 'Its wavelength', 'Its amplitude', 'The source sets the frequency.'],
     [1, 'An echo sounder on a ship measures', 'the depth of water', 'the speed of the wind', 'the ship’s heading', 'the height of the tide on shore', 'Depth = speed of sound in water × time / 2.'],
     [2, 'A pipe closed at one end can give', 'only odd harmonics', 'only even harmonics', 'all harmonics', 'no harmonics', 'There has to be a node at the closed end and an antinode at the open one.'],
+    [2, 'The lowest natural frequency of a pipe open at both ends, compared with a closed pipe of the same length, is', 'twice as high', 'half as high', 'the same', 'four times as high', 'Open pipe fundamental is v/(2l) and closed pipe is v/(4l), a ratio of 2 : 1.'],
   ],
   electrostatics: [
     [1, 'The electric field inside a charged hollow conductor is', 'zero', 'the greatest', 'the same as outside', 'infinite', 'The charge sits on the outer surface and its effects cancel inside.'],
@@ -83,6 +93,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'The distance between two charges is doubled. The force becomes', 'one fourth', 'half', 'twice', 'four times', 'F ∝ 1/r².'],
     [2, 'A slab of dielectric is put between the plates of a charged capacitor that is not connected to a battery. The voltage', 'falls', 'rises', 'stays the same', 'becomes zero', 'The charge stays, the capacitance rises, and V = Q/C.'],
     [1, 'Field lines of a single positive charge', 'point outwards in all directions', 'point inwards', 'are circles round it', 'are parallel', 'They show the push on a positive test charge.'],
+    [2, 'The net electric flux through a closed surface containing a charge q in vacuum is', 'q/ε₀', 'q·ε₀', 'zero', '4πq', 'By Gauss’s law, total outward flux depends only on the enclosed charge: Φ = q/ε₀.'],
   ],
   current: [
     [1, 'A fuse is connected', 'in series with the live wire', 'in parallel with the load', 'in the earth wire', 'across the switch', 'All the current has to go through it, so it can break the circuit.'],
@@ -91,6 +102,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'The resistance of a semiconductor, when it is heated,', 'falls', 'rises', 'stays the same', 'becomes infinite', 'More charge carriers are set free. In a metal the resistance rises.'],
     [1, 'Bulbs in a house are connected in parallel so that', 'each gets the full voltage and has its own switch', 'the current is the same in all', 'less wire is needed', 'the voltage is shared', 'In series, one broken bulb would switch off all.'],
     [2, 'Kirchhoff’s junction rule follows from the conservation of', 'charge', 'energy', 'momentum', 'mass', 'What flows in has to flow out. The loop rule follows from energy.'],
+    [2, 'A Wheatstone bridge is balanced when the current through the galvanometer is', 'zero', 'maximum', 'equal to the battery current', 'half the main current', 'At balance the two middle junctions are at the same potential, so no current flows through the meter.'],
   ],
   magnetism: [
     [1, 'Lenz’s law is a result of the conservation of', 'energy', 'charge', 'mass', 'momentum', 'The induced current works against its cause, so work has to be done to get it.'],
@@ -99,6 +111,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [2, 'A charged particle moves along the direction of a magnetic field. The force on it is', 'zero', 'the greatest', 'qvB', 'qvB/2', 'F = qvB sin θ and θ is 0.'],
     [1, 'The angle between true north and magnetic north is called', 'variation or declination', 'dip', 'latitude', 'deviation of the course', 'Navigators read it from the chart.'],
     [2, 'In a purely inductive circuit, the current', 'lags the voltage by 90°', 'leads the voltage by 90°', 'is in phase with the voltage', 'lags by 45°', 'The coil works against every change of current.'],
+    [2, 'At resonance in a series LCR alternating current circuit, the impedance equals', 'R', 'zero', 'X_L + X_C', '√(R² + X_L²)', 'At resonance X_L = X_C, so the reactive parts cancel and Z = R.'],
   ],
   optics: [
     [1, 'Which mirror is used on the side of vehicles and at blind corners?', 'Convex', 'Concave', 'Plane', 'Parabolic', 'It shows a wide view with an upright, smaller image.'],
@@ -107,6 +120,7 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [1, 'The sky looks blue because blue light', 'is scattered more', 'is absorbed more', 'travels faster', 'is reflected by the sea', 'Scattering grows as 1/λ⁴, and blue has a short wavelength.'],
     [2, 'A periscope of a submarine uses', 'two parallel plane mirrors or prisms at 45°', 'two concave mirrors', 'one convex lens', 'a diffraction grating', 'Each turns the light by 90°.'],
     [1, 'Short sight is corrected with', 'a concave lens', 'a convex lens', 'a cylindrical lens', 'a plane glass', 'It spreads the light a little, so that distant things are sharp again.'],
+    [2, 'Two thin lenses of powers +4 D and −1.5 D are placed in contact. The combined power is', '+2.5 D', '+5.5 D', '−2.5 D', '+6 D', 'Powers of thin lenses in contact add algebraically: 4 − 1.5 = +2.5 D.'],
   ],
   modern: [
     [1, 'In the photoelectric effect, brighter light of the same colour gives', 'more electrons with the same greatest energy', 'faster electrons', 'fewer electrons', 'electrons of longer life', 'More photons free more electrons. Their energy depends on the frequency.'],
@@ -115,5 +129,6 @@ export const PHYSICS: Record<string, readonly Written[]> = {
     [1, 'To make a p-type semiconductor, silicon is doped with', 'boron', 'phosphorus', 'arsenic', 'antimony', 'Boron has three outer electrons and leaves a hole. The others have five.'],
     [2, 'The output of a NAND gate is 0 only when', 'both inputs are 1', 'both inputs are 0', 'the inputs differ', 'one input is 0', 'It is an AND gate turned round.'],
     [1, 'The energy of the sun comes from', 'nuclear fusion', 'nuclear fission', 'burning of gas', 'radioactive decay', 'Hydrogen nuclei join to helium.'],
+    [2, 'If the momentum of a moving particle is doubled, its de Broglie wavelength becomes', 'half', 'twice', 'four times', 'the same', 'λ = h/p, so wavelength is inversely proportional to momentum.'],
   ],
 };

@@ -91,7 +91,7 @@ function Content({ d, batch, reload }: { d: TeachOverview; batch: string; reload
             </Rows>
             {d.attention.length > FIRST && <button type="button" className={`${textLink} mt-3`} onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${d.attention.length}`}</button>}
           </>
-        ) : <Quiet>Nobody right now. People waiting to join, new devices, unsafe answers and students who go quiet appear here.</Quiet>}
+        ) : <Quiet>Nobody right now. People waiting to join, unsafe answers and students who go quiet appear here.</Quiet>}
       </Section>
 
       {d.readiness.length > 0 && (

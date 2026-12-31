@@ -11,7 +11,7 @@ import type { Camera } from './useCamera';
 /** Stable seats keep the panel in the same order on every question. */
 const SEATS: readonly Panelist[] = ['captain', 'hr', 'chief'];
 
-export function Table({ people, faces, moment: { floor, by, mood }, camera, status }: {
+export function Table({ people, faces, moment: { floor, by, mood, talking, purpose }, camera, status }: {
   people: readonly Panelist[];
   faces: Faces;
   moment: Moment;
@@ -20,7 +20,7 @@ export function Table({ people, faces, moment: { floor, by, mood }, camera, stat
 }) {
   const speaking = floor === 'them';
   const { show } = faces;
-  useEffect(() => show({ floor, by, mood }), [show, floor, by, mood]);
+  useEffect(() => show({ floor, by, mood, talking, purpose }), [show, floor, by, mood, talking, purpose]);
   const seats = SEATS.filter((s) => people.includes(s));
 
   return (

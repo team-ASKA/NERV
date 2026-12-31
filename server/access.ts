@@ -80,9 +80,6 @@ export interface Caller {
   user: { id: string; name: string; email: string | null; phone: string | null; platformRole: 'admin' | 'reviewer' | null; hasTotp: boolean };
   /** Entered a second factor in this session. */
   mfa: boolean;
-  deviceId: string | null;
-  /** Seconds for which the device's proof still counts. */
-  deviceFor: number;
   member: Member | null;
   institute: Institute | null;
   batch: Batch | null;
@@ -91,7 +88,7 @@ export interface Caller {
 /**
  * public    nobody needs to be signed in; the handler checks what it must
  * account   signed in; one's own settings and past work
- * learner   may practise now: active, consent given, registered device
+ * learner   may practise now: active, consent given
  * staff     teachers and owners, or an administrator acting for an institute
  * owner     owners and administrators
  * reviewer  looks after questions and lessons: administrators and reviewers
@@ -115,8 +112,6 @@ declare module 'fastify' {
 interface CallerRow {
   session_id: string;
   mfa_at: string | null;
-  device_id: string | null;
-  device_for: number;
   stale: boolean;
   u: { id: string; name: string; email: string | null; phone: string | null; platform_role: 'admin' | 'reviewer' | null; has_totp: boolean };
   m: Member | null;
@@ -126,15 +121,13 @@ interface CallerRow {
 
 export async function loadCaller(db: Db, tokenHash: string): Promise<{ caller: Caller; stale: boolean } | null> {
   const r = await db.one<CallerRow>(sql`
-    select s.id as session_id, s.mfa_at, d.id as device_id,
-           case when d.id is null or s.device_ok_until is null then 0 else greatest(0, ceil(extract(epoch from s.device_ok_until - now())))::int end as device_for,
+    select s.id as session_id, s.mfa_at,
            s.last_seen_at < now() - interval '5 minutes' as stale,
            jsonb_build_object('id', u.id, 'name', u.name, 'email', u.email, 'phone', u.phone,
                               'platform_role', u.platform_role, 'has_totp', u.totp_enabled_at is not null) as u,
            to_jsonb(m) as m, to_jsonb(i) as i, to_jsonb(b) as b
       from auth_sessions s
       join users u on u.id = s.user_id and u.disabled_at is null
-      left join devices d on d.id = s.device_id and d.status = 'active'
       left join members m on m.user_id = u.id and m.status <> 'left'
       left join institutes i on i.id = m.institute_id
       left join batches b on b.id = m.batch_id
@@ -146,8 +139,6 @@ export async function loadCaller(db: Db, tokenHash: string): Promise<{ caller: C
       sessionId: r.session_id,
       user: { id: r.u.id, name: r.u.name, email: r.u.email, phone: r.u.phone, platformRole: r.u.platform_role, hasTotp: r.u.has_totp },
       mfa: r.mfa_at !== null,
-      deviceId: r.device_id,
-      deviceFor: r.device_for,
       member: r.m,
       institute: r.i,
       batch: r.b,
@@ -161,7 +152,7 @@ export function who(req: FastifyRequest): Caller {
   return req.caller;
 }
 
-export type Block = { code: 'no_access' | 'consent_required' | 'device_required'; message: string };
+export type Block = { code: 'no_access' | 'consent_required'; message: string };
 
 /** Having agreed to an earlier wording is not enough: they read the present one before they go on. */
 export const consentOf = (m: Pick<Member, 'consent_status' | 'consent_version'>): ConsentStatus => (m.consent_version === CONSENT_VERSION ? m.consent_status : 'needed');
@@ -180,7 +171,6 @@ export function learnerBlock(c: Caller, now = Date.now()): Block | null {
   const consent = consentOf(m);
   if (consent === 'needed') return { code: 'consent_required', message: 'Finish the consent step first.' };
   if (consent === 'guardian_pending') return { code: 'consent_required', message: 'Waiting for your teacher to confirm your guardian’s permission.' };
-  if (!c.deviceFor) return { code: 'device_required', message: 'Use the device registered to your account.' };
   return null;
 }
 

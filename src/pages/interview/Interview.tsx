@@ -13,6 +13,7 @@ import { useFaces } from '../../avatar/useFaces';
 import { Shell } from '../../components/Shell';
 import { Button } from '../../components/ui';
 import { usePageTitle } from '../../lib/usePageTitle';
+import { useSession } from '../../session/SessionContext';
 import { liveUrl } from '../../voice/line';
 import { Room } from '../../voice/room';
 import { warmUp } from '../../voice/sound';
@@ -56,6 +57,7 @@ function Session({ opened }: { opened: OpenInterview }) {
   const { interview, turns } = opened;
   const { plan } = interview;
   const navigate = useNavigate();
+  const { refresh, gone } = useSession();
   const gear = useGear();
   const camera = useCamera();
   const watch = useWatch(interview.watch, camera);
@@ -99,7 +101,15 @@ function Session({ opened }: { opened: OpenInterview }) {
       turns: turns.filter((t) => t.round === next.round && !done.includes(t.round)),
       allowed: async () => {
         const { me } = await api.get<MeView>('/me').catch(() => ({ me: { block: null } }) as unknown as MeView);
-        return me !== null && me.block === null;
+        if (me === null) {
+          gone('You were signed out. Only one device can stay signed in at a time.');
+          return false;
+        }
+        if (me.block !== null) {
+          void refresh();
+          return false;
+        }
+        return true;
       },
     });
     current.current?.close();

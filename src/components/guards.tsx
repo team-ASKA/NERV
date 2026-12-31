@@ -1,13 +1,12 @@
 /**
  * What stands between a person and a page: signing in, a second factor,
- * approval, consent, a registered device. The server checks all of it on every
+ * approval, consent. The server checks all of it on every
  * request; these explain it.
  */
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { CONSENT_POINTS, GUARDIAN_NOTE } from '../../shared/legal';
-import { api, words } from '../api/client';
-import { connectDevice, type DeviceState } from '../api/device';
+import { api } from '../api/client';
 import { useAction } from '../api/useApi';
 import { homeOf, useSession } from '../session/SessionContext';
 import { Shell } from './Shell';
@@ -67,7 +66,7 @@ export function Learner({ children }: { children: ReactNode }) {
     );
   }
   if (me.block?.code === 'no_access') return <Notice title="You cannot practise right now" action="Check again" onAction={refresh}>{me.block.message}</Notice>;
-  return <DeviceGate>{children}</DeviceGate>;
+  return <>{children}</>;
 }
 
 export function Notice({ title, children, action, onAction }: { title: string; children: ReactNode; action?: string; onAction?: () => Promise<unknown> }) {
@@ -80,46 +79,6 @@ export function Notice({ title, children, action, onAction }: { title: string; c
         {action && onAction && <Button className="mt-6" variant="secondary" loading={busy} onClick={() => { setBusy(true); void onAction().finally(() => setBusy(false)); }}>{action}</Button>}
       </Stage>
     </Shell>
-  );
-}
-
-/** Opened from the home screen of an iPhone or iPad, which shares nothing with Safari. */
-const onIphoneIcon = (navigator as { standalone?: boolean }).standalone === true;
-
-function DeviceGate({ children }: { children: ReactNode }) {
-  const { me, refresh } = useSession();
-  // With nothing in the way, this device has shown not long ago that it is the right one.
-  const [state, setState] = useState<DeviceState | 'checking' | 'error'>(me?.block === null ? 'active' : 'checking');
-  const [problem, setProblem] = useState('');
-  const check = useCallback(async () => {
-    try {
-      const s = await connectDevice();
-      if (s === 'active' && me?.block) await refresh();
-      setState(s);
-    } catch (e) {
-      setProblem(words(e));
-      setState('error');
-    }
-  }, [me?.block, refresh]);
-  useEffect(() => {
-    if (me?.block?.code === 'device_required') void check();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.block?.code]);
-  // The teacher may be approving it at this moment: nobody should have to press a button to find out.
-  useEffect(() => {
-    if (state !== 'pending') return;
-    const t = setInterval(() => void check(), 6_000);
-    return () => clearInterval(t);
-  }, [state, check]);
-
-  if (state === 'checking') return <Shell><Loading label="Checking this device" /></Shell>;
-  if (state === 'active' || state === 'not_needed') return <>{children}</>;
-  if (state === 'error') return <Notice title="We could not check this device" action="Try again" onAction={check}>{problem}</Notice>;
-  return (
-    <Notice title={state === 'pending' ? 'This is a new device' : 'This device was removed'} action="Check again" onAction={check}>
-      Your course works on the device you registered first. {state === 'pending' ? 'Your teacher sees a request for this one now, on every page they open. As soon as they allow it, your course opens here by itself, and the old device stops working.' : 'Ask your teacher if you need to use it again.'} You can still read your reports here.
-      {onIphoneIcon && <span className="mt-3 block">On an iPhone the icon on the home screen counts as a device of its own. If you used NERV in Safari before, open it there again.</span>}
-    </Notice>
   );
 }
 

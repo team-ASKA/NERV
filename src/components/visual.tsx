@@ -497,3 +497,79 @@ export function companyTone(id: string): Tone {
 }
 
 export const defaultTopicIcon = (safety: boolean): LucideIcon => (safety ? ShieldAlert : BookOpen);
+
+/** Crisp SVG circular progress gauge for instant visual reading without prose. */
+export function RadialRing({
+  value,
+  max = 100,
+  size = 54,
+  stroke = 5.5,
+  tone = 'blue',
+  center,
+  label,
+  className,
+}: {
+  value: number;
+  max?: number;
+  size?: number;
+  stroke?: number;
+  tone?: Tone;
+  center?: ReactNode;
+  label?: string;
+  className?: string;
+}) {
+  const ratio = max <= 0 ? 0 : Math.max(0, Math.min(1, value / max));
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c * (1 - ratio);
+  return (
+    <div
+      className={cn('relative inline-flex shrink-0 items-center justify-center', className)}
+      style={{ width: size, height: size }}
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={Math.round(value)}
+    >
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={TONE[tone].hex}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          className="transition-[stroke-dashoffset] duration-500"
+        />
+      </svg>
+      {center !== undefined && (
+        <span className="tnum absolute inset-0 flex items-center justify-center font-montserrat text-[13px] font-bold leading-none text-white">
+          {center}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** 7-slot visual habit strip for streaks (replaces wordy streak captions). */
+export function DayDots({ count, total = 7, tone = 'amber', label }: { count: number; total?: number; tone?: Tone; label?: string }) {
+  const filled = Math.max(0, Math.min(total, count));
+  return (
+    <div className="flex items-center gap-1" role="meter" aria-label={label ?? `${filled} of ${total}`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={filled}>
+      {Array.from({ length: total }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            'h-2.5 flex-1 rounded-[4px] transition-colors',
+            i < filled ? TONE[tone].bar : 'bg-white/[0.09]',
+          )}
+        />
+      ))}
+    </div>
+  );
+}

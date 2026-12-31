@@ -50,10 +50,10 @@ export interface Deps {
   log: FastifyBaseLogger;
 }
 
-const END_ROUND = 'Thank you, I enjoyed that. That is the end of this round.';
-const END_INTERVIEW = 'And that is it, well done for staying with it. It was good to talk to you. Your report will be ready in a moment.';
-const NUDGE = 'Take your time. If you are not sure, tell me what you do know.';
-const FILLERS = ['Okay.', 'All right.', 'I see.'];
+const END_ROUND = 'Alright, that wraps up this round. Thank you.';
+const END_INTERVIEW = "That's all we have for today. Thank you for coming in, and your report will be ready in a moment.";
+const NUDGE = "Take a moment if you need it, then give me your best answer.";
+const FILLERS = ['Right.', 'Mm-hm.', 'I see.', 'Okay.'];
 /** What anybody at the table may say at any time. */
 export const STOCK_LINES = [NUDGE, ...FILLERS];
 

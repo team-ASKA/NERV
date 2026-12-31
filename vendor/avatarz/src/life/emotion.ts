@@ -3,14 +3,14 @@ import { clamp01, type Emotion } from '../types.js';
 
 type Offsets = Record<string, number>;
 
-// Offsets at intensity 1. Kept modest: the splat rig blurs big deformations.
+// Offsets at intensity 1. Expressive with subtle natural asymmetry, kept within splat-safe limits.
 export const EMOTIONS: Record<Emotion, Offsets> = {
   neutral: {},
-  warm:       { mouthSmileLeft: 0.35, mouthSmileRight: 0.35, cheekSquintLeft: 0.2, cheekSquintRight: 0.2, eyeSquintLeft: 0.1, eyeSquintRight: 0.1, mouthDimpleLeft: 0.15, mouthDimpleRight: 0.15 },
-  amused:     { mouthSmileLeft: 0.5, mouthSmileRight: 0.45, cheekSquintLeft: 0.3, cheekSquintRight: 0.3, eyeSquintLeft: 0.2, eyeSquintRight: 0.2, browOuterUpLeft: 0.15, browInnerUp: 0.1, mouthDimpleLeft: 0.2, mouthDimpleRight: 0.2 },
-  concerned:  { browInnerUp: 0.45, browDownLeft: 0.2, browDownRight: 0.2, mouthFrownLeft: 0.15, mouthFrownRight: 0.15, mouthPressLeft: 0.1, mouthPressRight: 0.1, mouthSmileLeft: -0.15, mouthSmileRight: -0.15 },
-  surprised:  { browInnerUp: 0.5, browOuterUpLeft: 0.45, browOuterUpRight: 0.45, eyeWideLeft: 0.35, eyeWideRight: 0.35, jawOpen: 0.06 },
-  thoughtful: { browDownLeft: 0.25, browDownRight: 0.25, browInnerUp: 0.15, mouthPressLeft: 0.08, mouthPressRight: 0.08, eyeSquintLeft: 0.08, eyeSquintRight: 0.08 },
+  warm:       { mouthSmileLeft: 0.44, mouthSmileRight: 0.41, cheekSquintLeft: 0.30, cheekSquintRight: 0.28, eyeSquintLeft: 0.16, eyeSquintRight: 0.15, browInnerUp: 0.08, browOuterUpLeft: 0.07, browOuterUpRight: 0.06, mouthDimpleLeft: 0.20, mouthDimpleRight: 0.18 },
+  amused:     { mouthSmileLeft: 0.56, mouthSmileRight: 0.50, cheekSquintLeft: 0.42, cheekSquintRight: 0.38, eyeSquintLeft: 0.28, eyeSquintRight: 0.24, browOuterUpLeft: 0.22, browOuterUpRight: 0.16, browInnerUp: 0.14, mouthDimpleLeft: 0.26, mouthDimpleRight: 0.22, noseSneerLeft: 0.06, noseSneerRight: 0.05 },
+  concerned:  { browInnerUp: 0.52, browDownLeft: 0.24, browDownRight: 0.24, eyeSquintLeft: 0.12, eyeSquintRight: 0.12, mouthFrownLeft: 0.18, mouthFrownRight: 0.18, mouthPressLeft: 0.14, mouthPressRight: 0.14, mouthSmileLeft: -0.18, mouthSmileRight: -0.18 },
+  surprised:  { browInnerUp: 0.56, browOuterUpLeft: 0.52, browOuterUpRight: 0.50, eyeWideLeft: 0.42, eyeWideRight: 0.42, jawOpen: 0.08, mouthSmileLeft: 0.12, mouthSmileRight: 0.12 },
+  thoughtful: { browDownLeft: 0.28, browDownRight: 0.20, browInnerUp: 0.22, browOuterUpRight: 0.12, mouthPressLeft: 0.14, mouthPressRight: 0.14, mouthPucker: 0.06, eyeSquintLeft: 0.14, eyeSquintRight: 0.12 },
 };
 
 export class EmotionBlend {
@@ -33,7 +33,7 @@ export class EmotionBlend {
 
   /** Adds the eased offsets onto `w`. */
   apply(w: Record<string, number>, dt: number, lips = 1): void {
-    const k = 1 - Math.exp(-3 * dt); // NERV: was 8
+    const k = 1 - Math.exp(-4.8 * dt); // NERV: responsive conversational easing
     const cur = this.current;
     const names = new Set([...Object.keys(cur), ...Object.keys(this.target)]);
     for (const n of names) {

@@ -34,7 +34,6 @@ describe('the sample institute', () => {
     expect(why('Gurpreet')).toContain('unsafe');
     expect(why('Ritika')).toContain('unsafe');
     expect(why('Joseph')).toContain('quiet');
-    expect(why('Vikram')).toContain('device');
     expect(why('Nikhil')).toContain('approve');
     expect(why('Sai')).toContain('fair_play');
 
@@ -77,8 +76,7 @@ describe('the sample institute', () => {
       expect(report.answers.filter((a) => a.quote && a.answer.includes(a.quote)).length).toBeGreaterThan(report.answers.length / 3);
       // Company rooms belong to the course from the fifth week.
       expect((await student.get('/interviews')).body.items.some((i: { kind: string }) => i.kind === 'panel')).toBe(true);
-      // Nobody's device yet, so the first browser becomes it.
-      expect((await student.device()).body).toMatchObject({ status: 'active' });
+      // Signing in immediately unlocks practice with no separate device approval step.
       const home = (await student.get('/learn')).body as LearnHome;
       expect(home.week).toMatchObject({ number: 9, of: 13 });
       // Oldest first, whatever kind they were: averages and readiness count on it.

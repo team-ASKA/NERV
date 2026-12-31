@@ -589,8 +589,8 @@ describe('the line itself', () => {
     expect(second.closed).toBeNull();
   });
 
-  it('refuses strangers, other sites, and other people’s devices', async () => {
-    const { p, id } = await begin();
+  it('refuses strangers and other sites, and signs out the previous device when signing in elsewhere', async () => {
+    const { p, id, line } = await begin();
     const at = `ws://${await w.address()}/api/v1/voice?interview=${id}`;
     await expect(LineClient.open(at, { origin: SITE })).rejects.toThrow('refused 401');
     await expect(LineClient.open(at.replace('/api/', '/%61pi/'), { origin: SITE })).rejects.toThrow('refused 401');
@@ -598,7 +598,15 @@ describe('the line itself', () => {
     await expect(LineClient.open(at, { cookie: p.cookie })).rejects.toThrow('refused 403');
     const other = w.person();
     await other.signIn(people[0]!.phone);
-    await expect(other.line(id)).rejects.toThrow('refused 403');
+    // The active voice socket on the previous device is closed immediately.
+    expect((await line.gone()).code).toBe(4403);
+    // The new device can connect directly without device approval; the old session is refused.
+    await expect(p.line(id)).rejects.toThrow('refused 401');
+    const next = await other.line(id);
+    next.close();
+    await next.gone();
+    // Sign the fixture person back in so later tests in this file stay authenticated.
+    expect((await p.signIn(people[0]!.phone)).status).toBe(200);
   });
 
   it('hangs up on nonsense and on floods', async () => {
