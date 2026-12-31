@@ -8,7 +8,7 @@ import { api, words } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
 import { Figures, LinkButton, Meter, PageTitle, Quiet, Rows, Section, Stale, Wrong, day, pending, plural, tableHead } from '../../components/parts';
-import { Pill, RadialRing } from '../../components/visual';
+import { ArtIcon, IconTile, Pill, RadialRing } from '../../components/visual';
 import { Button, Input, Modal, Select, Textarea, useConfirm, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -138,8 +138,8 @@ function CustomTestsList({ tests, onCreate, onChanged }: { tests: TeacherTestSum
 
   if (!tests.length) {
     return (
-      <div className="mt-6 rounded-[18px] border border-dashed border-border bg-surface/60 p-10 text-center">
-        <FilePenLine size={28} className="mx-auto text-calm" />
+      <div className="art-stage mt-6 rounded-[18px] border border-dashed p-10 text-center">
+        <ArtIcon kind="bank" size="xl" className="mx-auto" />
         <h2 className="mt-3 text-[16px] font-semibold text-white">No custom tests yet</h2>
         <p className="mx-auto mt-1 max-w-[44ch] text-[13.5px] text-calm">Build a test by auto-drawing IMU-CET questions, picking from your question bank, or writing custom MCQs, then publish it live.</p>
         <Button className="mt-4" leftIcon={<Plus size={15} />} onClick={onCreate}>Create your first test</Button>
@@ -158,11 +158,14 @@ function CustomTestsList({ tests, onCreate, onChanged }: { tests: TeacherTestSum
           )}
         >
           <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {t.status === 'live' ? <Pill tone="emerald">Live</Pill> : t.status === 'draft' ? <Pill tone="amber">Draft</Pill> : <Pill tone="slate">Closed</Pill>}
-              <Pill tone="slate" icon={Clock} className="tnum">{t.minutes}m</Pill>
-              <Pill tone="blue" className="tnum">{t.questionCount} Qs</Pill>
-              {t.batchName && <Pill tone="slate">{t.batchName}</Pill>}
+            <div className="flex items-start gap-2.5">
+              <IconTile art="bank" size="md" />
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {t.status === 'live' ? <Pill tone="emerald">Live</Pill> : t.status === 'draft' ? <Pill tone="amber">Draft</Pill> : <Pill tone="slate">Closed</Pill>}
+                <Pill tone="slate" icon={Clock} className="tnum">{t.minutes}m</Pill>
+                <Pill tone="blue" className="tnum">{t.questionCount} Qs</Pill>
+                {t.batchName && <Pill tone="slate">{t.batchName}</Pill>}
+              </div>
             </div>
             {t.avgPercent !== null && (
               <RadialRing value={t.avgPercent} max={100} size={44} stroke={4.5} tone={t.avgPercent >= 70 ? 'emerald' : t.avgPercent >= 45 ? 'blue' : 'amber'} center={`${t.avgPercent}%`} label="Average score" />

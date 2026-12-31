@@ -22,7 +22,7 @@ import { api, words } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
 import { PageTitle, Stale, Wrong, day, pending, sentence } from '../../components/parts';
-import { IconTile, Pill, ROUND_META, type Tone } from '../../components/visual';
+import { ArtIcon, IconTile, Pill, ROUND_META, type Tone } from '../../components/visual';
 import { Button, Input, Modal, Select, Textarea, useConfirm, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -441,9 +441,9 @@ function ResourcesTab({ resources, onAdd, onChanged }: { resources: ResourceItem
           })}
         </div>
       ) : (
-        <div className="mt-6 rounded-[16px] border border-dashed border-border bg-surface/60 p-8 text-center">
-          <Library size={26} className="mx-auto text-calm" />
-          <p className="mt-2 text-[15px] font-semibold text-white">No resources uploaded yet</p>
+        <div className="art-stage mt-6 rounded-[18px] border border-dashed p-10 text-center">
+          <ArtIcon kind="library" size="xl" className="mx-auto" />
+          <p className="mt-3 text-[15px] font-semibold text-white">No resources uploaded yet</p>
           <p className="mt-1 text-[13px] text-calm">Upload PDFs, ebooks, question bank files, or study links for your students.</p>
           <Button className="mt-4" leftIcon={<Upload size={15} />} onClick={onAdd}>Add first resource</Button>
         </div>
@@ -626,9 +626,9 @@ function BankTab({ questions, onAdd, onBulk, onChanged }: { questions: BankQuest
           ))}
         </ul>
       ) : (
-        <div className="mt-6 rounded-[16px] border border-dashed border-border bg-surface/60 p-8 text-center">
-          <FileQuestion size={26} className="mx-auto text-calm" />
-          <p className="mt-2 text-[15px] font-semibold text-white">Build your custom question bank</p>
+        <div className="art-stage mt-6 rounded-[18px] border border-dashed p-10 text-center">
+          <ArtIcon kind="written" size="xl" className="mx-auto" />
+          <p className="mt-3 text-[15px] font-semibold text-white">Build your custom question bank</p>
           <p className="mt-1 text-[13px] text-calm">Questions saved here can be picked directly when creating custom tests.</p>
           <div className="mt-4 flex justify-center gap-2">
             <Button variant="secondary" leftIcon={<Upload size={15} />} onClick={onBulk}>Bulk paste</Button>

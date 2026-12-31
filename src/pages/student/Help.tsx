@@ -47,8 +47,8 @@ export default function Help() {
     <Shell width="read" title="Help">
       <PageTitle note="Try this once on the device you practise with. Nothing here is recorded or marked.">Help</PageTitle>
       <Stage className="mt-6">
-        <div className="flex items-center gap-3">
-          <IconTile icon={Volume2} tone="blue" size="md" />
+        <div className="flex items-center gap-3.5">
+          <IconTile art="round" size="lg" />
           <h2 className="font-montserrat text-[20px] font-bold tracking-[-0.02em]">Test your microphone, sound and camera</h2>
         </div>
         <MicCheck gear={gear} />

@@ -100,11 +100,11 @@ export const TONE: Record<Tone, { soft: string; border: string; text: string; so
   },
 };
 
-export const ROUND_META: Record<Round, { tone: Tone; icon: LucideIcon; short: string }> = {
-  technical: { tone: 'blue', icon: Compass, short: 'Fundamentals' },
-  core: { tone: 'emerald', icon: Anchor, short: 'Ship & safety' },
-  hr: { tone: 'violet', icon: UserRound, short: 'Personal' },
-  panel: { tone: 'amber', icon: Users, short: 'Panel' },
+export const ROUND_META: Record<Round, { tone: Tone; icon: LucideIcon; art: ArtKind; short: string }> = {
+  technical: { tone: 'blue', icon: Compass, art: 'mock', short: 'Fundamentals' },
+  core: { tone: 'emerald', icon: Anchor, art: 'safety', short: 'Ship & safety' },
+  hr: { tone: 'violet', icon: UserRound, art: 'form', short: 'Personal' },
+  panel: { tone: 'amber', icon: Users, art: 'panel', short: 'Panel' },
 };
 
 export const AREA_TONE: Record<Area, Tone> = {
@@ -130,13 +130,50 @@ export const STANDING_META: Record<Standing, { label: string; tone: Tone; icon: 
   unseen: { label: 'Not tried', tone: 'slate', icon: Layers },
 };
 
-/** Small rounded icon square for rows, headers, and cards. */
-export function IconTile({ icon: Icon, tone = 'slate', size = 'md', className }: { icon: LucideIcon; tone?: Tone; size?: 'sm' | 'md' | 'lg'; className?: string }) {
-  const s = size === 'sm' ? 'h-8 w-8 rounded-lg' : size === 'lg' ? 'h-11 w-11 rounded-xl' : 'h-9 w-9 rounded-[10px]';
-  const i = size === 'sm' ? 16 : size === 'lg' ? 20 : 18;
+/** Small rounded icon square for rows, headers, and cards — supports sculpted NERV 3D art or elevated duotone Lucide icons. */
+export function IconTile({
+  icon: Icon,
+  art,
+  tone = 'slate',
+  size = 'md',
+  className,
+}: {
+  icon?: LucideIcon;
+  art?: ArtKind;
+  tone?: Tone;
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+}) {
+  const s = size === 'sm' ? 'h-8 w-8 rounded-[9px]' : size === 'lg' ? 'h-12 w-12 rounded-[13px]' : 'h-10 w-10 rounded-[11px]';
+  const i = size === 'sm' ? 16 : size === 'lg' ? 21 : 18;
+  if (art) {
+    const imgSize = size === 'sm' ? 'h-[26px] w-[26px]' : size === 'lg' ? 'h-[40px] w-[40px]' : 'h-[32px] w-[32px]';
+    return (
+      <span
+        className={cn(
+          'art-stage inline-flex shrink-0 items-center justify-center border shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]',
+          s,
+          className,
+        )}
+        aria-hidden
+      >
+        <img src={`/icons/${art}.webp`} alt="" decoding="async" draggable={false} className={cn('art-drop-sm select-none object-contain', imgSize)} />
+      </span>
+    );
+  }
   return (
-    <span className={cn('inline-flex shrink-0 items-center justify-center border', s, TONE[tone].soft, TONE[tone].border, TONE[tone].text, className)} aria-hidden>
-      <Icon size={i} strokeWidth={1.9} />
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center border shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]',
+        s,
+        TONE[tone].soft,
+        TONE[tone].border,
+        TONE[tone].text,
+        className,
+      )}
+      aria-hidden
+    >
+      {Icon && <Icon size={i} strokeWidth={1.85} fill="currentColor" fillOpacity={0.14} />}
     </span>
   );
 }
@@ -295,7 +332,7 @@ export function KpiCard({
   );
 }
 
-/** Crisp bold-outlined editorial vector artwork, matching the template-card style in the reference. */
+/** Cohesive sculpted 3D NERV icon artwork (violet-indigo & coral-peach WebP set in public/icons/). */
 export type ArtKind =
   | 'drill'
   | 'round'
@@ -308,116 +345,59 @@ export type ArtKind =
   | 'companies'
   | 'form'
   | 'reports'
-  | 'progress';
+  | 'progress'
+  | 'library'
+  | 'bank'
+  | 'safety'
+  | 'streak';
 
-export function BannerArt({ kind, className }: { kind: ArtKind; className?: string }) {
-  const stroke = 'rgb(var(--ink))';
-  const paper = 'rgb(var(--paper))';
+const ART_SIZES = {
+  xs: 'h-6 w-6 art-drop-sm',
+  sm: 'h-8 w-8 art-drop-sm',
+  md: 'h-10 w-10 art-drop-sm',
+  lg: 'h-12 w-12 art-drop-sm',
+  xl: 'h-[76px] w-[76px] art-drop',
+  hero: 'h-[88px] w-[88px] art-drop',
+} as const;
+
+export function ArtIcon({
+  kind,
+  size = 'md',
+  className,
+}: {
+  kind: ArtKind;
+  size?: keyof typeof ART_SIZES;
+  className?: string;
+}) {
   return (
-    <svg viewBox="0 0 88 64" fill="none" className={cn('h-[60px] w-[84px]', className)} aria-hidden="true">
-      {kind === 'drill' && (
-        <>
-          <rect x="19" y="13" width="50" height="38" rx="6" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <path d="M47 13h16a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H47V13Z" fill="#10B981" stroke={stroke} strokeWidth="2.2" />
-          <line x1="27" y1="25" x2="39" y2="25" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <line x1="27" y1="33" x2="39" y2="33" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <line x1="27" y1="41" x2="35" y2="41" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M56 26l-4 7h6l-3 7" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      )}
-      {kind === 'round' && (
-        <>
-          <path d="M24 30h8l20-12v28L32 34h-8a4 4 0 0 1-4-4Z" fill="#2563EB" stroke={stroke} strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M31 34l3 14" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M59 24c4 3 4 13 0 16M65 19c7 6 7 20 0 26" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-        </>
-      )}
-      {kind === 'mock' && (
-        <>
-          <circle cx="44" cy="32" r="18" fill="#7C3AED" stroke={stroke} strokeWidth="2.2" />
-          <circle cx="44" cy="32" r="11" fill={paper} stroke={stroke} strokeWidth="2" />
-          <path d="M44 10v44M22 32h44M28.5 16.5l31 31M59.5 16.5l-31 31" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-          <circle cx="44" cy="32" r="4.5" fill="#7C3AED" stroke={stroke} strokeWidth="2" />
-        </>
-      )}
-      {kind === 'panel' && (
-        <>
-          <rect x="16" y="34" width="56" height="16" rx="4" fill="#F59E0B" stroke={stroke} strokeWidth="2.2" />
-          <circle cx="28" cy="24" r="6" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <circle cx="44" cy="20" r="7" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <circle cx="60" cy="24" r="6" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <line x1="25" y1="42" x2="63" y2="42" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-        </>
-      )}
-      {kind === 'training' && (
-        <>
-          <path d="M24 41L44 19L64 36L46 47Z" stroke={stroke} strokeWidth="2.2" strokeLinejoin="round" />
-          <circle cx="44" cy="19" r="7.5" fill="#7C3AED" stroke={stroke} strokeWidth="2.2" />
-          <circle cx="24" cy="41" r="6" fill="#2563EB" stroke={stroke} strokeWidth="2.2" />
-          <circle cx="64" cy="36" r="6" fill="#10B981" stroke={stroke} strokeWidth="2.2" />
-          <circle cx="46" cy="47" r="5" fill={paper} stroke={stroke} strokeWidth="2.2" />
-        </>
-      )}
-      {kind === 'mistakes' && (
-        <>
-          <circle cx="38" cy="30" r="15" fill="#F43F5E" stroke={stroke} strokeWidth="2.2" />
-          <circle cx="38" cy="30" r="8.5" fill={paper} stroke={stroke} strokeWidth="2" />
-          <path d="M38 25v6M38 35v0.5" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M49 41l12 11" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" />
-        </>
-      )}
-      {kind === 'course' && (
-        <>
-          <path d="M18 19c8-3 18-3 26 3 8-6 18-6 26-3v28c-8-3-18-3-26 3-8-6-18-6-26-3V19Z" fill={paper} stroke={stroke} strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M44 22c8-6 18-6 26-3v28c-8-3-18-3-26 3V22Z" fill="#2563EB" stroke={stroke} strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M25 28h11M25 35h11M52 28h11M52 35h9" stroke={stroke} strokeWidth="1.9" strokeLinecap="round" />
-        </>
-      )}
-      {kind === 'written' && (
-        <>
-          <rect x="24" y="10" width="38" height="44" rx="5" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <path d="M32 22h18M32 30h22M32 38h14" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-          <path d="M51 34l14-14 6 6-14 14-8 2 2-8Z" fill="#0EA5E9" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
-        </>
-      )}
-      {kind === 'companies' && (
-        <>
-          <path d="M44 13v33M33 23h22" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" />
-          <circle cx="44" cy="12" r="4.5" fill="#F59E0B" stroke={stroke} strokeWidth="2.1" />
-          <path d="M24 34c0 12 9 18 20 18s20-6 20-18" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" fill="none" />
-          <path d="M20 38l4-4 5 4M68 38l-4-4-5 4" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      )}
-      {kind === 'form' && (
-        <>
-          <rect x="18" y="14" width="52" height="36" rx="6" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <circle cx="33" cy="29" r="6" fill="#10B981" stroke={stroke} strokeWidth="2" />
-          <path d="M24 42c1.5-4.5 5-6 9-6s7.5 1.5 9 6" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-          <line x1="48" y1="26" x2="62" y2="26" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <line x1="48" y1="33" x2="60" y2="33" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <line x1="48" y1="40" x2="57" y2="40" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-        </>
-      )}
-      {kind === 'reports' && (
-        <>
-          <rect x="19" y="12" width="50" height="40" rx="6" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <rect x="28" y="34" width="7" height="10" rx="1.5" fill="#93C5FD" stroke={stroke} strokeWidth="1.8" />
-          <rect x="40.5" y="27" width="7" height="17" rx="1.5" fill="#3B82F6" stroke={stroke} strokeWidth="1.8" />
-          <rect x="53" y="20" width="7" height="24" rx="1.5" fill="#1D4ED8" stroke={stroke} strokeWidth="1.8" />
-        </>
-      )}
-      {kind === 'progress' && (
-        <>
-          <rect x="16" y="12" width="56" height="40" rx="6" fill={paper} stroke={stroke} strokeWidth="2.2" />
-          <path d="M24 41l12-11 10 6 16-16" stroke="#10B981" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M54 20h8v8" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      )}
-    </svg>
+    <img
+      src={`/icons/${kind}.webp`}
+      alt=""
+      decoding="async"
+      draggable={false}
+      aria-hidden="true"
+      className={cn('shrink-0 select-none object-contain', ART_SIZES[size], className)}
+    />
   );
 }
 
-/** Pastel-banner card directly inspired by the first UI reference. */
+export function BannerArt({ kind, className }: { kind: ArtKind; className?: string }) {
+  return <ArtIcon kind={kind} size="hero" className={className} />;
+}
+
+/** Refined tonal accent glow layered gently over `.art-stage` so every card feels cohesive with NERV's violet-coral 3D icons. */
+export const STAGE_GLOW: Record<Tone, string> = {
+  violet: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(139_92_246/0.16),transparent_70%)]',
+  blue: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(59_130_246/0.14),transparent_70%)]',
+  emerald: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(16_185_129/0.13),transparent_70%)]',
+  amber: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(245_158_11/0.14),transparent_70%)]',
+  rose: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(244_63_94/0.14),transparent_70%)]',
+  cyan: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(14_165_233/0.14),transparent_70%)]',
+  pink: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(236_72_153/0.14),transparent_70%)]',
+  slate: 'after:bg-[radial-gradient(60%_70%_at_85%_15%,rgb(148_163_184/0.12),transparent_70%)]',
+};
+
+/** Crafted feature card pairing a refined studio stage with a sculpted 3D NERV icon. */
 export function VisualCard({
   tone,
   art,
@@ -438,17 +418,22 @@ export function VisualCard({
   className?: string;
 }) {
   return (
-    <div className={cn('group flex h-full flex-col overflow-hidden rounded-[14px] border border-border bg-surface p-2 shadow-[var(--lift)] transition-all duration-150 hover:border-border-strong', className)}>
-      <div className={cn('relative flex h-[98px] items-center justify-center rounded-[10px] border', TONE[tone].soft, TONE[tone].border)}>
+    <div className={cn('group flex h-full flex-col overflow-hidden rounded-[16px] border border-border bg-surface p-2 shadow-[var(--lift)] transition-all duration-200 hover:border-border-strong', className)}>
+      <div
+        className={cn(
+          'art-stage relative flex h-[122px] items-center justify-center overflow-hidden rounded-[11px] border after:pointer-events-none after:absolute after:inset-0',
+          STAGE_GLOW[tone],
+        )}
+      >
         {badge && (
-          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-white shadow-sm">
+          <span className="absolute left-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full border border-border bg-surface/90 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm">
             {BadgeIcon && <BadgeIcon size={11} className={TONE[tone].text} aria-hidden />}
             {badge}
           </span>
         )}
-        <BannerArt kind={art} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.03]" />
+        <BannerArt kind={art} className="relative z-10 h-[82px] w-[82px] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-[1.05]" />
       </div>
-      <div className="flex flex-1 flex-col px-2 pb-2 pt-3">
+      <div className="flex flex-1 flex-col px-2.5 pb-2 pt-3">
         <div className="text-[15px] font-semibold leading-[1.3] text-white">{title}</div>
         <div className="mt-1 text-[13px] leading-[1.45] text-calm">{detail}</div>
         {footer && <div className="mt-auto pt-3">{footer}</div>}

@@ -99,7 +99,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
               const on = active(i);
               return (
                 <Link key={i.to} to={link(i)} aria-current={on ? 'page' : undefined} className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium transition-colors', on ? 'border border-border bg-primary text-white shadow-sm' : 'border border-transparent text-calm hover:bg-primary/70 hover:text-white')}>
-                  <i.icon size={14} strokeWidth={on ? 2.1 : 1.8} className={cn('hidden lg:block', on ? 'text-accent' : 'text-calm-faint')} aria-hidden />
+                  <i.icon size={15} strokeWidth={on ? 2.1 : 1.75} fill="currentColor" fillOpacity={on ? 0.16 : 0} className={cn('hidden lg:block', on ? 'text-accent' : 'text-calm-faint')} aria-hidden />
                   {i.label}
                 </Link>
               );

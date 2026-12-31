@@ -7,6 +7,7 @@ import { useApi } from '../../api/useApi';
 import { BarChart } from '../../components/charts';
 import { Shell } from '../../components/Shell';
 import { Figures, LinkButton, Meter, PageTitle, Quiet, READY, Rows, Section, Stage, Stale, day, missingWords, pending, plural, sentence, textLink } from '../../components/parts';
+import { ArtIcon } from '../../components/visual';
 import { Button, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -55,14 +56,17 @@ function Content({ d, batch, reload }: { d: TeachOverview; batch: string; reload
   };
   if (!d.batches.length && !d.totals.students && !d.totals.invited) {
     return (
-      <Stage className="mt-6">
-        <h2 className="font-montserrat text-[23px] font-bold tracking-[-0.02em]">Set up your first class</h2>
-        <ol className="mt-4 max-w-[58ch] list-decimal space-y-2.5 pl-5 text-[15px] leading-[1.55] text-calm marker:text-white">
-          <li>Make a batch with its start date and course.</li>
-          <li>Add your students by typing them, or bring in the list you already have in Excel.</li>
-          <li>Send each one their link, or show the class link in the room.</li>
-        </ol>
-        <LinkButton to={on('/teach/batches')} size="lg" className="mt-6">Make a batch</LinkButton>
+      <Stage className="mt-6 flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-montserrat text-[23px] font-bold tracking-[-0.02em]">Set up your first class</h2>
+          <ol className="mt-4 max-w-[58ch] list-decimal space-y-2.5 pl-5 text-[15px] leading-[1.55] text-calm marker:text-white">
+            <li>Make a batch with its start date and course.</li>
+            <li>Add your students by typing them, or bring in the list you already have in Excel.</li>
+            <li>Send each one their link, or show the class link in the room.</li>
+          </ol>
+          <LinkButton to={on('/teach/batches')} size="lg" className="mt-6">Make a batch</LinkButton>
+        </div>
+        <ArtIcon kind="panel" size="hero" className="hidden sm:block" />
       </Stage>
     );
   }

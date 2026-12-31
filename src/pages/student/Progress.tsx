@@ -1,6 +1,6 @@
 /** How it is going: Ref 3/4 KPI cards with sparklines & segmented bars, score chart, round cards, streak grid, and topic cards. */
 import { Link } from 'react-router';
-import { ChevronDown, ShieldAlert, TrendingUp } from 'lucide-react';
+import { ChevronDown, ShieldAlert } from 'lucide-react';
 import type { ProgressView } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
 import { LineChart } from '../../components/charts';
@@ -75,7 +75,7 @@ export default function Progress() {
                   return (
                     <li key={b.id}>
                       <Link to={`/reports/${b.id}`} className="flex flex-wrap items-center gap-4 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
-                        <IconTile icon={TrendingUp} tone={up >= 0 ? 'emerald' : 'amber'} size="sm" />
+                        <IconTile art="progress" size="md" />
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-semibold text-white">{day(b.date)}</span>
                           <span className="block text-[13px] text-calm">{i === 0 ? 'Where you began' : up === 0 ? 'The same as the first' : `${Math.abs(up)} points ${up > 0 ? 'above' : 'below'} the first`}</span>
@@ -100,7 +100,7 @@ export default function Progress() {
                   <div key={r.round} className="rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <IconTile icon={meta.icon} tone={meta.tone} size="sm" />
+                        <IconTile art={meta.art} size="md" />
                         <div>
                           <span className="block text-[14.5px] font-semibold text-white">{ROUND[r.round]}</span>
                           <span className="block text-[12px] text-calm">{plural(r.marked, 'answer')}</span>

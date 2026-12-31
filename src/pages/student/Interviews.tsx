@@ -9,7 +9,6 @@ import {
   Compass,
   Mic,
   Sparkles,
-  UserRound,
   Users,
 } from 'lucide-react';
 import { COMPANIES } from '../../../shared/companies';
@@ -18,7 +17,7 @@ import type { LearnHome } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
 import { LinkButton, PageTitle, Section, Stage, Stale, Wrong, ago, kindOf, pending, textLink } from '../../components/parts';
-import { BannerArt, IconTile, Pill, SegmentedBar, TONE, companyTone, type ArtKind, type Tone } from '../../components/visual';
+import { ArtIcon, BannerArt, IconTile, Pill, STAGE_GLOW, SegmentedBar, TONE, companyTone, type ArtKind, type Tone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useStart } from './useStart';
@@ -88,17 +87,22 @@ function Content({ data }: { data: LearnHome }) {
                     next ? 'border-accent/60 ring-1 ring-accent/20' : 'border-border',
                   )}
                 >
-                  <div className={cn('relative flex h-[116px] items-center justify-center rounded-[11px] border', TONE[style.tone].soft, TONE[style.tone].border)}>
-                    <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm">
+                  <div
+                    className={cn(
+                      'art-stage relative flex h-[144px] items-center justify-center overflow-hidden rounded-[12px] border after:pointer-events-none after:absolute after:inset-0',
+                      STAGE_GLOW[style.tone],
+                    )}
+                  >
+                    <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full border border-border bg-surface/90 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm">
                       <TagIcon size={11} className={TONE[style.tone].text} aria-hidden />
                       {style.tag}
                     </span>
                     {next && (
-                      <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-on shadow-sm">
+                      <span className="absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-on shadow-sm">
                         Next in your plan
                       </span>
                     )}
-                    <BannerArt kind={style.art} className="h-[68px] w-[96px] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.04]" />
+                    <BannerArt kind={style.art} className="relative z-10 h-[96px] w-[96px] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-[1.05]" />
                   </div>
                   <div className="flex flex-1 flex-col px-2 pb-2 pt-3.5">
                     <div className="flex items-start justify-between gap-3">
@@ -131,7 +135,7 @@ function Content({ data }: { data: LearnHome }) {
       {/* Allowance bar */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-border bg-surface px-4 py-3 shadow-[var(--lift)]">
         <div className="flex items-center gap-3">
-          <IconTile icon={Mic} tone="violet" size="sm" />
+          <IconTile art="round" size="sm" />
           <p className="tnum text-[13px] font-medium text-white">
             {a.today} of {a.perDay} interviews done today
             {a.limit !== null && <span className="font-normal text-calm"> · {a.total} of {a.limit} in the course</span>}
@@ -144,8 +148,8 @@ function Content({ data }: { data: LearnHome }) {
 
       {/* Your form card */}
       <Section title="Your form" note="A real panel has your form on the table and asks about your marks, your family and your hobbies. This one does the same.">
-        <Link to="/form" className="flex flex-wrap items-center gap-4 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
-          <IconTile icon={UserRound} tone={data.formFilled ? 'emerald' : 'amber'} size="lg" />
+        <Link to="/form" className="group flex flex-wrap items-center gap-4 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+          <ArtIcon kind="form" size="lg" className="transition-transform duration-200 group-hover:scale-[1.04]" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[15px] font-semibold text-white">Candidate form</span>

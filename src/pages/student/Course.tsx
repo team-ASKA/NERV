@@ -1,12 +1,12 @@
 /** The curriculum & resource library: visual hero for this week, ebooks/PDFs/question banks, and expandable week cards. */
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, BookMarked, BookOpen, Check, ChevronDown, Download, ExternalLink, FilePenLine, FileQuestion, FileText, Library, Link2, ShieldAlert, Sparkles } from 'lucide-react';
+import { ArrowRight, BookMarked, BookOpen, Check, ChevronDown, Download, ExternalLink, FileQuestion, FileText, Library, Link2, ShieldAlert, Sparkles } from 'lucide-react';
 import type { CourseView, ResourceItem, ResourceKind } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
 import { PageTitle, Section, day, pending, sentence } from '../../components/parts';
 import { Shell } from '../../components/Shell';
-import { BannerArt, IconTile, Pill, ROUND_META, SafetyPill, SegmentedBar, StandingPill, type Tone } from '../../components/visual';
+import { ArtIcon, BannerArt, IconTile, Pill, ROUND_META, STAGE_GLOW, SafetyPill, SegmentedBar, StandingPill, type Tone } from '../../components/visual';
 import { cn } from '../../lib/cn';
 
 type Week = CourseView['weeks'][number];
@@ -42,11 +42,11 @@ export default function Course() {
         <>
           {now && (
             <div className="settle settle-1 mt-6 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[rgb(var(--edge-blue))] bg-[rgb(var(--tint-blue))]/55 px-5 py-5 sm:px-7">
-                <div className="min-w-0 flex-1">
+              <div className={cn('art-stage relative flex flex-wrap items-center justify-between gap-4 overflow-hidden border-b px-5 py-5 sm:px-7 after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW.blue)}>
+                <div className="relative z-10 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-white shadow-sm">
-                      <Sparkles size={12} className="text-[rgb(var(--hue-blue))]" aria-hidden />
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface/90 px-2.5 py-0.5 text-[12px] font-semibold text-white shadow-sm backdrop-blur-sm">
+                      <Sparkles size={12} className="text-[rgb(var(--hue-violet))]" aria-hidden />
                       Week {now.week}/{d!.weeks.length}
                     </span>
                     {now.benchmark && <Pill tone="violet">Benchmark</Pill>}
@@ -64,13 +64,13 @@ export default function Course() {
                         value={now.topics.filter((t) => t.standing === 'strong').length}
                         max={now.topics.length}
                         segments={Math.min(10, Math.max(2, now.topics.length))}
-                        tone="blue"
+                        tone="violet"
                         label="This week's progress"
                       />
                     </div>
                   )}
                 </div>
-                <BannerArt kind="course" className="hidden h-[66px] w-[92px] shrink-0 sm:block" />
+                <BannerArt kind="course" className="relative z-10 hidden h-[92px] w-[92px] shrink-0 sm:block" />
               </div>
 
               <div className="p-4 sm:p-6">
@@ -120,13 +120,13 @@ export default function Course() {
           )}
 
           {/* Compact Written test link banner */}
-          <Link to="/test" className="group mt-6 flex items-center gap-3.5 rounded-[15px] border border-[rgb(var(--edge-cyan))] bg-[rgb(var(--tint-cyan))]/40 p-4 shadow-[var(--lift)] transition-all hover:border-[rgb(var(--hue-cyan))]">
-            <IconTile icon={FilePenLine} tone="cyan" size="md" className="!bg-surface" />
+          <Link to="/test" className="art-stage group mt-6 flex items-center gap-4 rounded-[16px] border p-4 shadow-[var(--lift)] transition-all hover:border-border-strong">
+            <ArtIcon kind="written" size="lg" className="transition-transform duration-200 group-hover:scale-[1.06]" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[14.5px] font-semibold text-white">IMU-CET & Teacher Written Tests</span>
+              <span className="block text-[15px] font-semibold text-white">IMU-CET & Teacher Written Tests</span>
               <span className="block text-[12.5px] text-calm">Papers, subject drills & live tests</span>
             </span>
-            <ArrowRight size={17} className="shrink-0 text-[rgb(var(--hue-cyan))] transition-transform group-hover:translate-x-0.5" aria-hidden />
+            <ArrowRight size={17} className="shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
           </Link>
 
           <Section title={now ? 'All weeks' : 'Curriculum'}>

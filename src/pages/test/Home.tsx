@@ -7,7 +7,7 @@ import { useApi } from '../../api/useApi';
 import { LineChart } from '../../components/charts';
 import { LinkButton, PageTitle, Quiet, Section, Stage, Stale, Wrong, day, pending, plural, textLink } from '../../components/parts';
 import { Shell } from '../../components/Shell';
-import { BannerArt, IconTile, Pill, RadialRing, SUBJECT_META, SegmentedBar, StandingPill, TONE, companyTone } from '../../components/visual';
+import { BannerArt, IconTile, Pill, RadialRing, STAGE_GLOW, SUBJECT_META, SegmentedBar, StandingPill, TONE, companyTone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useBegin } from './useBegin';
@@ -88,11 +88,11 @@ function Content({ d, customTests }: { d: CetHome; customTests: StudentCustomTes
         </Stage>
       ) : (
         <div className="settle settle-1 mt-6 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[rgb(var(--edge-cyan))] bg-[rgb(var(--tint-cyan))]/55 px-5 py-5 sm:px-7">
-            <div className="min-w-0 flex-1">
+          <div className={cn('art-stage relative flex flex-wrap items-center justify-between gap-4 overflow-hidden border-b px-5 py-5 sm:px-7 after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW.cyan)}>
+            <div className="relative z-10 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-white shadow-sm">
-                  <Sparkles size={12} className="text-[rgb(var(--hue-cyan))]" aria-hidden />
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface/90 px-2.5 py-0.5 text-[12px] font-semibold text-white shadow-sm backdrop-blur-sm">
+                  <Sparkles size={12} className="text-[rgb(var(--hue-violet))]" aria-hidden />
                   {d.week ? `Week ${week.week}: ${week.title}` : 'Before your course begins'}
                 </span>
                 {size && <Pill tone="slate" icon={Clock} className="tnum">{size.questions} Qs · {size.minutes} min</Pill>}
@@ -102,7 +102,7 @@ function Content({ d, customTests }: { d: CetHome; customTests: StudentCustomTes
               </h2>
               {size && <p className="tnum mt-1.5 max-w-[56ch] text-[14px] leading-[1.5] text-calm">{size.questions} questions in {size.minutes} minutes{size.wrong ? `, ${size.wrong} off for a wrong answer` : ''}. Do this week’s topics first, and the test at the end of the week.</p>}
             </div>
-            <BannerArt kind="written" className="hidden h-[68px] w-[96px] shrink-0 sm:block" />
+            <BannerArt kind="written" className="relative z-10 hidden h-[92px] w-[92px] shrink-0 sm:block" />
           </div>
           <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-7">
             {size && <Button size="lg" loading={busy} disabled={!ready} rightIcon={<ArrowRight size={16} aria-hidden />} onClick={() => begin({ what: week.test.what, clock: { name: subject ? `the ${week.test.name} test` : week.test.name, ...size } })}>Start this test</Button>}
@@ -131,7 +131,7 @@ function Content({ d, customTests }: { d: CetHome; customTests: StudentCustomTes
                   {done && t.attempt?.percent !== null && t.attempt?.percent !== undefined ? (
                     <RadialRing value={t.attempt.percent} max={100} size={48} stroke={5} tone={t.attempt.percent >= 70 ? 'emerald' : t.attempt.percent >= 45 ? 'blue' : 'amber'} center={`${t.attempt.percent}%`} label={t.title} />
                   ) : (
-                    <IconTile icon={FilePenLine} tone={running ? 'amber' : 'emerald'} size="md" />
+                    <IconTile art="bank" size="lg" />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">

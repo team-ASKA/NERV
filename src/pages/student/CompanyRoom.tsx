@@ -4,7 +4,7 @@ import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
 import { COMPANIES_CHECKED, companyById, type Basis, type Fact } from '../../../shared/companies';
 import { Shell } from '../../components/Shell';
 import { LinkButton, PageTitle, Section, Wrong, day } from '../../components/parts';
-import { BannerArt, Pill, TONE, companyTone, type Tone } from '../../components/visual';
+import { BannerArt, Pill, STAGE_GLOW, TONE, companyTone, type Tone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useStart } from './useStart';
@@ -26,8 +26,8 @@ export default function CompanyRoom() {
       <PageTitle back={{ to: '/interviews', label: 'Interviews' }} note={`Practice in the style of ${c.short}. NERV has no connection with the company, and it did not take part in this.`}>{c.name}</PageTitle>
 
       <div className="settle settle-1 mt-6 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
-        <div className={cn('flex flex-wrap items-center justify-between gap-4 border-b px-5 py-5 sm:px-7', TONE[tone].soft, TONE[tone].border)}>
-          <div className="flex items-center gap-3.5">
+        <div className={cn('art-stage relative flex flex-wrap items-center justify-between gap-4 overflow-hidden border-b px-5 py-5 sm:px-7 after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW[tone])}>
+          <div className="relative z-10 flex items-center gap-3.5">
             <span className={cn('flex h-12 w-12 items-center justify-center rounded-[12px] border border-border bg-surface font-montserrat text-[16px] font-bold shadow-sm', TONE[tone].text)}>
               {c.short.slice(0, 2).toUpperCase()}
             </span>
@@ -38,7 +38,7 @@ export default function CompanyRoom() {
               <p className="mt-1 text-[13px] text-calm">3-person panel interview · Captain, Chief Engineer & HR</p>
             </div>
           </div>
-          <BannerArt kind="companies" className="hidden h-[60px] w-[84px] shrink-0 sm:block" />
+          <BannerArt kind="companies" className="relative z-10 hidden h-[86px] w-[86px] shrink-0 sm:block" />
         </div>
         <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-7">
           <Button size="lg" loading={go.busy} rightIcon={<ArrowRight size={16} aria-hidden />} onClick={() => go.start({ kind: 'panel', company: c.id })}>Start this interview</Button>

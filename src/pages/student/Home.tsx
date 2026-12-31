@@ -9,13 +9,11 @@ import {
   Check,
   Clock,
   FilePenLine,
-  FileText,
   Flame,
   Library,
   Megaphone,
   MessageSquare,
   Mic,
-  PenLine,
   ShieldAlert,
   Sparkles,
   UserRound,
@@ -25,7 +23,7 @@ import { api } from '../../api/client';
 import { useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
 import { LinkButton, Score, Section, Stage, Stale, Wrong, ago, day, due, kindOf, lower, pending, plural, sentence, textLink } from '../../components/parts';
-import { DayDots, IconTile, Pill, ROUND_META, RadialRing, SegmentedBar, SparkLine, TONE, VisualCard, type Tone } from '../../components/visual';
+import { ArtIcon, DayDots, IconTile, Pill, ROUND_META, RadialRing, SegmentedBar, SparkLine, VisualCard, type ArtKind, type Tone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useSession } from '../../session/SessionContext';
@@ -118,7 +116,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
           <div className="flex flex-col justify-between rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12.5px] font-medium text-calm">Interviews</span>
-              <IconTile icon={Mic} tone="violet" size="sm" />
+              <ArtIcon kind="round" size="md" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="tnum font-montserrat text-[28px] font-bold leading-none text-white">{data.history.length}</span>
@@ -147,7 +145,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
           <div className="flex flex-col justify-between rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12.5px] font-medium text-calm">Streak</span>
-              <IconTile icon={Flame} tone="amber" size="sm" />
+              <ArtIcon kind="streak" size="md" />
             </div>
             <div className="mt-2 flex items-baseline gap-1.5">
               <span className="tnum font-montserrat text-[28px] font-bold leading-none text-white">{data.streak}d</span>
@@ -301,7 +299,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
             {last.map((h) => (
               <li key={h.id}>
                 <Link to={`/reports/${h.id}`} className="flex items-center gap-3.5 rounded-[12px] border border-border bg-surface px-4 py-3 shadow-[var(--lift)] transition-colors hover:border-border-strong">
-                  <IconTile icon={FileText} tone={h.benchmark ? 'violet' : 'blue'} size="sm" />
+                  <IconTile art="reports" size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] font-semibold text-white">{day(h.date)}</span>
                     {h.benchmark && <Pill tone="violet" className="mt-0.5">Benchmark</Pill>}
@@ -336,7 +334,7 @@ function LiveTestCard({ test: t }: { test: StudentCustomTest }) {
       {done && t.attempt?.percent !== null && t.attempt?.percent !== undefined ? (
         <RadialRing value={t.attempt.percent} max={100} size={46} stroke={5} tone={t.attempt.percent >= 70 ? 'emerald' : t.attempt.percent >= 45 ? 'blue' : 'amber'} center={`${t.attempt.percent}%`} label={t.title} />
       ) : (
-        <IconTile icon={FilePenLine} tone={running ? 'amber' : 'emerald'} size="lg" />
+        <IconTile art="bank" size="lg" />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -365,10 +363,10 @@ interface Mission {
   to?: string;
   press?: () => void;
   verb: string;
-  icon: typeof BookOpen;
+  art: ArtKind;
 }
 
-/** Compact 2x2 visual mission tiles with clear color-coded state & minimal text. */
+/** Compact 2x2 visual mission tiles with sculpted NERV icons and crisp state cues. */
 function MissionGrid({ items, busy }: { items: Mission[]; busy: boolean }) {
   const nextIdx = items.findIndex((s) => !s.done);
   return (
@@ -383,23 +381,17 @@ function MissionGrid({ items, busy }: { items: Mission[]; busy: boolean }) {
               m.done
                 ? 'border-border bg-primary/40 opacity-85'
                 : isNext
-                  ? cn(TONE[m.tone].border, TONE[m.tone].soft, 'shadow-sm')
+                  ? 'border-accent/45 bg-[rgb(var(--tint-violet))]/35 shadow-sm'
                   : 'border-border bg-surface hover:border-border-strong',
             )}
           >
-            <span
-              className={cn(
-                'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border',
-                m.done
-                  ? 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))] text-[rgb(var(--hue-emerald))]'
-                  : isNext
-                    ? cn('border-transparent', TONE[m.tone].solid)
-                    : cn(TONE[m.tone].soft, TONE[m.tone].border, TONE[m.tone].text),
-              )}
-              aria-hidden
-            >
-              {m.done ? <Check size={19} strokeWidth={2.5} /> : <m.icon size={19} strokeWidth={2} />}
-            </span>
+            {m.done ? (
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))] text-[rgb(var(--hue-emerald))]" aria-hidden>
+                <Check size={19} strokeWidth={2.5} />
+              </span>
+            ) : (
+              <IconTile art={m.art} size="lg" />
+            )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className={cn('truncate text-[14.5px] font-semibold', m.done ? 'text-calm line-through decoration-calm/50' : 'text-white')}>{m.label}</span>
@@ -430,9 +422,9 @@ function First({ data }: { data: LearnHome }) {
   const { start, busy, problem } = useStart();
   const drill = data.kinds.find((k) => k.kind === 'drill')!;
   const items: Mission[] = [
-    { key: 'try', label: 'Try one question', chip: '2 min · Mic check', tone: 'blue', icon: PenLine, done: data.practiceDone > 0, to: '/practice', verb: data.practiceDone > 0 ? 'Again' : 'Try' },
-    { key: 'form', label: 'Candidate form', chip: '3 min', tone: 'emerald', icon: UserRound, done: data.formFilled, to: '/form', verb: data.formFilled ? 'View' : 'Fill' },
-    { key: 'interview', label: 'First mock interview', chip: `${drill.questions} Qs · ${drill.minutes}m`, tone: 'violet', icon: Mic, done: false, press: () => start({ kind: 'drill' }), verb: 'Start' },
+    { key: 'try', label: 'Try one question', chip: '2 min · Mic check', tone: 'blue', art: 'drill', done: data.practiceDone > 0, to: '/practice', verb: data.practiceDone > 0 ? 'Again' : 'Try' },
+    { key: 'form', label: 'Candidate form', chip: '3 min', tone: 'emerald', art: 'form', done: data.formFilled, to: '/form', verb: data.formFilled ? 'View' : 'Fill' },
+    { key: 'interview', label: 'First mock interview', chip: `${drill.questions} Qs · ${drill.minutes}m`, tone: 'violet', art: 'round', done: false, press: () => start({ kind: 'drill' }), verb: 'Start' },
   ];
   return (
     <Stage className="mt-6">
@@ -475,19 +467,19 @@ function Today({ data }: { data: LearnHome }) {
   }
   const items: Mission[] = [
     ...(t.lesson ? [{
-      key: 'lesson', label: sentence(t.lesson.name), chip: t.lesson.read ? 'Done' : '3 min read', tone: 'blue' as Tone, icon: BookOpen,
+      key: 'lesson', label: sentence(t.lesson.name), chip: t.lesson.read ? 'Done' : '3 min read', tone: 'blue' as Tone, art: 'course' as ArtKind,
       done: t.lesson.read, to: `/lessons/${encodeURIComponent(t.lesson.id)}`, verb: t.lesson.read ? 'Re-read' : 'Read',
     }] : []),
     {
-      key: 'practice', label: 'Practice drill', chip: `${t.practice.done}/${t.practice.of} Qs`, tone: 'emerald', icon: PenLine,
+      key: 'practice', label: 'Practice drill', chip: `${t.practice.done}/${t.practice.of} Qs`, tone: 'emerald', art: 'drill',
       done: t.practice.done >= t.practice.of, to: '/practice', verb: 'Go',
     },
     ...(t.written ? [{
-      key: 'written', label: 'Written test', topic: t.written.topic ? lower(t.written.topic.name) : undefined, chip: `${t.written.done}/${t.written.of} Qs`, tone: 'cyan' as Tone, icon: FilePenLine,
+      key: 'written', label: 'Written test', topic: t.written.topic ? lower(t.written.topic.name) : undefined, chip: `${t.written.done}/${t.written.of} Qs`, tone: 'cyan' as Tone, art: 'written' as ArtKind,
       done: t.written.done >= t.written.of, to: t.written.topic ? `/test/topics/${t.written.topic.id}` : '/test', verb: 'Open',
     }] : []),
     {
-      key: 'interview', label: kind.label, chip: a.today > 0 ? `${a.today}/${a.perDay} today` : `${kind.questions} Qs · ${kind.minutes}m`, tone: 'violet', icon: Mic,
+      key: 'interview', label: kind.label, chip: a.today > 0 ? `${a.today}/${a.perDay} today` : `${kind.questions} Qs · ${kind.minutes}m`, tone: 'violet', art: 'round',
       done: a.today > 0, verb: spent ?? 'Start',
       ...(spent ? {} : { press: () => start({ kind: kind.kind }) }),
     },
@@ -526,10 +518,10 @@ function Task({ task: t, spent }: { task: AssignmentForStudent; spent: string | 
     : t.type === 'test' ? sizeWords(t.paper ?? '')
     : t.type === 'lesson' ? `Lesson · ${lower(topic ?? '')}`
     : `${plural(t.amount ?? 1, 'answer')}${t.soFar > 0 ? ` (${t.soFar} done)` : ''}`;
-  const icon = t.type === 'interview' ? Mic : t.type === 'test' ? FilePenLine : t.type === 'lesson' ? BookOpen : PenLine;
+  const art: ArtKind = t.type === 'interview' ? 'round' : t.type === 'test' ? 'written' : t.type === 'lesson' ? 'course' : 'drill';
   return (
     <li className="flex flex-wrap items-center gap-3.5 rounded-[14px] border border-border bg-surface p-3.5 shadow-[var(--lift)]">
-      <IconTile icon={icon} tone={when.late ? 'amber' : 'blue'} size="sm" />
+      <IconTile art={art} size="md" />
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[14.5px] font-semibold text-white">{t.title || what}</p>

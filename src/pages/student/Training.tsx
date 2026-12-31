@@ -14,7 +14,6 @@ import {
   Lightbulb,
   Mic,
   PenLine,
-  ShieldAlert,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
@@ -24,7 +23,7 @@ import { api } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
 import { IDEA, LinkButton, PageTitle, ROUND, Section, Stale, Wrong, ago, pending, plural, sentence, textLink } from '../../components/parts';
-import { IconTile, KpiCard, Pill, ROUND_META, SafetyPill, SegmentedBar, StandingPill, TONE, type Tone } from '../../components/visual';
+import { ArtIcon, IconTile, KpiCard, Pill, ROUND_META, SafetyPill, SegmentedBar, StandingPill, type Tone } from '../../components/visual';
 import { Button, Select, useConfirm } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { Coach, type CoachAsk } from './Coach';
@@ -272,7 +271,7 @@ function Content({ d, change, reload, again }: { d: KnowledgeView; change: (f: (
               <details key={a} className="group overflow-hidden rounded-[14px] border border-border bg-surface shadow-[var(--lift)]">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 hover:bg-primary/40">
                   <span className="flex items-center gap-3">
-                    <IconTile icon={meta.icon} tone={meta.tone} size="sm" />
+                    <IconTile art={meta.art} size="md" />
                     <span>
                       <span className="block text-[15px] font-semibold text-white">{ROUND[a]}</span>
                       <span className="tnum block text-[12px] text-calm">{strong} of {own.length} strong</span>
@@ -314,10 +313,13 @@ function Plan({ d, steps, begun, joined, onJoin, onCoach }: { d: KnowledgeView; 
   const names = mind?.pattern?.ideas.flatMap((id) => d.ideas.find((i) => i.id === id)?.name ?? []) ?? [];
   return (
     <div className="flex-1 overflow-y-auto p-5">
-      <div className="rounded-[14px] border border-[rgb(var(--edge-violet))] bg-[rgb(var(--tint-violet))]/60 p-4">
-        <div className="flex items-center gap-2">
-          <Pill tone="violet" icon={Sparkles}>Coach</Pill>
-          {mind?.message && <span className="text-[12px] text-calm">{ago(mind.at)}</span>}
+      <div className="art-stage rounded-[14px] border p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Pill tone="violet" icon={Sparkles}>Coach</Pill>
+            {mind?.message && <span className="text-[12px] text-calm">{ago(mind.at)}</span>}
+          </div>
+          <ArtIcon kind="training" size="md" />
         </div>
         <p className="mt-2.5 text-[15px] font-medium leading-[1.5] text-white">
           {mind?.message || (begun ? 'Your map shows where you stand. Answer a few more questions, and I can tell you exactly which ideas to work on.' : 'This map is ready to light up. Answer a few questions, or pick any topic on the left and I will teach it to you.')}
@@ -398,9 +400,9 @@ function TopicPanel({ d, id, onChoose, change, onCoach }: { d: KnowledgeView; id
       <button type="button" onClick={() => onChoose(null)} className="-ml-1 mb-3 inline-flex items-center gap-1.5 rounded px-1 text-[13px] font-medium text-calm hover:text-white"><ArrowLeft size={14} aria-hidden />Your route</button>
 
       {/* Tinted topic hero card */}
-      <div className={cn('rounded-[14px] border p-4', TONE[t.safety ? 'rose' : meta.tone].soft, TONE[t.safety ? 'rose' : meta.tone].border)}>
+      <div className="art-stage rounded-[14px] border p-4">
         <div className="flex items-start gap-3">
-          <IconTile icon={t.safety ? ShieldAlert : meta.icon} tone={t.safety ? 'rose' : meta.tone} size="md" className="!bg-surface" />
+          <IconTile art={t.safety ? 'safety' : meta.art} size="lg" />
           <div className="min-w-0 flex-1">
             <h2 className="font-montserrat text-[17px] font-bold leading-[1.25] tracking-[-0.01em] text-white">{sentence(t.name)}</h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
