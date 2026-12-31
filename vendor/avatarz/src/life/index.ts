@@ -31,7 +31,6 @@ export class Life {
   private engaged = false;
   private disengagedAt = -10;
   private lastGreetAt = -10;
-  private lastPoseT = 0;
   private activeListening = false;
 
   constructor(opts: MouthOptions = {}) {
@@ -79,28 +78,30 @@ export class Life {
   frame(v: VisemeFrame, dt: number): void {
     this.elapsed += dt;
     const t = this.elapsed, w = this.weights, st = this.state;
-    this.speechEnv += ((v.speaking ? 1 : 0) - this.speechEnv) * (1 - Math.exp(-4 * dt));
-    const jumped = v.energy - this.lastEnergy > 0.2;
+    this.speechEnv += ((v.speaking ? 1 : 0) - this.speechEnv) * (1 - Math.exp(-(v.speaking ? 10 : 6) * dt));
+    const jumped = v.energy - this.lastEnergy > 0.24;
     this.lastEnergy = v.energy;
-    if (v.speaking && jumped && Math.random() < 0.55) {
+    if (v.speaking && jumped && Math.random() < 0.4) {
       this.head.speechBeat(t);
       this.eyes.speechBeat(t);
     }
 
+    // Advance the head on the same deterministic frame clock so skipped renders never stack impulses.
+    if (this.level >= 2 && this.level !== 3) {
+      this.head.step(dt, t, st, this.viewer, this.eyes.contactMix, this.speechEnv, this.activeListening);
+    }
     this.mouth.apply(w, v, dt, t, this.speechEnv < 0.3, st === 'thinking');
     if (this.level >= 1) this.eyes.apply(w, dt, t, st, this.viewer, this.head.yaw, this.head.pitch, this.speechEnv, this.mouth.modelFace, this.modelFaceMix, this.activeListening);
     else { for (const n of Object.keys(w)) if (/^eye|^brow|^cheek|^nose/.test(n)) w[n] = 0; }
-    if (this.level === 3 || this.level === 4) this.emotion.apply(w, dt, 1 - 0.52 * this.speechEnv);
+    // Keep upper-face emotion vivid during speech, while letting lips articulate freely without smile/press conflict.
+    if (this.level === 3 || this.level === 4) this.emotion.apply(w, dt, 1 - 0.78 * this.speechEnv);
     this.mouth.limit(w, dt);
   }
 
   /** Called on the renderer's own clock. `bones` is the rig's neck chain. */
   neckPose(bones: string[]): Pose {
-    const now = performance.now();
-    const dt = this.lastPoseT ? Math.min(0.05, (now - this.lastPoseT) / 1000) : 0.016;
-    this.lastPoseT = now;
     if (this.level < 2 || this.level === 3) { const still: Pose = {}; for (const b of bones) still[b] = [0, 0, 0]; this.head.lastPose = still; return still; }
-    return this.head.pose(bones, dt, this.elapsed, this.state, this.viewer, this.eyes.contactMix, this.speechEnv, this.weights.jawOpen ?? 0, this.activeListening);
+    return this.head.distribute(bones);
   }
 
   /** Everything applied this frame, flat, for the motion recorder. */

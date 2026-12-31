@@ -50,6 +50,39 @@ describe('a face at the table', () => {
       maxPitch = Math.max(maxPitch, Math.abs(totalPitchDeg));
     }
     expect(maxPitch).toBeGreaterThan(1.2);
+    expect(maxPitch).toBeLessThanOrEqual(6.51);
+  });
+
+  it('keeps head rotations strictly bounded even under hammered impulses, skipped renders, and varying frame rates', () => {
+    const DEG = Math.PI / 180;
+    for (const dt of [1 / 144, 1 / 60, 1 / 30, 1 / 15, 0.1]) {
+      const life = new Life();
+      life.setState('speaking');
+      const f = createFrame();
+      f.speaking = true;
+      f.energy = 0.9;
+      f.visemes[VISEME_INDEX.aa] = 1;
+      for (let i = 0; i < 300; i++) {
+        // Hammer impulses every frame, including across frames where neckPose is never called (skipped renders).
+        life.head.speechBeat(life.t);
+        life.head.nod(life.t, true);
+        life.head.breath();
+        life.frame(f, dt);
+        if (i % 7 === 0) {
+          const pose = life.neckPose(['neck', 'head']);
+          const pitch = pose.neck![0] + pose.head![0];
+          const yaw = pose.neck![1] + pose.head![1];
+          const roll = pose.neck![2] + pose.head![2];
+          expect(Number.isFinite(pitch)).toBe(true);
+          expect(Number.isFinite(yaw)).toBe(true);
+          expect(Number.isFinite(roll)).toBe(true);
+          expect(pitch).toBeGreaterThanOrEqual(-5.5 * DEG - 1e-6);
+          expect(pitch).toBeLessThanOrEqual(6.5 * DEG + 1e-6);
+          expect(Math.abs(yaw)).toBeLessThanOrEqual(6.5 * DEG + 1e-6);
+          expect(Math.abs(roll)).toBeLessThanOrEqual(3.5 * DEG + 1e-6);
+        }
+      }
+    }
   });
 });
 
@@ -73,9 +106,35 @@ describe('the mouth', () => {
       const x = jaw.filter((j) => j.at >= from && j.at < to).map((j) => j[of]);
       return Math.max(...x) - Math.min(...x);
     };
-    expect(range(1, 3, 'open')).toBeGreaterThan(0.1);
+    expect(range(1, 3, 'open')).toBeGreaterThan(0.25);
     expect(range(4, 6, 'open')).toBeLessThan(0.005);
     expect(range(4, 6, 'smile')).toBeLessThan(0.03);
+  });
+
+  it('articulates distinct open vowels, rounded lips, and crisp bilabial closures during speech', () => {
+    const stepShape = (viseme: number, energy = 0.68) => {
+      const life = new Life();
+      life.setState('speaking');
+      const f = createFrame();
+      f.speaking = true;
+      f.energy = energy;
+      f.visemes[viseme] = 1;
+      for (let i = 0; i < 20; i++) life.frame(f, 1 / 60);
+      return { ...life.weights };
+    };
+    const openA = stepShape(VISEME_INDEX.aa);
+    const roundU = stepShape(VISEME_INDEX.U);
+    const shutP = stepShape(VISEME_INDEX.PP);
+
+    // Open vowel opens the jaw clearly without hitting splat distortion limits.
+    expect(openA.jawOpen!).toBeGreaterThan(0.32);
+    expect(openA.jawOpen!).toBeLessThan(0.62);
+    // Rounded vowel protrudes lips rather than smiling flat across them.
+    expect(roundU.mouthPucker!).toBeGreaterThan(0.45);
+    expect(roundU.mouthFunnel!).toBeGreaterThan(0.45);
+    // Bilabial closes the jaw and presses/closes the lips cleanly.
+    expect(shutP.jawOpen!).toBeLessThan(0.08);
+    expect(shutP.mouthClose!).toBeGreaterThan(0.20);
   });
 });
 

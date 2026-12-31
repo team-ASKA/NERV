@@ -178,8 +178,8 @@ export class Stage {
   // The talk ------------------------------------------------------------------
 
   show(moment: Moment): void {
-    // Cut off in the middle of a word: the mouth closes at once.
-    if (this.moment.floor === 'them' && moment.floor === 'you') this.lips?.reset();
+    // Cut off mid-word (barge-in): the mouth closes at once. On natural turn end, let the delayed audio tail finish cleanly.
+    if (this.moment.floor === 'them' && moment.floor === 'you' && moment.talking) this.lips?.reset();
     this.moment = moment;
     this.arrange();
   }

@@ -134,8 +134,10 @@ export class Eyes {
     w.browOuterUpLeft = clamp01(w.browOuterUpLeft + 0.32 * flash); w.browOuterUpRight = clamp01(w.browOuterUpRight + 0.32 * flash);
     const targetSmile = viewer ? viewer.smile * 0.6 + viewer.near * 0.1 : 0;
     this.userSmile += (targetSmile - this.userSmile) * (1 - Math.exp(-3 * dt));
-    const smile = (st === 'listening' ? (activeListening ? 0.34 : 0.30) : st === 'thinking' ? 0.10 : 0.22) + this.userSmile;
-    w.mouthSmileLeft = Math.max(w.mouthSmileLeft, smile + 0.025 * drift(2, 0.13));
-    w.mouthSmileRight = Math.max(w.mouthSmileRight, smile - 0.01 + 0.025 * drift(3, 0.11));
+    // Relax the resting smile floor during speech so rounded vowels (O/U) and closures (P/B/M) stay crisp.
+    const restSmile = (st === 'listening' ? (activeListening ? 0.34 : 0.30) : st === 'thinking' ? 0.10 : 0.20) * (1 - 0.75 * speechEnv);
+    const smile = restSmile + this.userSmile;
+    w.mouthSmileLeft = Math.max(w.mouthSmileLeft, smile + 0.02 * drift(2, 0.13) * (1 - 0.7 * speechEnv));
+    w.mouthSmileRight = Math.max(w.mouthSmileRight, smile - 0.01 + 0.02 * drift(3, 0.11) * (1 - 0.7 * speechEnv));
   }
 }

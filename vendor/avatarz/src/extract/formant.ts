@@ -45,7 +45,7 @@ export class FormantExtractor implements Extractor {
       tau: opts.tau ?? 0.08,
       gate: opts.gate ?? 0.015,
       loud: opts.loud ?? 0.2,
-      silenceMs: opts.silenceMs ?? 250,
+      silenceMs: opts.silenceMs ?? 110,
     };
   }
 
@@ -117,7 +117,7 @@ export class FormantExtractor implements Extractor {
     const { gate, loud, tau, silenceMs } = this.opts;
 
     const rms = this.energy.read(now);
-    f.energy = clamp01(rms * 3);
+    f.energy = rms <= 0.008 ? 0 : clamp01(1 - Math.exp(-(rms - 0.008) * 8.5));
     const level = smoothstep(gate, loud, rms);
     const voiced = level > 0;
     if (voiced) this.lastLoudAt = now;
@@ -164,7 +164,7 @@ export class FormantExtractor implements Extractor {
     }
 
     const v = f.visemes;
-    for (let i = 0; i < N_VISEMES; i++) v[i] = approach(v[i], tgt[i], dt, 18, 20);
+    for (let i = 0; i < N_VISEMES; i++) v[i] = approach(v[i], tgt[i], dt, 28, 32);
 
     f.jawOpen = clamp01(Math.max(
       v[VISEME_INDEX.aa], 0.75 * v[VISEME_INDEX.O], 0.55 * v[VISEME_INDEX.E],

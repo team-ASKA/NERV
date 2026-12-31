@@ -66,7 +66,10 @@ export class HeadAudioExtractor implements Extractor {
   private remap: Int8Array = new Int8Array(0);
   private lastT = 0;
   private lastActiveAt = 0;
+  private lastVoiceAt = 0;
   private speaking = false;
+  /** Short RMS history so energy is phase-locked to HeadAudio's ~45 ms MFCC window. */
+  private readonly rmsHist: Array<{ t: number; rms: number }> = [];
   private readonly workletUrl: string | URL;
   private readonly modelUrl: string | URL;
   private readonly openRate: number;
@@ -82,11 +85,11 @@ export class HeadAudioExtractor implements Extractor {
   constructor(opts: HeadAudioOptions = {}) {
     this.workletUrl = opts.workletUrl ?? DEFAULT_WORKLET;
     this.modelUrl = opts.modelUrl ?? DEFAULT_MODEL;
-    this.openRate = opts.openRate ?? 15;
-    this.closeRate = opts.closeRate ?? 18;
-    this.silenceMs = opts.silenceMs ?? 250;
-    this.softness = opts.softness ?? 0.7;
-    this.leadMs = opts.leadMs ?? 60;
+    this.openRate = opts.openRate ?? 34;
+    this.closeRate = opts.closeRate ?? 40;
+    this.silenceMs = opts.silenceMs ?? 85;
+    this.softness = opts.softness ?? 0.45;
+    this.leadMs = opts.leadMs ?? 85;
   }
 
   async start(node: AudioNode, context: AudioContext): Promise<void> {
@@ -140,6 +143,9 @@ export class HeadAudioExtractor implements Extractor {
     if (this.node) this.node.visemeActive = -1;
     this.distances = null;
     this.speaking = false;
+    this.lastActiveAt = 0;
+    this.lastVoiceAt = 0;
+    this.rmsHist.length = 0;
     this.energy.reset();
     this.target.fill(0);
     this.frame.visemes.fill(0);
@@ -158,12 +164,26 @@ export class HeadAudioExtractor implements Extractor {
     const f = this.frame;
     const ha = this.node;
 
-    f.energy = clamp01(this.energy.read(now) * 3);
+    const rawRms = this.energy.read(now);
+    this.rmsHist.push({ t: now, rms: rawRms });
+    while (this.rmsHist.length > 1 && now - this.rmsHist[0].t > 120) this.rmsHist.shift();
+    // Phase-lock energy to HeadAudio's ~45 ms MFCC analysis delay so jaw amplitude and visemes land together.
+    const wantAt = now - 45;
+    let alignedRms = rawRms;
+    for (let i = this.rmsHist.length - 1; i >= 0; i--) {
+      if (this.rmsHist[i].t <= wantAt) { alignedRms = this.rmsHist[i].rms; break; }
+    }
+    const rmsForOnset = Math.max(alignedRms, rawRms * 0.85);
+    const hasVoice = alignedRms > 0.011;
+    if (hasVoice) this.lastVoiceAt = now;
+    const quietNow = !hasVoice && now - this.lastVoiceAt > this.silenceMs;
+    const effRms = this.speaking ? alignedRms : rmsForOnset;
+    f.energy = effRms <= 0.008 ? 0 : clamp01(1 - Math.exp(-(effRms - 0.008) * 8.5));
 
     const active = ha ? ha.visemeActive : -1;
     const tgt = this.target;
     tgt.fill(0);
-    if (active >= 0 && this.speaking) {
+    if (active >= 0 && this.speaking && !quietNow) {
       this.lastActiveAt = now;
       const d = this.distances;
       if (d && this.softness > 0 && d.length === this.protoViseme.length) {
@@ -182,7 +202,13 @@ export class HeadAudioExtractor implements Extractor {
       } else {
         tgt[this.remap[active]] = 1;
       }
-    } else if (now - this.lastActiveAt > this.silenceMs) {
+    } else if (rmsForOnset > 0.018 && !quietNow) {
+      // Anticipate the very first syllable immediately while HeadAudio's 6-frame classifier warms up.
+      this.lastActiveAt = now;
+      tgt[VISEME_INDEX.aa] = 0.36;
+      tgt[VISEME_INDEX.E] = 0.24;
+      tgt[VISEME_INDEX.DD] = 0.40;
+    } else if (quietNow || now - this.lastActiveAt > this.silenceMs) {
       tgt[0] = 1; // sil
     }
 
@@ -190,11 +216,11 @@ export class HeadAudioExtractor implements Extractor {
     for (let i = 0; i < N_VISEMES; i++) v[i] = approach(v[i], tgt[i], dt, this.openRate, this.closeRate);
 
     // Jaw: vowels open it, consonants close it, loudness scales it.
-    const open = Math.max(v[VISEME_INDEX.aa], 0.75 * v[VISEME_INDEX.O], 0.55 * v[VISEME_INDEX.E],
-      0.4 * v[VISEME_INDEX.I], 0.35 * v[VISEME_INDEX.U], 0.3 * v[VISEME_INDEX.kk], 0.25 * v[VISEME_INDEX.DD]);
+    const open = Math.max(v[VISEME_INDEX.aa], 0.8 * v[VISEME_INDEX.O], 0.65 * v[VISEME_INDEX.E],
+      0.42 * v[VISEME_INDEX.I], 0.38 * v[VISEME_INDEX.U], 0.3 * v[VISEME_INDEX.kk], 0.25 * v[VISEME_INDEX.DD]);
     const close = Math.max(v[VISEME_INDEX.PP], v[VISEME_INDEX.FF]);
-    f.jawOpen = clamp01(open * (1 - close) * (0.6 + 0.4 * f.energy));
-    f.speaking = this.speaking || now - this.lastActiveAt < this.silenceMs;
+    f.jawOpen = clamp01(open * (1 - close) * (0.65 + 0.35 * f.energy));
+    f.speaking = !quietNow && (this.speaking || rmsForOnset > 0.018 || now - this.lastActiveAt < this.silenceMs);
     f.t = now;
     return f;
   }

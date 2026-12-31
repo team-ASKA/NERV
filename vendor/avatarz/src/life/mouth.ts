@@ -62,8 +62,8 @@ export class Mouth {
   private readonly jawGain: number;
 
   constructor(opts: MouthOptions = {}) {
-    this.jawMax = opts.jawMax ?? 0.42;
-    this.jawGain = opts.jawGain ?? 3.5;
+    this.jawMax = opts.jawMax ?? 0.54;
+    this.jawGain = opts.jawGain ?? 3.8;
   }
 
   /** Writes mouth channels into `w`. `quiet` = speech envelope below 0.3, for the swallow. */
@@ -82,9 +82,9 @@ export class Mouth {
    * 0.12 per frame remains as the safety net and is what `limiterHits` counts.
    */
   limit(w: Record<string, number>, dt: number): void {
-    // NERV: worked out exactly instead of in steps. In steps it only held above 48 pictures a second: on a phone every
-    // lip swung to and fro without end, also in silence. The cap goes by time for the same reason.
-    const omega = 34, cap = 7.2 * dt, fade = Math.exp(-omega * dt);
+    // NERV: exact critically damped spring so lip motion is stable at any frame rate (10–144 fps)
+    // and crisp enough to land every syllable peak and bilabial closure cleanly.
+    const omega = 44, cap = 10.0 * dt, fade = Math.exp(-omega * dt);
     for (const n of LIMITED) {
       const target = w[n] ?? 0;
       const st = this.spring[n] ?? (this.spring[n] = { x: target, v: 0 });
@@ -93,7 +93,7 @@ export class Mouth {
       st.v = (pull - omega * (off + pull * dt)) * fade;
       if (Math.abs(step) > cap) { step = Math.sign(step) * cap; st.v = step / dt; this.limiterHits++; }
       st.x += step;
-      w[n] = st.x;
+      w[n] = clamp01(st.x);
     }
   }
   private spring: Record<string, { x: number; v: number }> = {};
@@ -114,39 +114,51 @@ export class Mouth {
     w.mouthSmileLeft = Math.max(w.mouthSmileLeft, 0.15); w.mouthSmileRight = Math.max(w.mouthSmileRight, 0.15);
   }
 
-  /** The viseme path's intermediate shapes, smoothed at lip bandwidth like the neural channels. */
-  private vis = { aa: 0, E: 0, I: 0, O: 0, U: 0, cons: 0, shut: 0, teeth: 0, PP: 0, FF: 0, RR: 0, CH: 0, SS: 0, consTotal: 0 };
+  /** The viseme path's intermediate shapes, lightly smoothed before the final spring. */
+  private vis = { aa: 0, E: 0, I: 0, O: 0, U: 0, cons: 0, shut: 0, teeth: 0, PP: 0, FF: 0, RR: 0, CH: 0, SS: 0, TH: 0, narrow: 0 };
 
   private fromVisemes(w: Record<string, number>, v: VisemeFrame, dt: number): void {
-    const s = v.visemes, sm = this.vis, f = 1 - Math.exp(-18 * dt);
-    this.voice += ((v.speaking ? clamp01(0.25 + 1.5 * v.energy) : 0) - this.voice) * (1 - Math.exp(-(v.speaking ? 14 : 9) * dt));
+    const s = v.visemes, sm = this.vis, f = 1 - Math.exp(-30 * dt);
+    // Single clean voice presence envelope: fast attack on speech onset, crisp release on word pauses.
+    const voiceTarget = v.speaking && v.energy > 0.015 ? clamp01(0.32 + 0.95 * Math.pow(v.energy, 0.72)) : 0;
+    this.voice += (voiceTarget - this.voice) * (1 - Math.exp(-(voiceTarget > this.voice ? 26 : 18) * dt));
     const loud = this.voice, k = this.scale * loud;
     const ease = (key: keyof typeof sm, target: number) => { sm[key] += (target - sm[key]) * f; return sm[key]; };
-    // Soft visemes change every 16 ms hop; ease each shape so the lips move at a human rate.
+
     const aa = ease('aa', s[V.aa]), E = ease('E', s[V.E]), I = ease('I', s[V.I]), O = ease('O', s[V.O]), U = ease('U', s[V.U]);
     const cons = ease('cons', Math.max(s[V.TH], s[V.DD], s[V.kk], s[V.CH], s[V.SS], s[V.nn], s[V.RR]));
-    const shut = ease('shut', Math.max(s[V.PP], s[V.FF]));
+    const PP = ease('PP', s[V.PP]), FF = ease('FF', s[V.FF]), RR = ease('RR', s[V.RR]), CH = ease('CH', s[V.CH]), SS = ease('SS', s[V.SS]), TH = ease('TH', s[V.TH]);
+    const shut = ease('shut', clamp01(1.15 * s[V.PP] + 0.95 * s[V.FF]));
     const teeth = ease('teeth', Math.max(s[V.SS], s[V.FF], s[V.TH], s[V.DD], s[V.nn], s[V.CH]));
-    const PP = ease('PP', s[V.PP]), FF = ease('FF', s[V.FF]), RR = ease('RR', s[V.RR]), CH = ease('CH', s[V.CH]), SS = ease('SS', s[V.SS]);
-    // Soft viseme weights sum to about 1, so combine additively; a saturating curve keeps quiet speech alive.
-    const consTotal = ease('consTotal', s[V.TH] + s[V.DD] + s[V.kk] + s[V.CH] + s[V.SS] + s[V.nn] + s[V.RR] + s[V.PP] + s[V.FF]);
-    const open = clamp01((aa + 0.7 * O + 0.5 * E + 0.35 * I + 0.25 * U + 0.12 * cons) * (1 - shut) * (1 - 0.6 * clamp01(consTotal)));
-    const jawTarget = Math.min(0.6, this.jawMax * k) * (1 - Math.exp(-this.jawGain * open)) * (0.5 + 0.5 * v.energy);
-    this.jaw += (jawTarget - this.jaw) * f;
-    w.jawOpen = this.jaw + 0.02;
-    const round = clamp01(1.1 * U + 0.9 * O + 0.5 * RR + 0.4 * CH);
-    w.mouthFunnel = 0.6 * round * k;
-    w.mouthPucker = (0.7 * U + 0.3 * O) * k;
-    const wide = clamp01(1.0 * I + 0.8 * E + 0.5 * SS);
-    w.mouthStretchLeft = w.mouthStretchRight = (0.3 * wide + 0.2 * open) * k; // NERV: was 0.45 and 0.25
-    w.mouthSmileLeft = w.mouthSmileRight = 0.2 + 0.15 * wide * (1 - round) * loud; // NERV: was 0.25
-    w.mouthDimpleLeft = w.mouthDimpleRight = 0.1 * wide * loud;
-    w.mouthUpperUpLeft = w.mouthUpperUpRight = (0.2 * teeth + 0.1 * E) * loud; // NERV: was 0.3 and 0.15, which bared the teeth at every s
-    w.mouthLowerDownLeft = w.mouthLowerDownRight = (0.15 * teeth + 0.1 * aa) * loud;
-    w.mouthPressLeft = w.mouthPressRight = 0.2 * shut * loud; // NERV: 0.6 folds the lip over itself on heads made from a photo
-    w.mouthClose = 0.2 * PP * loud; // NERV: was 0.4
-    w.mouthRollLower = 0.2 * FF * loud;
-    w.mouthRollUpper = 0.1 * FF * loud;
+    // Only true narrow/closing consonants dampen jaw opening; soft consonant tails no longer crush open vowels.
+    const narrow = ease('narrow', clamp01(0.55 * s[V.SS] + 0.45 * s[V.CH] + 0.35 * s[V.TH] + 0.2 * (s[V.DD] + s[V.nn] + s[V.kk])));
+
+    const vowelOpen = aa + 0.82 * O + 0.65 * E + 0.42 * I + 0.38 * U + 0.18 * RR + 0.14 * cons;
+    const open = clamp01(vowelOpen * (1 - 0.92 * shut) * (1 - 0.42 * narrow));
+    const jawTarget = Math.min(0.62, this.jawMax * k) * (1 - Math.exp(-this.jawGain * open)) * (0.65 + 0.35 * v.energy);
+    this.jaw += (jawTarget - this.jaw) * (1 - Math.exp(-32 * dt));
+    w.jawOpen = this.jaw + 0.015;
+
+    const round = clamp01(1.15 * U + 0.95 * O + 0.55 * RR + 0.45 * CH);
+    w.mouthFunnel = clamp01(0.68 * round * k);
+    w.mouthPucker = clamp01((0.76 * U + 0.34 * O + 0.2 * RR) * k);
+
+    const wide = clamp01(1.0 * I + 0.85 * E + 0.45 * SS);
+    w.mouthStretchLeft = w.mouthStretchRight = clamp01((0.36 * wide + 0.18 * open) * k);
+    w.mouthSmileLeft = w.mouthSmileRight = clamp01(0.18 * (1 - 0.65 * loud) + 0.22 * wide * (1 - round) * loud);
+    w.mouthDimpleLeft = w.mouthDimpleRight = clamp01(0.12 * wide * loud);
+
+    // Expressive lip parting on open vowels and sibilants/fricatives, capped below splat smear threshold.
+    w.mouthUpperUpLeft = w.mouthUpperUpRight = clamp01((0.24 * teeth + 0.16 * E + 0.10 * aa) * loud * (1 - 0.7 * PP));
+    w.mouthLowerDownLeft = w.mouthLowerDownRight = clamp01((0.20 * aa + 0.16 * O + 0.14 * E + 0.14 * teeth) * loud * (1 - 0.85 * shut));
+
+    // Crisp bilabial (P/B/M) and labiodental (F/V) lip contact without folding the splat mesh.
+    w.mouthPressLeft = w.mouthPressRight = clamp01(0.24 * PP * loud + 0.14 * FF * loud);
+    w.mouthClose = clamp01(0.34 * PP * loud);
+    w.mouthRollLower = clamp01((0.28 * FF + 0.10 * PP) * loud);
+    w.mouthRollUpper = clamp01((0.14 * FF + 0.08 * PP) * loud);
+    w.mouthShrugLower = clamp01((0.12 * TH + 0.10 * U) * loud);
+    w.mouthShrugUpper = clamp01(0.08 * TH * loud);
   }
 
   /** A swallow every 15–30 s while quiet: lips press, jaw tucks, then release. */

@@ -28,9 +28,7 @@ export interface SplatRendererOptions extends MouthOptions {
   pixelRatioCap?: number;
 }
 
-const CHAT_STATE: Record<HeadState, string> = {
-  idle: 'Idle', active: 'Idle', listening: 'Listening', speaking: 'Idle', thinking: 'Thinking',
-};
+const IDLE_CLIP = 'yumi_h5_a3_idle';
 
 // Any WebGL context created inside `container` while `setup` runs is made transparent: the library
 // asks for an opaque context, and a canvas hands back the first context it got.
@@ -120,12 +118,16 @@ export class SplatRenderer implements Renderer {
     this.avatarUrl = url;
     this.bones = undefined;
     const create = () => GaussianSplatRenderer.create(this.host!, url, {
-      getChatState: () => CHAT_STATE[this.life.state],
+      // NERV: keep the upstream clip state fixed to Idle so multiple panel heads never collide on the
+      // library's static AnimationManager state or stack baked Thinking head turns onto procedural motion.
+      getChatState: () => 'Idle',
       getExpressionData: () => this.life.weights,
       getNeckPose: () => this.neckPose(),
       backgroundColor: this.opts.backgroundColor || undefined,
     });
     this.renderer = this.opts.backgroundColor ? await create() : await withTransparentCanvas(this.host, create);
+    // Lock each head to its own private mixer looping the calm frontal idle clip, bypassing shared static state.
+    (this.renderer as unknown as { playClip?: (name: string, loop?: boolean) => number | null }).playClip?.(IDLE_CLIP, true);
     if (this.opts.frameBust) this.frameBust();
     this.applyPixelRatio();
     this.resizeObs?.disconnect();
