@@ -12,8 +12,16 @@ import { Button } from './ui';
 export function Said({ answer, quote, className }: { answer: string; quote: string; className?: string }) {
   const at = quote ? answer.indexOf(quote) : -1;
   return (
-    <p className={cn('whitespace-pre-line break-words text-white/80', className)}>
-      {at < 0 ? answer : <>{answer.slice(0, at)}<mark className="rounded-sm bg-white/[0.16] px-0.5 text-white">{quote}</mark>{answer.slice(at + quote.length)}</>}
+    <p className={cn('whitespace-pre-line break-words text-[14.5px] leading-[1.65] text-white/90', className)}>
+      {at < 0 ? answer : (
+        <>
+          {answer.slice(0, at)}
+          <mark className="rounded-[5px] bg-[rgb(var(--tint-amber))] px-1 py-0.5 font-medium text-white ring-1 ring-[rgb(var(--edge-amber))]">
+            {quote}
+          </mark>
+          {answer.slice(at + quote.length)}
+        </>
+      )}
     </p>
   );
 }

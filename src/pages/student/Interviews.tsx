@@ -17,7 +17,7 @@ import type { LearnHome } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
 import { LinkButton, PageTitle, Section, Stage, Stale, Wrong, ago, kindOf, pending, textLink } from '../../components/parts';
-import { ArtIcon, BannerArt, IconTile, Pill, STAGE_GLOW, SegmentedBar, TONE, companyTone, type ArtKind, type Tone } from '../../components/visual';
+import { ArtIcon, BannerArt, CompanyLogo, IconTile, Pill, STAGE_GLOW, SegmentedBar, TONE, type ArtKind, type Tone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useStart } from './useStart';
@@ -110,8 +110,7 @@ function Content({ data }: { data: LearnHome }) {
                       <Pill tone="slate" icon={Clock} className="tnum shrink-0">{k.minutes} min</Pill>
                     </div>
                     <p className="mt-1.5 text-[13.5px] leading-[1.5] text-calm">{WHAT[k.kind]}</p>
-                    <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-                      <span className="tnum text-[12px] font-medium text-calm-faint">{k.questions} questions</span>
+                    <div className="mt-auto flex items-center justify-end gap-3 pt-4">
                       <Button
                         size="sm"
                         variant={next ? 'primary' : 'secondary'}
@@ -166,30 +165,25 @@ function Content({ data }: { data: LearnHome }) {
       {/* Company rooms grid */}
       <Section id="companies" className="mt-10 scroll-mt-20" title="Company rooms" note="Read how a company chooses, then sit in front of its panel. This is practice in the style of each company. NERV has no connection with any of them.">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {COMPANIES.map((c) => {
-            const tone = companyTone(c.id);
-            return (
-              <Link
-                key={c.id}
-                to={`/rooms/${c.id}`}
-                className="group flex flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-all hover:border-border-strong"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className={cn('inline-flex h-10 w-10 items-center justify-center rounded-[11px] border font-montserrat text-[13px] font-bold', TONE[tone].soft, TONE[tone].border, TONE[tone].text)}>
-                    {c.short.slice(0, 2).toUpperCase()}
-                  </span>
-                  <Pill tone={c.known === 'some' ? 'emerald' : 'slate'} icon={c.known === 'some' ? Anchor : undefined}>
-                    {c.known === 'some' ? 'Reported Qs' : 'Limited info'}
-                  </Pill>
-                </div>
-                <h3 className="mt-3 text-[15px] font-semibold leading-snug text-white">{c.name}</h3>
-                <p className="mt-1 text-[12.5px] text-calm">{c.known === 'some' ? 'Candidates have reported questions' : 'Little is known about its interviews'}</p>
-                <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-medium text-white group-hover:translate-x-0.5 transition-transform">
-                  Open room <ArrowRight size={14} aria-hidden />
-                </span>
-              </Link>
-            );
-          })}
+          {COMPANIES.map((c) => (
+            <Link
+              key={c.id}
+              to={`/rooms/${c.id}`}
+              className="group flex flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-all hover:border-border-strong"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <CompanyLogo id={c.id} name={c.name} short={c.short} size="md" />
+                <Pill tone={c.known === 'some' ? 'emerald' : 'slate'} icon={c.known === 'some' ? Anchor : undefined}>
+                  {c.known === 'some' ? 'Reported Qs' : 'Limited info'}
+                </Pill>
+              </div>
+              <h3 className="mt-3 text-[15px] font-semibold leading-snug text-white">{c.name}</h3>
+              <p className="mt-1 text-[12.5px] text-calm">{c.known === 'some' ? 'Candidates have reported questions' : 'Little is known about its interviews'}</p>
+              <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-medium text-white group-hover:translate-x-0.5 transition-transform">
+                Open room <ArrowRight size={14} aria-hidden />
+              </span>
+            </Link>
+          ))}
         </div>
       </Section>
       <p className="mt-6 max-w-[62ch] text-[14px] leading-[1.55] text-calm">Have you been to a real one? <Link to="/asked" className="font-medium text-white underline underline-offset-4">Write down what you were asked</Link>. It is the best help for the next person, and for you before the next round.</p>

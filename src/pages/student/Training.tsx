@@ -22,7 +22,7 @@ import { AREAS } from '../../../shared/rounds';
 import { api } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
-import { IDEA, LinkButton, PageTitle, ROUND, Section, Stale, Wrong, ago, pending, plural, sentence, textLink } from '../../components/parts';
+import { IDEA, LinkButton, ROUND, Section, Stale, Wrong, ago, pending, plural, sentence, textLink } from '../../components/parts';
 import { ArtIcon, IconTile, KpiCard, Pill, ROUND_META, SafetyPill, SegmentedBar, StandingPill, type Tone } from '../../components/visual';
 import { Button, Select, useConfirm } from '../../components/ui';
 import { cn } from '../../lib/cn';
@@ -46,7 +46,6 @@ export default function Training() {
   }, [d, reload]);
   return (
     <Shell width="broad" title="Training ground">
-      <PageTitle note="Every answer you give, NERV reads. This is what it knows about you, and a coach to close the gaps with.">Training ground</PageTitle>
       {pending(map) ?? <Content d={d!} change={map.set} reload={reload} again={() => (looked.current = 0)} />}
       <Stale problem={d ? map.problem : null} />
     </Shell>
@@ -137,7 +136,7 @@ function Content({ d, change, reload, again }: { d: KnowledgeView; change: (f: (
   return (
     <>
       {/* Quick visual summary strip (Ref 3/4 style KPI cards) */}
-      <div className="settle mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="settle mt-1 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
           label="Topics strong"
           value={`${strongTopics}/${d.topics.length}`}
@@ -172,19 +171,19 @@ function Content({ d, change, reload, again }: { d: KnowledgeView; change: (f: (
         />
       </div>
 
-      {/* Main split workspace: crisp structured map + right coach/topic panel */}
-      <div className="settle settle-1 mt-4 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)] lg:grid lg:h-[calc(100dvh-260px)] lg:max-h-[820px] lg:min-h-[580px] lg:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="flex min-h-0 flex-col">
+      {/* Main split workspace: crisp structured map + right coach/topic panel (flows naturally without inner scroll) */}
+      <div className="settle settle-1 mt-4 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)] lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex flex-col">
           <KnowledgeMap
             data={d}
             chosen={picked}
             idea={about?.ideaId ?? asked?.ideaId}
             joined={joined && pattern ? pattern.ideas : NONE}
             onChoose={(id) => { choose(id); toPanel(); }}
-            className={cn('w-full flex-1 lg:min-h-0', asked ? 'max-lg:max-h-[260px]' : 'max-lg:max-h-[62dvh]')}
+            className="w-full flex-1"
           />
         </div>
-        <div ref={panel} className="flex min-h-0 scroll-mt-16 flex-col border-border bg-surface max-lg:border-t lg:border-l">
+        <div ref={panel} className="flex scroll-mt-16 flex-col border-border bg-surface max-lg:border-t lg:border-l">
           <div className="border-b border-border bg-primary/50 px-4 py-2.5">
             <Select aria-label="Go to a topic" value={picked ?? ''} onChange={(e) => { choose(e.target.value || null); if (e.target.value) toPanel(); }} className="!h-9 w-full !bg-surface !text-[13px]">
               <option value="">Jump to any topic…</option>
@@ -194,7 +193,7 @@ function Content({ d, change, reload, again }: { d: KnowledgeView; change: (f: (
           {asked ? (
             <Coach key={`${asked.topicId}${asked.ideaId}${asked.mode}${asked.resume}`} ask={asked} name={d.ideas.find((i) => i.id === asked.ideaId)?.name ?? d.topics.find((t) => t.id === asked.topicId)?.name ?? ''} next={after ?? null} onView={heard} onClose={close} onNext={(a) => { again(); void reload(); coach(a); }} />
           ) : picked ? (
-            <div className="flex-1 overflow-y-auto p-5"><TopicPanel key={picked} d={d} id={picked} onChoose={choose} change={change} onCoach={coach} /></div>
+            <div className="p-5"><TopicPanel key={picked} d={d} id={picked} onChoose={choose} change={change} onCoach={coach} /></div>
           ) : (
             <Plan d={d} steps={steps} begun={begun} joined={joined} onJoin={() => setJoined((j) => !j)} onCoach={coach} />
           )}
@@ -312,7 +311,7 @@ function Plan({ d, steps, begun, joined, onJoin, onCoach }: { d: KnowledgeView; 
   const { mind } = d;
   const names = mind?.pattern?.ideas.flatMap((id) => d.ideas.find((i) => i.id === id)?.name ?? []) ?? [];
   return (
-    <div className="flex-1 overflow-y-auto p-5">
+    <div className="p-5">
       <div className="art-stage rounded-[14px] border p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">

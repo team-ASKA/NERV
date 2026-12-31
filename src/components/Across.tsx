@@ -5,6 +5,7 @@ import { SIGNS } from '../../shared/mood';
 import { PANEL, type Panelist } from '../../shared/panel';
 import type { Purpose } from '../../shared/plannedTurn';
 import type { ReportView } from '../../shared/views';
+import { cn } from '../lib/cn';
 import { MOOD_WORD } from '../mood/words';
 import { LineChart } from './charts';
 import { Section, lower } from './parts';
@@ -65,16 +66,37 @@ export function Across({ report: r, teacher }: { report: ReportView; teacher: bo
   );
 }
 
-/** "Unsure: more pauses than usual. Aria gave a hint. Then confident." */
+const STEP_TONE: Record<Step['kind'], { dot: string; pill: string }> = {
+  sure: { dot: 'bg-[#10B981]', pill: 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))]/60 text-[rgb(var(--hue-emerald))]' },
+  even: { dot: 'bg-[#3B82F6]', pill: 'border-[rgb(var(--edge-blue))] bg-[rgb(var(--tint-blue))]/60 text-[rgb(var(--hue-blue))]' },
+  keen: { dot: 'bg-[#8B5CF6]', pill: 'border-[rgb(var(--edge-violet))] bg-[rgb(var(--tint-violet))]/60 text-[rgb(var(--hue-violet))]' },
+  unsure: { dot: 'bg-[#F59E0B]', pill: 'border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))]/60 text-[rgb(var(--hue-amber))]' },
+  tense: { dot: 'bg-[#F43F5E]', pill: 'border-[rgb(var(--edge-rose))] bg-[rgb(var(--tint-rose))]/60 text-[rgb(var(--hue-rose))]' },
+  flat: { dot: 'bg-[#64748B]', pill: 'border-[rgb(var(--edge-slate))] bg-[rgb(var(--tint-slate))]/60 text-[rgb(var(--hue-slate))]' },
+};
+
+/** Visual step chips: "Unsure (more pauses) → Aria gave a hint → Then sure" */
 export function Steps({ steps, by }: { steps: readonly Step[]; by: Panelist }) {
   return (
-    <ol className="space-y-1 text-white/80">
-      {steps.map((s, i) => (
-        <li key={i}>
-          <span className="font-semibold text-white">{i ? `Then ${lower(MOOD_WORD[s.kind])}` : MOOD_WORD[s.kind]}</span>
-          {s.why.length > 0 && `: ${s.why.map((w) => SIGNS[w]).join(', ')}`}.{s.then && ` ${PANEL[by].name} ${STAYED[s.then]}.`}
-        </li>
-      ))}
+    <ol className="flex flex-wrap items-center gap-2">
+      {steps.map((s, i) => {
+        const style = STEP_TONE[s.kind];
+        return (
+          <li key={i} className="inline-flex flex-wrap items-center gap-2">
+            {i > 0 && <span className="text-[12px] font-semibold text-calm-faint" aria-hidden>→</span>}
+            <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] font-semibold', style.pill)}>
+              <span className={cn('h-1.5 w-1.5 rounded-full', style.dot)} aria-hidden />
+              {i ? `Then ${lower(MOOD_WORD[s.kind])}` : MOOD_WORD[s.kind]}
+              {s.why.length > 0 && <span className="font-normal opacity-85">· {s.why.map((w) => SIGNS[w]).join(', ')}</span>}
+            </span>
+            {s.then && (
+              <span className="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-1 text-[12px] font-medium text-calm">
+                {PANEL[by].name} {STAYED[s.then]}
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -16,9 +16,8 @@ const go = 'text-white underline underline-offset-4';
 
 const ANSWERS: Array<{ q: string; a: ReactNode }> = [
   { q: 'Where do I begin?', a: <>Open <Link to="/dashboard" className={go}>Home</Link>. It has a plan for today: a lesson, a few practice answers and an interview. Do them in that order, or go straight to the interview.</> },
-  { q: 'What happens in an interview?', a: 'The interviewer asks aloud and you answer aloud. Your words appear on the screen. If an answer is thin they ask why, and if you are stuck they give a hint. Take your time: a pause does not end your turn.' },
+  { q: 'What happens in an interview?', a: 'The interviewer asks aloud and you answer aloud. If an answer is thin they ask why, and if you are stuck they give a hint. Take your time: a pause does not end your turn.' },
   { q: 'I did not catch the question.', a: 'Say “Sorry, can you repeat that?”, or press Say again. It costs nothing.' },
-  { q: 'I cannot speak here, or have no microphone.', a: 'Press Type, or choose “Type my answers instead” before you start. You are marked in the same way.' },
   { q: 'I cannot hear them well.', a: 'Every question is also written on the screen. You can make all text larger in Settings.' },
   { q: 'How are the marks made?', a: 'Each answer gets 0 to 4 marks against a list of points for that question. The report shows the words you were marked on, what was missing and a better answer. An AI does this, so it can be wrong: your teacher can change any mark.' },
   { q: 'What is the training ground?', a: <>NERV reads your answers and draws a <Link to="/training" className={go}>map of what you know</Link>: which ideas are solid, shaky or missing. Your next interviews and practice go by it. If it has something wrong, press “Not right?” and it is gone.</> },

@@ -1,13 +1,13 @@
 /** Student sitting or reviewing a teacher-conducted custom test. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, Check, Clock, Flag, LayoutGrid, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Clock, Flag, LayoutGrid, RotateCcw, X } from 'lucide-react';
 import type { StudentCustomTestSession } from '../../../shared/views';
 import { api, words } from '../../api/client';
 import { useAction } from '../../api/useApi';
 import { Loading, PageTitle, Problem, Wrong, day } from '../../components/parts';
 import { Shell } from '../../components/Shell';
-import { Pill, RadialRing } from '../../components/visual';
+import { ArtIcon, Pill, RadialRing } from '../../components/visual';
 import { Button, Modal, useConfirm } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { usePageTitle } from '../../lib/usePageTitle';
@@ -113,6 +113,8 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
   const q = session.questions[n]!;
   const done = answers.filter((x) => x !== null).length;
   const blank = answers.length - done;
+  const pct = answers.length > 0 ? Math.round((done / answers.length) * 100) : 0;
+  const isFlagged = marked.has(n);
 
   const submit = async () => {
     const sure = await ask({
@@ -125,97 +127,194 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
   };
 
   const palette = (
-    <div className="space-y-3">
-      <div className="tnum flex items-center justify-between text-[12.5px] text-calm">
-        <span>Answered {done}/{answers.length}</span>
-        <span>{marked.size} flagged</span>
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-1.5">
+        <div className="rounded-[10px] border border-[rgb(var(--edge-violet))] bg-[rgb(var(--tint-violet))]/70 px-2.5 py-2 text-center">
+          <span className="tnum block font-montserrat text-[16px] font-bold leading-none text-[rgb(var(--hue-violet))]">{done}</span>
+          <span className="mt-1 block text-[11px] font-medium text-calm">Answered</span>
+        </div>
+        <div className="rounded-[10px] border border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))]/70 px-2.5 py-2 text-center">
+          <span className="tnum block font-montserrat text-[16px] font-bold leading-none text-[rgb(var(--hue-amber))]">{marked.size}</span>
+          <span className="mt-1 block text-[11px] font-medium text-calm">Flagged</span>
+        </div>
+        <div className="rounded-[10px] border border-border bg-primary/60 px-2.5 py-2 text-center">
+          <span className="tnum block font-montserrat text-[16px] font-bold leading-none text-white">{blank}</span>
+          <span className="mt-1 block text-[11px] font-medium text-calm">Left</span>
+        </div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-1.5">
+
+      <div className="grid grid-cols-5 gap-1.5">
         {session.questions.map((item) => {
           const answered = answers[item.n] !== null;
+          const current = item.n === n;
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => { setN(item.n); setAll(false); }}
               className={cn(
-                'tnum relative h-9 rounded-md border text-[13px] font-medium',
-                answered ? 'border-accent bg-accent text-accent-on' : 'border-border text-calm hover:border-border-strong',
-                item.n === n && 'outline outline-2 outline-offset-2 outline-white',
+                'tnum relative flex h-9 items-center justify-center rounded-[9px] border text-[13px] font-semibold transition-all',
+                answered
+                  ? 'border-accent bg-accent text-accent-on shadow-sm'
+                  : current
+                    ? 'border-accent bg-[rgb(var(--tint-violet))] text-[rgb(var(--hue-violet))]'
+                    : 'border-border bg-primary/55 text-calm hover:border-border-strong hover:bg-primary hover:text-white',
+                current && 'ring-2 ring-accent ring-offset-2 ring-offset-surface',
               )}
             >
               {item.n + 1}
-              {marked.has(item.n) && <span aria-hidden className={cn('absolute right-0.5 top-0.5 h-2 w-2 rounded-full border', answered ? 'border-white bg-black' : 'border-black bg-white')} />}
+              {marked.has(item.n) && (
+                <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#F59E0B] ring-2 ring-surface" />
+              )}
             </button>
           );
         })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-border pt-3 text-[11.5px] text-calm">
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[4px] bg-accent" aria-hidden />Answered</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[4px] border border-border-strong bg-primary/60" aria-hidden />Unanswered</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[4px] border border-accent bg-[rgb(var(--tint-violet))] ring-1 ring-accent" aria-hidden />Current</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" aria-hidden />Flagged</span>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-dvh bg-primary pb-28 lg:pb-10">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-primary/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1080px] items-center gap-4 px-4 sm:px-6">
-          <p className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-white">{session.test.title}</p>
-          <span className={cn('tnum inline-flex items-center gap-1.5 text-[17px] font-semibold', left < 300 ? 'text-warning' : 'text-white')} role="timer">
-            <Clock size={16} aria-hidden />
+    <div className="min-h-dvh bg-primary pb-28 lg:pb-12">
+      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-[1120px] items-center gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <ArtIcon kind="bank" size="xs" />
+            <p className="min-w-0 truncate font-montserrat text-[15px] font-bold tracking-[-0.01em] text-white">{session.test.title}</p>
+            <span className="tnum hidden shrink-0 rounded-full border border-border bg-primary px-2.5 py-0.5 text-[12px] font-medium text-calm sm:inline-flex">
+              {done}/{answers.length} answered
+            </span>
+          </div>
+          <span
+            className={cn(
+              'tnum inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[14.5px] font-bold tracking-tight transition-colors',
+              left < 60
+                ? 'border-[rgb(var(--edge-rose))] bg-[rgb(var(--tint-rose))] text-[rgb(var(--hue-rose))]'
+                : left < 300
+                  ? 'border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))] text-[rgb(var(--hue-amber))]'
+                  : 'border-border bg-primary text-white',
+            )}
+            role="timer"
+          >
+            <Clock size={14} aria-hidden />
             {clock(left)}
           </span>
           <Button size="sm" loading={hand.busy} onClick={() => void submit()}>Submit</Button>
         </div>
+        <div className="h-[2.5px] w-full bg-border/60" aria-hidden="true">
+          <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1080px] gap-x-10 px-4 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="mx-auto grid max-w-[1120px] gap-6 px-4 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_316px] lg:items-start">
         <main id="main" tabIndex={-1} className="min-w-0 outline-none">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-calm">
-            <span className="tnum font-semibold text-white">Q{n + 1} / {session.questions.length}</span>
-            {q.subject && <Pill tone="blue">{q.subject}</Pill>}
-            {session.test.wrong > 0 && <Pill tone="slate">-{session.test.wrong} wrong</Pill>}
-            <span className="ml-auto text-[12px] text-calm-faint">
-              {saveState === 'saving' ? 'Saving...' : saveState === 'error' ? 'Retry on next click' : 'Saved'}
-            </span>
-          </div>
-          <p className="mt-4 max-w-[64ch] whitespace-pre-line break-words text-[18px] font-medium leading-[1.55] text-white">{q.text}</p>
-          <fieldset className="mt-5 grid gap-2.5">
-            <legend className="sr-only">Options for question {n + 1}</legend>
-            {q.options.map((opt, idx) => (
-              <label
-                key={idx}
-                className={cn(
-                  'flex cursor-pointer items-start gap-3 rounded-[12px] border px-4 py-3 text-[15.5px] leading-[1.5] transition-colors',
-                  answers[n] === idx ? 'border-white bg-white/10 text-white' : 'border-border bg-surface text-white/85 hover:border-border-strong',
-                )}
-              >
-                <input type="radio" name={`q-${n}`} className="sr-only" checked={answers[n] === idx} onChange={() => choose(idx)} />
-                <span aria-hidden className={cn('mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[12.5px] font-semibold', answers[n] === idx ? 'border-accent bg-accent text-accent-on' : 'border-border-strong text-calm')}>
-                  {LETTER[idx]}
+          <div className="rounded-[18px] border border-border bg-surface p-5 shadow-[var(--lift)] sm:p-7">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
+              <span className="tnum inline-flex items-center rounded-full border border-[rgb(var(--edge-violet))] bg-[rgb(var(--tint-violet))] px-2.5 py-0.5 text-[12px] font-semibold text-[rgb(var(--hue-violet))]">
+                Question {n + 1} of {session.questions.length}
+              </span>
+              {q.subject && <Pill tone="blue">{q.subject}</Pill>}
+              {session.test.wrong > 0 && <Pill tone="slate">-{session.test.wrong} wrong</Pill>}
+              <div className="ml-auto flex items-center gap-2">
+                <span className={cn('inline-flex items-center gap-1.5 text-[12px] font-medium', saveState === 'error' ? 'text-[rgb(var(--hue-amber))]' : 'text-calm-faint')}>
+                  <span className={cn('h-1.5 w-1.5 rounded-full', saveState === 'error' ? 'bg-[#F59E0B]' : saveState === 'saving' ? 'animate-pulse bg-accent' : 'bg-[#10B981]')} aria-hidden />
+                  {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Retry on next click' : 'Saved'}
                 </span>
-                <span className="min-w-0 break-words">{opt}</span>
-              </label>
-            ))}
-          </fieldset>
+                <button
+                  type="button"
+                  aria-pressed={isFlagged}
+                  onClick={flag}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors',
+                    isFlagged
+                      ? 'border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))] text-[rgb(var(--hue-amber))]'
+                      : 'border-border bg-primary/60 text-calm hover:border-border-strong hover:text-white',
+                  )}
+                >
+                  <Flag size={12} aria-hidden className={isFlagged ? 'fill-current' : ''} />
+                  {isFlagged ? 'Flagged' : 'Flag'}
+                </button>
+              </div>
+            </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="ghost" leftIcon={<Flag size={14} className={marked.has(n) ? 'fill-white text-white' : ''} />} onClick={flag}>
-              {marked.has(n) ? 'Flagged' : 'Flag for review'}
-            </Button>
-            {answers[n] !== null && <Button size="sm" variant="ghost" onClick={() => choose(null)}>Clear</Button>}
+            <p className="mt-5 max-w-[64ch] whitespace-pre-line break-words text-[18px] font-medium leading-[1.6] text-white sm:text-[19px]">{q.text}</p>
+
+            <fieldset className="mt-6 grid gap-2.5">
+              <legend className="sr-only">Options for question {n + 1}</legend>
+              {q.options.map((opt, idx) => {
+                const picked = answers[n] === idx;
+                return (
+                  <label
+                    key={idx}
+                    className={cn(
+                      'group flex cursor-pointer items-start gap-3.5 rounded-[13px] border px-4 py-3.5 text-[15.5px] leading-[1.55] transition-all duration-150',
+                      picked
+                        ? 'border-accent bg-[rgb(var(--tint-violet))] text-white ring-1 ring-accent/25 shadow-sm'
+                        : 'border-border bg-primary/45 text-white/90 hover:border-border-strong hover:bg-primary/80',
+                    )}
+                  >
+                    <input type="radio" name={`q-${n}`} className="sr-only" checked={picked} onChange={() => choose(idx)} />
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'mt-px flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border font-montserrat text-[13px] font-bold transition-colors',
+                        picked
+                          ? 'border-accent bg-accent text-accent-on shadow-sm'
+                          : 'border-border-strong bg-surface text-calm group-hover:border-accent/50 group-hover:text-white',
+                      )}
+                    >
+                      {LETTER[idx]}
+                    </span>
+                    <span className="min-w-0 flex-1 break-words pt-0.5">{opt}</span>
+                    {picked && (
+                      <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-on">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            <Wrong className="mt-4">{hand.problem}</Wrong>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <div>
+                {answers[n] !== null ? (
+                  <Button size="sm" variant="ghost" leftIcon={<RotateCcw size={13} aria-hidden />} onClick={() => choose(null)}>Clear answer</Button>
+                ) : (
+                  <span className="text-[12.5px] text-calm-faint">Pick one option or skip for now</span>
+                )}
+              </div>
+              <div className="hidden items-center gap-2 lg:flex">
+                <Button variant="secondary" disabled={n === 0} leftIcon={<ArrowLeft size={16} />} onClick={() => setN((x) => Math.max(0, x - 1))}>Back</Button>
+                {n < session.questions.length - 1 ? (
+                  <Button rightIcon={<ArrowRight size={16} />} onClick={() => setN((x) => Math.min(session.questions.length - 1, x + 1))}>Next</Button>
+                ) : (
+                  <Button loading={hand.busy} onClick={() => void submit()}>Submit</Button>
+                )}
+              </div>
+            </div>
           </div>
-          <Wrong className="mt-3">{hand.problem}</Wrong>
 
-          <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-white/10 bg-primary/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:p-0">
+          <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-border bg-surface/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:hidden">
             <Button variant="secondary" disabled={n === 0} leftIcon={<ArrowLeft size={16} />} onClick={() => setN((x) => Math.max(0, x - 1))}>Back</Button>
-            <Button variant="secondary" className="lg:hidden" leftIcon={<LayoutGrid size={16} />} onClick={() => setAll(true)}>{done}/{answers.length}</Button>
+            <Button variant="secondary" leftIcon={<LayoutGrid size={16} />} onClick={() => setAll(true)}>{done}/{answers.length}</Button>
             {n < session.questions.length - 1 ? (
-              <Button className="ml-auto lg:ml-0" rightIcon={<ArrowRight size={16} />} onClick={() => setN((x) => Math.min(session.questions.length - 1, x + 1))}>Next</Button>
+              <Button className="ml-auto" rightIcon={<ArrowRight size={16} />} onClick={() => setN((x) => Math.min(session.questions.length - 1, x + 1))}>Next</Button>
             ) : (
-              <Button className="ml-auto lg:ml-0" loading={hand.busy} onClick={() => void submit()}>Submit</Button>
+              <Button className="ml-auto" loading={hand.busy} onClick={() => void submit()}>Submit</Button>
             )}
           </div>
         </main>
         <aside className="hidden lg:block" aria-label="Question grid">
-          <div className="sticky top-20 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">{palette}</div>
+          <div className="sticky top-[88px] rounded-[18px] border border-border bg-surface p-4 shadow-[var(--lift)]">{palette}</div>
         </aside>
       </div>
       <Modal open={all} onClose={() => setAll(false)} title="All questions">{palette}</Modal>

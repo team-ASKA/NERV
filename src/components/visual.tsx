@@ -3,7 +3,7 @@
  * color-coded status pills, icon tiles, segmented progress bars, inline
  * sparklines, KPI stat cards, and step tracks. Adapts to both light and dark.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   Anchor,
@@ -479,6 +479,59 @@ export function companyTone(id: string): Tone {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return COMPANY_TONES[h % COMPANY_TONES.length]!;
+}
+
+/** Official company logo seated on a crisp white plate (legible in both light & dark modes) with a monogram fallback. */
+export function CompanyLogo({
+  id,
+  name,
+  short,
+  size = 'md',
+  className,
+}: {
+  id: string;
+  name: string;
+  short: string;
+  size?: 'md' | 'lg';
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const tone = companyTone(id);
+  const dims = size === 'lg' ? 'h-14 w-[74px] rounded-[14px] px-2.5 py-2' : 'h-11 w-14 rounded-[11px] px-2 py-1.5';
+  if (failed) {
+    return (
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center border font-montserrat font-bold',
+          size === 'lg' ? 'h-14 w-14 rounded-[14px] text-[16px]' : 'h-11 w-11 rounded-[11px] text-[13px]',
+          TONE[tone].soft,
+          TONE[tone].border,
+          TONE[tone].text,
+          className,
+        )}
+      >
+        {short.slice(0, 2).toUpperCase()}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center overflow-hidden border border-border bg-[#ffffff] shadow-[0_1px_2px_rgb(15_23_42/0.06)]',
+        dims,
+        className,
+      )}
+    >
+      <img
+        src={`/logos/${id}.webp`}
+        alt={`${name} logo`}
+        decoding="async"
+        draggable={false}
+        onError={() => setFailed(true)}
+        className="h-full w-full select-none object-contain"
+      />
+    </span>
+  );
 }
 
 export const defaultTopicIcon = (safety: boolean): LucideIcon => (safety ? ShieldAlert : BookOpen);

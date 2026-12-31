@@ -68,7 +68,6 @@ function Session({ opened }: { opened: OpenInterview }) {
   // Whoever opens the next round comes first: Aria where all three sit together.
   const faces = useFaces(plan.rounds.filter((r) => !r.done).flatMap((r) => (r.round === 'panel' ? ['hr' as const, ...r.people] : r.people)));
   const [room, setRoom] = useState<Room | null>(null);
-  const [typed, setTyped] = useState(false);
   const [localSpeech, setLocalSpeech] = useState(false);
   const [starting, setStarting] = useState(false);
   const current = useRef<Room | null>(null);
@@ -84,10 +83,9 @@ function Session({ opened }: { opened: OpenInterview }) {
     };
   }, []);
 
-  const begin = async (byTyping: boolean) => {
+  const begin = async () => {
     if (!next || starting) return;
     setStarting(true);
-    setTyped(byTyping);
     const sound = await gear.openSound();
     await faces.begin(sound);
     // They went back in the meantime.
@@ -98,7 +96,7 @@ function Session({ opened }: { opened: OpenInterview }) {
       title: titleOf(next.round),
       by: next.round === 'panel' ? 'hr' : next.people[0],
       voice: sound,
-      typed: byTyping,
+      typed: false,
       moods: moods.on,
       turns: turns.filter((t) => t.round === next.round && !done.includes(t.round)),
       allowed: async () => {
@@ -116,7 +114,7 @@ function Session({ opened }: { opened: OpenInterview }) {
     });
     current.current?.close();
     current.current = ready;
-    const useLocal = !byTyping && plan.kind === 'drill' && !interview.keepSound && browserSpeechAvailable();
+    const useLocal = plan.kind === 'drill' && !interview.keepSound && browserSpeechAvailable();
     setLocalSpeech(useLocal);
     if (useLocal) {
       gear.to(null);
@@ -154,13 +152,13 @@ function Session({ opened }: { opened: OpenInterview }) {
 
   if (room) {
     const at = plan.rounds.findIndex((r) => r.round === room.round) + 1;
-    return <RoomScreen key={room.round} room={room} people={plan.rounds[at - 1]!.people} faces={faces} gear={gear} camera={camera} watch={watch} moods={moods.on} typedOnly={typed} localSpeech={localSpeech} onFallbackLocal={fallbackLocal} part={{ at, of: plan.rounds.length }} onOver={over} onLeave={() => navigate('/dashboard')} />;
+    return <RoomScreen key={room.round} room={room} people={plan.rounds[at - 1]!.people} faces={faces} gear={gear} camera={camera} watch={watch} moods={moods.on} localSpeech={localSpeech} onFallbackLocal={fallbackLocal} part={{ at, of: plan.rounds.length }} onOver={over} onLeave={() => navigate('/dashboard')} />;
   }
   if (!next) return <Finish id={interview.id} label="Your rounds are done." />;
   return done.length && done.length !== plan.rounds.filter((r) => r.done).length ? (
-    <Between id={interview.id} finished={ROUND[plan.rounds.filter((r) => done.includes(r.round)).pop()!.round]} at={done.length + 1} of={plan.rounds.length} round={next.round} questions={next.questions} starting={starting} onStart={() => void begin(typed)} />
+    <Between id={interview.id} finished={ROUND[plan.rounds.filter((r) => done.includes(r.round)).pop()!.round]} at={done.length + 1} of={plan.rounds.length} round={next.round} questions={next.questions} starting={starting} onStart={() => void begin()} />
   ) : (
-    <Lobby opened={opened} round={next.round} part={{ at: done.length + 1, of: plan.rounds.length }} gear={gear} camera={camera} watch={watch} moods={moods} starting={starting} resumed={turns.some((t) => t.round === next.round && t.role === 'candidate')} onStart={(t) => void begin(t)} />
+    <Lobby opened={opened} round={next.round} part={{ at: done.length + 1, of: plan.rounds.length }} gear={gear} camera={camera} watch={watch} moods={moods} starting={starting} resumed={turns.some((t) => t.round === next.round && t.role === 'candidate')} onStart={() => void begin()} />
   );
 }
 
@@ -176,7 +174,7 @@ const STYLE = {
 
 function Lobby({ opened: { interview }, round, part, gear, camera, watch, moods, starting, resumed, onStart }: {
   opened: OpenInterview; round: Round; part: { at: number; of: number }; gear: ReturnType<typeof useGear>; camera: Camera; watch: Watch; moods: Moods;
-  starting: boolean; resumed: boolean; onStart: (typed: boolean) => void;
+  starting: boolean; resumed: boolean; onStart: () => void;
 }) {
   const { plan } = interview;
   const questions = plan.rounds.reduce((n, r) => n + r.questions, 0);
@@ -197,10 +195,9 @@ function Lobby({ opened: { interview }, round, part, gear, camera, watch, moods,
         <MicCheck gear={gear} />
         {checked ? <CameraCheck camera={camera} watch={watch} /> : <Mirror camera={camera} moods={moods} who={who} />}
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Button size="lg" rightIcon={<ArrowRight size={16} aria-hidden />} disabled={gear.mic !== 'ready'} loading={starting} onClick={() => onStart(false)}>
+          <Button size="lg" rightIcon={<ArrowRight size={16} aria-hidden />} disabled={gear.mic !== 'ready'} loading={starting} onClick={onStart}>
             {resumed ? 'Carry on' : part.of > 1 ? `Start round ${part.at}` : 'Start interview'}
           </Button>
-          <Button size="lg" variant="ghost" disabled={starting} onClick={() => onStart(true)}>Type my answers instead</Button>
         </div>
         {checked && !camera.on && <p className="mt-3 text-[13px] text-calm">You can start without the camera. Your report then says that it was off.</p>}
       </Stage>

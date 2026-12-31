@@ -180,6 +180,7 @@ update() {
   bold 'Starting'
   if start_and_wait; then
     docker image prune -f >/dev/null
+    docker builder prune -f --filter "until=24h" >/dev/null || true
     bold 'Updated.'
     return
   fi

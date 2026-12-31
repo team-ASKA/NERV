@@ -287,7 +287,7 @@ export function KnowledgeMap({ data, chosen, idea, joined, onChoose, className }
   }, []);
 
   return (
-    <div className={cn('flex flex-col overflow-hidden bg-surface', className)}>
+    <div className={cn('flex flex-col bg-surface', className)}>
       {/* Clean top toolbar: area pills + Map/Grid toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by area">
@@ -362,7 +362,7 @@ export function KnowledgeMap({ data, chosen, idea, joined, onChoose, className }
       {/* Main dot-grid workspace */}
       <div
         ref={canvasRef}
-        className="map-sea relative flex-1 overflow-y-auto p-3.5 sm:p-5"
+        className="map-sea relative flex-1 p-3.5 sm:p-5"
         role="group"
         aria-label="Map of your topics"
       >

@@ -4,7 +4,7 @@ import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
 import { COMPANIES_CHECKED, companyById, type Basis, type Fact } from '../../../shared/companies';
 import { Shell } from '../../components/Shell';
 import { LinkButton, PageTitle, Section, Wrong, day } from '../../components/parts';
-import { BannerArt, Pill, STAGE_GLOW, TONE, companyTone, type Tone } from '../../components/visual';
+import { BannerArt, CompanyLogo, Pill, STAGE_GLOW, companyTone, type Tone } from '../../components/visual';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useStart } from './useStart';
@@ -28,9 +28,7 @@ export default function CompanyRoom() {
       <div className="settle settle-1 mt-6 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
         <div className={cn('art-stage relative flex flex-wrap items-center justify-between gap-4 overflow-hidden border-b px-5 py-5 sm:px-7 after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW[tone])}>
           <div className="relative z-10 flex items-center gap-3.5">
-            <span className={cn('flex h-12 w-12 items-center justify-center rounded-[12px] border border-border bg-surface font-montserrat text-[16px] font-bold shadow-sm', TONE[tone].text)}>
-              {c.short.slice(0, 2).toUpperCase()}
-            </span>
+            <CompanyLogo id={c.id} name={c.name} short={c.short} size="lg" />
             <div>
               <Pill tone={c.known === 'some' ? 'emerald' : 'slate'} icon={c.known === 'some' ? ShieldCheck : undefined}>
                 {c.known === 'some' ? 'Reported questions available' : 'Limited public info'}
