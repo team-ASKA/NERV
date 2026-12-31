@@ -46,9 +46,23 @@ describe('the sample institute', () => {
     expect(fairPlay.notices.map((n: { kind: string }) => n.kind)).toEqual(['left', 'left', 'company']);
 
     // Every page a teacher opens has something to say.
-    const { readiness } = (await teacher.get('/teach/overview')).body as TeachOverview;
+    const overview = (await teacher.get('/teach/overview')).body as TeachOverview;
+    const { readiness } = overview;
     const states = readiness.map((x) => x.ready.state);
     for (const s of ['ready', 'on_the_way', 'stuck']) expect(states, s).toContain(s);
+    expect(overview.rounds).toHaveLength(3);
+    expect(overview.rounds.every((r) => r.percent !== null)).toBe(true);
+    expect(overview.recentInterviews.length).toBeGreaterThan(3);
+    expect(overview.assignments.open).toBeGreaterThan(0);
+    expect(overview.written.average).not.toBeNull();
+    expect(overview.written.students).toBeGreaterThan(10);
+    expect(overview.delivery).not.toBeNull();
+    expect(overview.delivery!.total).toBeGreaterThan(10);
+    expect(overview.totals.unsafeOpen).toBeGreaterThan(0);
+    expect(overview.totals.fairPlayOpen).toBeGreaterThan(0);
+    const saiDetail = (await teacher.get(`/teach/students/${sai.id}`)).body as StudentDetail;
+    expect(saiDetail.rounds).toHaveLength(3);
+    expect(saiDetail.delivery).not.toBeNull();
     const cet = (await teacher.get('/teach/cet')).body as TeachCet;
     expect(cet.missed.length).toBeGreaterThan(3);
     expect(cet.students.filter((x) => x.papers.length > 0).length).toBeGreaterThan(12);

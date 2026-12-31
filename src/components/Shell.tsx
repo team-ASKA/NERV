@@ -1,7 +1,7 @@
 /** The frame of every signed-in page. Menus show what a person may use; the server decides. */
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { BookOpen, BrainCircuit, Building2, ClipboardList, FilePenLine, FileText, HeartPulse, HelpCircle, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, Mic, Moon, MoreHorizontal, ScrollText, Settings, Sun, UserCog, Users, type LucideIcon } from 'lucide-react';
+import { BookOpen, BrainCircuit, Building2, ChevronDown, ClipboardList, FilePenLine, FileText, HeartPulse, HelpCircle, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, Mic, Moon, MoreHorizontal, ScrollText, Settings, SlidersHorizontal, Sun, UserCog, Users, type LucideIcon } from 'lucide-react';
 import type { Me } from '../../shared/views';
 import { cn } from '../lib/cn';
 import { useInstitute } from '../lib/institute';
@@ -31,17 +31,20 @@ const STUDENT: Item[] = [
 const PHONE: Item[] = [...STUDENT.filter((i) => !['/course', '/reports', '/progress'].includes(i.to)), { to: '/more', label: 'More', icon: MoreHorizontal }];
 /** What stands under More, where that is lit. */
 const UNDER_MORE = /^\/(more|course|lessons|reports|progress|asked|form|help|settings)(\/|$)/;
-const TEACHER: Item[] = [
+const TEACHER_PRIMARY: Item[] = [
   { to: '/teach', label: 'Overview', icon: LayoutDashboard, exact: true },
   { to: '/teach/students', label: 'Students', icon: Users },
   { to: '/teach/batches', label: 'Batches', icon: ListChecks },
-  { to: '/teach/curriculum', label: 'Curriculum', icon: BookOpen },
   { to: '/teach/work', label: 'Work', icon: ClipboardList },
   { to: '/teach/tests', label: 'Tests', icon: FilePenLine },
   { to: '/teach/asked', label: 'Real interviews', icon: MessageCircleQuestion },
+];
+const TEACHER_MANAGE: Item[] = [
+  { to: '/teach/curriculum', label: 'Curriculum', icon: BookOpen },
   { to: '/teach/staff', label: 'Staff', icon: UserCog },
   { to: '/teach/institute', label: 'Institute', icon: Building2 },
 ];
+const TEACHER: Item[] = [...TEACHER_PRIMARY, ...TEACHER_MANAGE];
 const REVIEW: Item[] = [
   { to: '/admin/questions', label: 'Questions', icon: MessageCircleQuestion },
   { to: '/admin/test-questions', label: 'Test questions', icon: FilePenLine },
@@ -83,7 +86,10 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
   const items = menuFor(me, pathname);
   const student = items === STUDENT;
   const teaching = items[0]?.to === '/teach';
+  const primaryItems = teaching ? items.filter((i) => TEACHER_PRIMARY.some((p) => p.to === i.to)) : items;
+  const manageItems = teaching ? items.filter((i) => TEACHER_MANAGE.some((m) => m.to === i.to)) : [];
   const active = (i: Item) => pathname === i.to || (!i.exact && pathname.startsWith(`${i.to}/`)) || (i.to === '/reports' && pathname.startsWith('/reports')) || (i.to === '/course' && pathname.startsWith('/lessons')) || (i.to === '/reports' && pathname === '/asked') || (i.to === '/training' && pathname === '/practice') || (i.to === '/interviews' && /^\/(rooms|form)/.test(pathname)) || (i.to === '/admin/questions' && pathname === '/admin/reported');
+  const activeManage = manageItems.find((i) => active(i)) ?? null;
   const link = (i: Item) => (teaching ? on(i.to) : i.to);
   const initials = (me?.name || me?.email || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
@@ -92,27 +98,55 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-black">Skip to the page</a>
       <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md print:hidden">
         {/* As wide as most pages of this kind, so the edges line up and the menu never moves. */}
-        <div className={cn('mx-auto flex h-14 items-center gap-4 px-4 sm:px-6', student || !items.length ? WIDTH.page : WIDTH.wide)}>
+        <div className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:px-6 lg:gap-4', student || !items.length ? WIDTH.page : teaching ? WIDTH.wide : WIDTH.broad)}>
           <Link to={homeOf(me)} className="inline-flex shrink-0 items-center gap-2 rounded font-montserrat text-[18px] font-bold tracking-[-0.02em] text-white"><img src="/favicon.svg" alt="" width={22} height={22} />NERV</Link>
           <nav className="hidden min-w-0 flex-1 items-center gap-0.5 md:flex" aria-label="Main">
-            {items.map((i) => {
-              const on = active(i);
+            {primaryItems.map((i) => {
+              const isOn = active(i);
               return (
-                <Link key={i.to} to={link(i)} aria-current={on ? 'page' : undefined} className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium transition-colors', on ? 'border border-border bg-primary text-white shadow-sm' : 'border border-transparent text-calm hover:bg-primary/70 hover:text-white')}>
-                  <i.icon size={15} strokeWidth={on ? 2.1 : 1.75} fill="currentColor" fillOpacity={on ? 0.16 : 0} className={cn('hidden lg:block', on ? 'text-accent' : 'text-calm-faint')} aria-hidden />
+                <Link key={i.to} to={link(i)} aria-current={isOn ? 'page' : undefined} className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium transition-colors lg:px-2.5 lg:text-[13.5px]', isOn ? 'border border-border bg-primary text-white shadow-sm' : 'border border-transparent text-calm hover:bg-primary/70 hover:text-white')}>
+                  <i.icon size={15} strokeWidth={isOn ? 2.1 : 1.75} fill="currentColor" fillOpacity={isOn ? 0.16 : 0} className={cn('hidden lg:block', isOn ? 'text-accent' : 'text-calm-faint')} aria-hidden />
                   {i.label}
                 </Link>
               );
             })}
+            {manageItems.length > 0 && (
+              <Menu
+                label="Manage institute"
+                align="left"
+                button={
+                  <span
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium transition-colors lg:px-2.5 lg:text-[13.5px]',
+                      activeManage ? 'border border-border bg-primary text-white shadow-sm' : 'border border-transparent text-calm hover:bg-primary/70 hover:text-white',
+                    )}
+                  >
+                    <SlidersHorizontal size={14} strokeWidth={activeManage ? 2.1 : 1.75} className={cn('hidden lg:block', activeManage ? 'text-accent' : 'text-calm-faint')} aria-hidden />
+                    {activeManage ? activeManage.label : 'Manage'}
+                    <ChevronDown size={13} className="text-calm-faint" aria-hidden />
+                  </span>
+                }
+                items={manageItems.map((i) => ({
+                  label: i.label,
+                  icon: <i.icon size={15} className={active(i) ? 'text-accent' : 'text-calm-faint'} aria-hidden />,
+                  onSelect: () => navigate(link(i)),
+                }))}
+              />
+            )}
           </nav>
-          <div className="ml-auto flex items-center gap-3">
-            {me?.institute && !student && <span className="hidden max-w-[220px] truncate text-[13px] text-calm-faint xl:block">{me.institute.name}</span>}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => setTheme(look === 'light' ? 'dark' : 'light')} aria-label={look === 'light' ? 'Use dark colours' : 'Use light colours'} className="flex h-8 w-8 items-center justify-center rounded-full text-calm hover:bg-white/5 hover:text-white">
               {look === 'light' ? <Moon size={17} aria-hidden /> : <Sun size={17} aria-hidden />}
             </button>
             <Menu
               // The visible letters come first, so that "click AN" works for somebody who steers by voice.
               label={`${initials}, your account`}
+              header={me && (
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-white">{me.name || me.email}</p>
+                  {me.institute && <p className="truncate text-[12px] text-calm">{me.institute.name}</p>}
+                </div>
+              )}
               button={<span className="flex h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface-raised text-[12px] font-semibold text-white">{initials}</span>}
               items={[
                 { label: me?.name ? `Settings for ${me.name.split(' ')[0]}` : 'Settings', icon: <Settings size={16} aria-hidden />, onSelect: () => navigate('/settings') },

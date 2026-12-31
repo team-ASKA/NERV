@@ -6,6 +6,7 @@
 
 import type { Across, Step } from './across.js';
 import type { CetResult } from './cet/engine.js';
+import type { MoodKind, Sign } from './mood.js';
 import type { Ready } from './ready.js';
 import type { Paper, Subject } from './cet/papers.js';
 import type { Round } from './rounds.js';
@@ -607,6 +608,18 @@ export interface Seats {
   used: number;
 }
 
+export interface DeliverySummary {
+  /** Number of candidate answers with a mood reading in the window. */
+  total: number;
+  counts: Record<MoodKind, number>;
+  /** Average meters (-1 to 1) across read answers. */
+  energy: number;
+  sureness: number;
+  calm: number;
+  /** Most frequent observed delivery signals. */
+  topSigns: Array<{ sign: Sign; count: number }>;
+}
+
 export interface TeachOverview {
   institute: {
     id: string; name: string; status: 'active' | 'suspended'; maxDevices: number; dailySessions: number; totalSessions: number;
@@ -616,13 +629,46 @@ export interface TeachOverview {
   /** False for a teacher limited to some batches. */
   seesAll: boolean;
   seats: Seats;
-  totals: { students: number; invited: number; activeThisWeek: number; interviews: number; average: number | null };
+  totals: {
+    students: number;
+    invited: number;
+    activeThisWeek: number;
+    interviews: number;
+    average: number | null;
+    averageDelta: number | null;
+    interviewsThisWeek: number;
+    practiceThisWeek: number;
+    writtenAverage: number | null;
+    writtenStudents: number;
+    unsafeOpen: number;
+    fairPlayOpen: number;
+  };
   attention: Array<{ id: string; name: string; batchId: string | null; reason: AttentionReason; days?: number }>;
   batches: Array<{
     id: string; name: string; course: string | null; startsOn: Day; endsOn: Day; week: number | null;
     students: number; waiting: number; activeThisWeek: number; average: number | null;
+    ready: number; unsafe: number;
   }>;
   topics: TopicStanding[];
+  rounds: Array<{ round: 'technical' | 'core' | 'hr'; percent: number | null; students: number; weak: number; topics: number }>;
+  recentInterviews: Array<{
+    id: string; studentId: string; studentName: string; batchName: string | null;
+    kind: SessionKind | null; company: string | null; date: Moment; percent: number | null;
+    unsafe: number; fairPlay: FairPlayView['state'] | null; benchmark: boolean;
+  }>;
+  assignments: {
+    open: number;
+    overdue: number;
+    done: number;
+    total: number;
+    items: Array<{ id: string; title: string; batchName: string | null; dueOn: Day; overdue: boolean; done: number; people: number }>;
+  };
+  written: {
+    students: number;
+    average: number | null;
+    weakestSubject: { id: Subject; name: string; percent: number } | null;
+  };
+  delivery: DeliverySummary | null;
   /** Everyone active who has begun, for the four groups. */
   readiness: Array<{ id: string; name: string; average: number | null; ready: Ready }>;
   activity: Array<{ day: Day; interviews: number; practice: number; students: number }>;
@@ -720,6 +766,8 @@ export interface StudentDetail {
     guardianName: string | null; guardianContact: string | null; notes: string; week: number | null; request: JoinRequest | null;
   };
   stats: { sessions: number; practice: number; average: number | null; last: number | null; lastActiveAt: Moment | null; benchmarks: Benchmark[]; safetyFlags: number; ready: Ready; written: StudentLine['written'] };
+  rounds: Array<{ round: 'technical' | 'core' | 'hr'; percent: number | null; strong: number; weak: number; tried: number; total: number }>;
+  delivery: DeliverySummary | null;
   topics: Array<TopicState & { lastMark: number | null; read: boolean }>;
   /** What the learning agent knows. The brief for the interviewer is among it, so that nothing is hidden from a teacher. */
   mind: (Mind & { brief: string }) | null;

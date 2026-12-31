@@ -218,7 +218,7 @@ Resources:
     Type: AWS::EC2::Instance
     DependsOn: WayOut
     Properties:
-      LaunchTemplate: { LaunchTemplateId: !Ref Plan, Version: "1" }
+      LaunchTemplate: { LaunchTemplateId: !Ref Plan, Version: !GetAtt Plan.LatestVersionNumber }
       InstanceType: !Ref InstanceType
       IamInstanceProfile: !Ref ServerProfile
       KeyName: !If [HasKey, !Ref KeyName, !Ref "AWS::NoValue"]

@@ -77,7 +77,7 @@ jobs:
     env:
       ROLE: arn:aws:iam::818651034285:role/nerv-github-Role-rPqAIfFeL5CC
       DOCUMENT: nerv-github-Update-Joyc4ZWkN0bU
-      SERVER: i-058adc2c532d06e55
+      SERVER: i-0ccb5089d8eaf4c60
       BUCKET: nerv-github-releases-m5hwwmkz7aa8
       SITE: https://nerv.54-66-158-197.sslip.io
     steps:

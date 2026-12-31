@@ -1,12 +1,14 @@
-/** One class: its link, what it is weak on, and every student against every topic. */
+/** One class: KPIs, class link, this week's syllabus, benchmark progression, and readable topic heatmap. */
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import type { BatchDetail, BatchView } from '../../../shared/views';
 import { api } from '../../api/client';
 import { useAction, useApi, type Answer } from '../../api/useApi';
 import { Qr } from '../../components/Qr';
 import { Shell } from '../../components/Shell';
 import { CopyButton, LinkButton, PageTitle, Quiet, ROUND, Section, Stale, Wrong, day, pending, plural, sentence } from '../../components/parts';
+import { KpiCard, Pill, SafetyPill, SegmentedBar, TONE } from '../../components/visual';
 import { Button, Menu, Modal, Select, useConfirm } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -31,7 +33,7 @@ export default function Batch() {
     <Shell width="wide" title={b?.name ?? 'Batch'}>
       <PageTitle
         back={{ to: on('/teach/batches'), label: 'Batches' }}
-        note={b && [b.courseName ?? 'Any course', `${day(b.startsOn)} to ${day(b.endsOn)}`, b.archived ? 'archived' : b.ended ? 'ended' : b.week ? `week ${b.week} of 13` : 'not started', plural(b.students, 'student')].join(', ')}
+        note={b && [b.courseName ?? 'Any course', `${day(b.startsOn)} to ${day(b.endsOn)}`, b.archived ? 'archived' : b.ended ? 'ended' : b.week ? `week ${b.week} of 13` : 'not started', plural(b.students, 'student')].join(' · ')}
         actions={b && (
           <>
             <LinkButton variant="secondary" to={on(`/teach/students?batch=${b.id}`)}>See the students</LinkButton>
@@ -57,24 +59,100 @@ function Content({ d, answer }: { d: BatchDetail; answer: Answer<BatchDetail> })
   const { batch: b } = d;
   const week = d.weeks.find((w) => w.week === b.week);
   const [round, setRound] = useState<'' | 'technical' | 'core' | 'hr'>('');
+
+  const scored = d.students.flatMap((s) => (s.average === null ? [] : [s.average]));
+  const avg = scored.length ? Math.round(scored.reduce((n, x) => n + x, 0) / scored.length) : null;
+  const activeCount = d.students.filter((s) => s.status === 'active').length;
+  const weakTopics = d.topics.filter((t) => t.tried > 0 && t.weak >= t.tried / 2);
+  const benchGains = d.students.flatMap((s) => (s.benchmarks.length >= 2 ? [s.benchmarks[s.benchmarks.length - 1]!.percent - s.benchmarks[0]!.percent] : []));
+  const avgGain = benchGains.length ? Math.round(benchGains.reduce((n, x) => n + x, 0) / benchGains.length) : null;
+  const hasBenchmarks = d.students.some((s) => s.benchmarks.length > 0);
+
   return (
     <>
+      <div className="settle settle-1 mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard
+          label="Students"
+          value={b.students}
+          badge={b.waiting > 0 ? `${b.waiting} waiting` : `${activeCount} active`}
+          tone="blue"
+          note={b.week ? `Week ${b.week} of 13` : b.ended ? 'Batch ended' : `Starts ${day(b.startsOn)}`}
+          progress={b.week ? { value: b.week, max: 13, caption: `${Math.round((b.week / 13) * 100)}% through course` } : undefined}
+        />
+        <KpiCard
+          label="Batch average"
+          value={avg === null ? '—' : `${avg}%`}
+          badge={`${scored.length} scored`}
+          tone={avg !== null && avg >= 65 ? 'emerald' : 'violet'}
+          note="Mean of student interview averages"
+          progress={avg !== null ? { value: avg, max: 100, caption: '65% benchmark for ready' } : undefined}
+        />
+        <KpiCard
+          label="Class weak topics"
+          value={weakTopics.length}
+          badge={`of ${d.topics.length}`}
+          tone={weakTopics.length > 0 ? 'amber' : 'emerald'}
+          note={weakTopics.length > 0 ? 'Half or more of tried students need work' : 'No widespread weak topic'}
+        />
+        <KpiCard
+          label="Progress tests"
+          value={avgGain === null ? (hasBenchmarks ? `${d.students.filter((s) => s.benchmarks.length > 0).length}` : '—') : `${avgGain > 0 ? '+' : ''}${avgGain} pts`}
+          badge={avgGain !== null ? 'Avg change' : 'Benchmarks'}
+          tone={avgGain !== null && avgGain >= 0 ? 'emerald' : 'cyan'}
+          note={avgGain !== null ? `Across ${plural(benchGains.length, 'student')} with 2+ tests` : hasBenchmarks ? 'First progress test recorded' : 'Weeks 1, 7 and 13'}
+        />
+      </div>
+
       {!b.ended && !b.archived && <ClassLink b={b} onChange={(batch) => answer.set((x) => ({ ...x, batch: { ...x.batch, joinCode: batch.joinCode } }))} />}
+
       {week && (
         <Section title={`This week: ${week.title.charAt(0).toLowerCase()}${week.title.slice(1)}`}>
-          {week.topics.length ? (
-            <ul className="divide-y divide-white/10 border-y border-white/10 text-[14px]">
-              {d.topics.filter((t) => week.topics.includes(t.id)).map((t) => <li key={t.id} className="flex flex-wrap justify-between gap-x-6 py-2.5"><span className="text-[15px]">{sentence(t.name)}</span><span className="text-calm">{t.tried} of {b.students} tried it, {t.read} read the lesson{t.weak > 0 && <span className="text-warning">, {t.weak} need work</span>}</span></li>)}
-            </ul>
-          ) : <Quiet>No new topics this week. Interviews go back to what each student finds hardest.</Quiet>}
+          <div className="rounded-[16px] border border-border bg-surface p-5 shadow-[var(--lift)]">
+            {week.topics.length ? (
+              <ul className="divide-y divide-border text-[14px]">
+                {d.topics.filter((t) => week.topics.includes(t.id)).map((t) => (
+                  <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 first:pt-0 last:pb-0">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="text-[14.5px] font-medium text-white">{sentence(t.name)}</span>
+                      {t.safety && <SafetyPill />}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[13px] text-calm">
+                      <span className="tnum">{t.tried} of {b.students} tried</span>
+                      <span className="tnum">{t.read} read lesson</span>
+                      {t.weak > 0 && <Pill tone="amber">{t.weak} need work</Pill>}
+                      {t.percent !== null && (
+                        <div className="flex w-28 items-center gap-2">
+                          <SegmentedBar value={t.percent} max={100} segments={5} tone={t.percent >= 70 ? 'emerald' : t.percent >= 50 ? 'blue' : 'amber'} label={t.name} className="flex-1" />
+                          <span className="tnum w-8 text-right font-semibold text-white">{t.percent}%</span>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <Quiet>No new topics this week. Interviews go back to what each student finds hardest.</Quiet>}
+          </div>
         </Section>
       )}
+
       <Section
         title="Everyone, topic by topic"
-        note="The share of marks earned lately. Brighter is stronger, and empty means not asked yet."
+        note="Latest mastery score per topic. Italicised numbers are based on fewer than three answers."
         action={<Select aria-label="Which round" value={round} onChange={(e) => setRound(e.target.value as typeof round)}><option value="">All rounds</option>{(['technical', 'core', 'hr'] as const).map((r) => <option key={r} value={r}>{ROUND[r]}</option>)}</Select>}
       >
-        {d.students.length ? <Grid d={d} round={round} /> : <Quiet>Nobody is in this batch yet.</Quiet>}
+        {d.students.length ? (
+          <>
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px] text-calm">
+              <span className="mr-1 font-medium">Legend:</span>
+              <span className={cn('rounded px-2 py-0.5 font-medium', TONE.emerald.soft, TONE.emerald.text)}>75–100% Strong</span>
+              <span className={cn('rounded px-2 py-0.5 font-medium', TONE.blue.soft, TONE.blue.text)}>60–74% Good</span>
+              <span className={cn('rounded px-2 py-0.5 font-medium', TONE.amber.soft, TONE.amber.text)}>40–59% Building</span>
+              <span className={cn('rounded px-2 py-0.5 font-medium', TONE.rose.soft, TONE.rose.text)}>&lt; 40% Weak</span>
+              <span className="rounded border border-border bg-primary px-2 py-0.5 text-calm-faint">Empty · Not asked</span>
+            </div>
+            <Grid d={d} round={round} showBenchmarks={hasBenchmarks} />
+          </>
+        ) : <Quiet>Nobody is in this batch yet.</Quiet>}
       </Section>
     </>
   );
@@ -121,47 +199,75 @@ function ClassLink({ b, onChange }: { b: BatchView; onChange: (b: BatchView) => 
   );
 }
 
-/** One white, from faint to full. The number is in the cell, so the shade is never alone. */
-const shade = (percent: number) => 0.06 + (percent / 100) * 0.84;
-
-function Grid({ d, round }: { d: BatchDetail; round: string }) {
+function Grid({ d, round, showBenchmarks }: { d: BatchDetail; round: string; showBenchmarks: boolean }) {
   const { on } = useInstitute();
   const topics = d.topics.filter((t) => !round || t.round === round);
   return (
-    <div className="relative max-h-[70vh] overflow-auto rounded-[10px] border border-white/10">
+    <div className="relative max-h-[70vh] overflow-auto rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
       <table className="border-separate border-spacing-[2px] text-[13px]">
         <thead>
           <tr>
-            <th className="sticky left-0 top-0 z-20 min-w-[150px] bg-primary px-3 pb-2 text-left align-bottom font-normal text-calm">Student</th>
-            <th className="sticky top-0 z-10 bg-primary px-2 pb-2 text-right align-bottom font-normal text-calm">Average</th>
+            <th className="sticky left-0 top-0 z-20 min-w-[160px] bg-surface px-3 pb-2.5 pt-2 text-left align-bottom font-medium text-calm">Student</th>
+            <th className="sticky top-0 z-10 bg-surface px-2 pb-2.5 text-right align-bottom font-medium text-calm">Avg</th>
+            {showBenchmarks && <th className="sticky top-0 z-10 whitespace-nowrap bg-surface px-2 pb-2.5 text-right align-bottom font-medium text-calm">Progress test</th>}
             {topics.map((t) => (
-              <th key={t.id} scope="col" className="sticky top-0 z-10 h-[150px] bg-primary px-0 pb-2 align-bottom font-normal">
-                <span className={cn('mx-auto block max-h-[140px] w-10 overflow-hidden text-ellipsis whitespace-nowrap text-left [writing-mode:vertical-rl] rotate-180', t.weak > 0 && t.weak >= t.tried / 2 ? 'text-white' : 'text-calm')} title={`${sentence(t.name)}${t.safety ? ' (safety)' : ''}: ${t.percent === null ? 'nobody asked yet' : `${t.percent}% on average, ${t.weak} need work`}`}>{sentence(t.name)}</span>
+              <th key={t.id} scope="col" className="sticky top-0 z-10 h-[150px] bg-surface px-0 pb-2 align-bottom font-normal">
+                <span className={cn('mx-auto block max-h-[140px] w-10 overflow-hidden text-ellipsis whitespace-nowrap text-left [writing-mode:vertical-rl] rotate-180', t.weak > 0 && t.weak >= t.tried / 2 ? 'font-medium text-white' : 'text-calm')} title={`${sentence(t.name)}${t.safety ? ' (safety)' : ''}: ${t.percent === null ? 'nobody asked yet' : `${t.percent}% on average, ${t.weak} need work`}`}>{sentence(t.name)}</span>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th scope="row" className="sticky left-0 z-10 bg-primary px-3 py-1.5 text-left font-normal text-calm">Whole batch</th>
-            <td />
+            <th scope="row" className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-2 text-left font-semibold text-calm">Whole batch</th>
+            <td className="border-b border-border bg-surface" />
+            {showBenchmarks && <td className="border-b border-border bg-surface" />}
             {topics.map((t) => <Cell key={t.id} value={t.percent} title={`${sentence(t.name)}, whole batch: ${t.percent === null ? 'not asked yet' : `${t.percent}%`}`} />)}
           </tr>
-          {d.students.map((s) => (
-            <tr key={s.id}>
-              <th scope="row" className="sticky left-0 z-10 max-w-[190px] truncate bg-primary px-3 py-1.5 text-left font-medium"><Link to={on(`/teach/students/${s.id}`)} className="underline-offset-4 hover:underline">{s.name}</Link></th>
-              <td className="tnum px-2 text-right text-calm">{s.average === null ? '' : `${s.average}%`}</td>
-              {topics.map((t) => { const m = s.marks[t.id]; return <Cell key={t.id} value={m ? m[0] : null} faint={m ? m[1] < 3 : false} title={`${s.name}, ${sentence(t.name).toLowerCase()}: ${m ? `${m[0]}% over ${plural(m[1], 'answer')}` : 'not asked yet'}`} />; })}
-            </tr>
-          ))}
+          {d.students.map((s) => {
+            const first = s.benchmarks[0];
+            const last = s.benchmarks[s.benchmarks.length - 1];
+            const delta = first && last && s.benchmarks.length >= 2 ? last.percent - first.percent : null;
+            return (
+              <tr key={s.id}>
+                <th scope="row" className="sticky left-0 z-10 max-w-[190px] truncate bg-surface px-3 py-1.5 text-left font-medium text-white"><Link to={on(`/teach/students/${s.id}`)} className="underline-offset-4 hover:underline">{s.name}</Link></th>
+                <td className="tnum bg-surface px-2 text-right font-medium text-calm">{s.average === null ? '—' : `${s.average}%`}</td>
+                {showBenchmarks && (
+                  <td className="tnum whitespace-nowrap bg-surface px-2 text-right text-[12px] text-calm">
+                    {delta !== null ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span>{first!.percent}→{last!.percent}%</span>
+                        <span className={cn('inline-flex items-center font-semibold', delta > 0 ? 'text-success' : delta < 0 ? 'text-warning' : 'text-calm')}>
+                          {delta > 0 ? <ArrowUpRight size={11} aria-hidden /> : delta < 0 ? <ArrowDownRight size={11} aria-hidden /> : null}
+                          {delta > 0 ? `+${delta}` : delta}
+                        </span>
+                      </span>
+                    ) : first ? `${first.percent}%` : '—'}
+                  </td>
+                )}
+                {topics.map((t) => { const m = s.marks[t.id]; return <Cell key={t.id} value={m ? m[0] : null} faint={m ? m[1] < 3 : false} title={`${s.name}, ${sentence(t.name).toLowerCase()}: ${m ? `${m[0]}% over ${plural(m[1], 'answer')}` : 'not asked yet'}`} />; })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
 }
 
-const Cell = ({ value, title, faint }: { value: number | null; title: string; faint?: boolean }) => (
-  <td title={title} className={cn('tnum h-8 w-10 min-w-[40px] rounded-[3px] text-center', value === null ? 'bg-white/[0.02]' : value >= 48 ? 'font-medium text-black' : 'text-white', faint && 'italic')} style={value === null ? undefined : { backgroundColor: `rgb(var(--ink) / ${shade(value)})` }}>
-    {value === null ? <span className="sr-only">Not asked yet</span> : value}
-  </td>
-);
+/** Semantic theme-aware heatmap cell with crisp WCAG contrast in both light and dark modes. */
+const Cell = ({ value, title, faint }: { value: number | null; title: string; faint?: boolean }) => {
+  const tone = value === null ? null : value >= 75 ? TONE.emerald : value >= 60 ? TONE.blue : value >= 40 ? TONE.amber : TONE.rose;
+  return (
+    <td
+      title={title}
+      className={cn(
+        'tnum h-8 w-10 min-w-[40px] rounded-[5px] border text-center text-[12.5px]',
+        tone ? `${tone.soft} ${tone.border} ${tone.text} font-semibold` : 'border-transparent bg-primary/60 text-calm-faint',
+        faint && 'italic opacity-80',
+      )}
+    >
+      {value === null ? <span className="sr-only">Not asked yet</span> : value}
+    </td>
+  );
+};

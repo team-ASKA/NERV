@@ -1,10 +1,13 @@
+/** All batches: active cohorts with course week progress, student count, and waiting requests. */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ArrowRight } from 'lucide-react';
 import type { BatchView } from '../../../shared/views';
 import { api } from '../../api/client';
 import { useAction } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
-import { PageTitle, Rows, Section, Stage, Stale, Wrong, day, pending, plural, today } from '../../components/parts';
+import { PageTitle, Section, Stage, Stale, Wrong, day, pending, plural, today } from '../../components/parts';
+import { Pill } from '../../components/visual';
 import { Button, Input, Modal } from '../../components/ui';
 import { useInstitute } from '../../lib/institute';
 import { CourseSelect, useBatches } from './shared';
@@ -22,14 +25,24 @@ export default function Batches() {
       <PageTitle note="A batch sets the course and the start date. Week one begins on that day." actions={d?.canEdit && live.length > 0 && <Button onClick={() => setAdding(true)}>Make a batch</Button>}>Batches</PageTitle>
       {pending(list) ?? (
         <>
-          {live.length ? <Rows className="settle settle-1 mt-6">{live.map((b) => <Line key={b.id} b={b} to={on(`/teach/batches/${b.id}`)} />)}</Rows> : (
+          {live.length ? (
+            <div className="settle settle-1 mt-6 grid gap-4 sm:grid-cols-2">
+              {live.map((b) => <BatchCard key={b.id} b={b} to={on(`/teach/batches/${b.id}`)} />)}
+            </div>
+          ) : (
             <Stage className="mt-6">
               <h2 className="font-montserrat text-[22px] font-bold tracking-[-0.02em]">No batches yet</h2>
               <p className="mt-2 max-w-[56ch] text-[15px] leading-[1.55] text-calm">{d!.canEdit ? 'Make one for each class you teach. You can change its dates later.' : 'Ask the owner of your institute to give you a batch.'}</p>
               {d!.canEdit && <Button size="lg" className="mt-6" onClick={() => setAdding(true)}>Make a batch</Button>}
             </Stage>
           )}
-          {old.length > 0 && <Section title="Archived"><Rows>{old.map((b) => <Line key={b.id} b={b} to={on(`/teach/batches/${b.id}`)} />)}</Rows></Section>}
+          {old.length > 0 && (
+            <Section title="Archived">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {old.map((b) => <BatchCard key={b.id} b={b} to={on(`/teach/batches/${b.id}`)} />)}
+              </div>
+            </Section>
+          )}
         </>
       )}
       <Stale problem={d ? list.problem : null} />
@@ -38,17 +51,39 @@ export default function Batches() {
   );
 }
 
-const Line = ({ b, to }: { b: BatchView; to: string }) => (
-  <li>
-    <Link to={to} className="flex items-center justify-between gap-4 py-4 hover:bg-white/[0.03]">
-      <span className="min-w-0">
-        <span className="block text-[16px] font-medium">{b.name}</span>
-        <span className="block text-[14px] text-calm">{b.ended ? `Ended ${day(b.endsOn)}` : b.week ? `Week ${b.week} of 13` : `Starts ${day(b.startsOn)}`}{b.courseName && `, ${b.courseName}`}</span>
-      </span>
-      <span className="shrink-0 text-right text-[14px] text-calm">{plural(b.students, 'student')}{b.waiting > 0 && <span className="block text-white">{b.waiting} waiting</span>}</span>
+const BatchCard = ({ b, to }: { b: BatchView; to: string }) => {
+  const pct = b.week ? Math.min(100, Math.round((b.week / 13) * 100)) : b.ended ? 100 : 0;
+  return (
+    <Link to={to} className="group flex flex-col justify-between rounded-[16px] border border-border bg-surface p-5 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="truncate text-[16.5px] font-semibold text-white group-hover:underline">{b.name}</h2>
+            <p className="mt-0.5 text-[13px] text-calm">{b.courseName ?? 'Mixed courses'} · {day(b.startsOn)} – {day(b.endsOn)}</p>
+          </div>
+          <ArrowRight size={16} className="mt-1 shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-1.5">
+          <Pill tone={b.ended || b.archived ? 'slate' : b.week ? 'blue' : 'violet'}>
+            {b.archived ? 'Archived' : b.ended ? `Ended ${day(b.endsOn)}` : b.week ? `Week ${b.week} of 13` : `Starts ${day(b.startsOn)}`}
+          </Pill>
+          <Pill tone="slate">{plural(b.students, 'student')}</Pill>
+          {b.waiting > 0 && <Pill tone="amber">{b.waiting} waiting</Pill>}
+          {b.joinCode && <Pill tone="emerald">Class link open</Pill>}
+        </div>
+      </div>
+
+      {!b.archived && (
+        <div className="mt-4">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
     </Link>
-  </li>
-);
+  );
+};
 
 export function BatchForm({ batch, onClose, onSaved }: { batch?: BatchView; onClose: () => void; onSaved: (b: BatchView) => void }) {
   const { on } = useInstitute();

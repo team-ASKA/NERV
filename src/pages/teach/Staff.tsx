@@ -5,7 +5,8 @@ import { api } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { LinksOnce, type Links } from '../../components/LinksOnce';
 import { Shell } from '../../components/Shell';
-import { PageTitle, Rows, STATUS, Stale, Wrong, ago, mobile, pending } from '../../components/parts';
+import { PageTitle, STATUS, Stale, Wrong, ago, mobile, pending } from '../../components/parts';
+import { Pill } from '../../components/visual';
 import { Badge, Button, Input, Menu, Modal, Select, useConfirm, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -33,30 +34,35 @@ export default function Staff() {
       <PageTitle note="Teachers see only the batches you give them. Owners see and change everything." actions={<Button onClick={() => setOpen('add')}>Add someone</Button>}>Staff</PageTitle>
       <Wrong className="mt-3">{go.problem}</Wrong>
       {pending(list) ?? (
-        <Rows className="settle settle-1 mt-6">
-          {list.data!.staff.map((p) => (
-            <li key={p.id} className={cn('flex items-center justify-between gap-4 py-4', p.status === 'left' && 'opacity-60')}>
-              <div className="min-w-0">
-                <p className="text-[15px] font-medium">{p.name}{p.you && <span className="font-normal text-calm"> (you)</span>}</p>
-                <p className="text-[14px] text-calm">{p.role === 'owner' ? 'Owner' : names(p.batchIds)}</p>
-                <p className="text-[13px] text-calm-faint">{[p.email, mobile(p.phone), p.erased ? 'nothing else is kept' : p.status === 'invited' ? (p.linkUntil ? 'has a link, not joined yet' : 'link has run out') : `last here ${ago(p.lastSignInAt).toLowerCase()}`, p.secondFactor && 'uses an authenticator app'].filter(Boolean).join(', ')}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {p.status !== 'active' && <Badge variant="outline">{STATUS[p.status]}</Badge>}
-                <Menu label={`More for ${p.name}`} items={[
-                  p.status !== 'left' && { label: 'Edit', onSelect: () => setOpen(p) },
-                  p.status === 'invited' && { label: 'Make a new join link', onSelect: () => void act(p, 'invite') },
-                  p.status === 'active' && { label: 'Make a password link', onSelect: () => void act(p, 'reset-password') },
-                  p.status === 'active' && { label: 'Sign out everywhere', onSelect: () => void act(p, 'sign-out', 'Signed out everywhere.') },
-                  p.status === 'active' && !p.you && { label: 'Pause', onSelect: () => void act(p, 'pause', `${p.name} is paused.`) },
-                  p.status === 'paused' && { label: 'Resume', onSelect: () => void act(p, 'resume') },
-                  p.status === 'left' && !p.erased && { label: 'Bring back', onSelect: () => void act(p, 'restore') },
-                  !p.you && p.status !== 'left' && { label: 'Remove', danger: true, onSelect: () => void ask({ title: `Remove ${p.name}?`, body: 'They are signed out and cannot open this institute any more. Comments and corrections they made stay.', action: 'Remove', danger: true }).then((yes) => yes && act(p, 'leave')) },
-                ]} />
-              </div>
-            </li>
-          ))}
-        </Rows>
+        <div className="settle settle-1 mt-6 rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+          <ul className="divide-y divide-border">
+            {list.data!.staff.map((p) => (
+              <li key={p.id} className={cn('flex items-center justify-between gap-4 px-4 py-4', p.status === 'left' && 'opacity-60')}>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[15px] font-semibold text-white">{p.name}{p.you && <span className="font-normal text-calm"> (you)</span>}</p>
+                    <Pill tone={p.role === 'owner' ? 'violet' : 'blue'}>{p.role === 'owner' ? 'Owner' : 'Teacher'}</Pill>
+                  </div>
+                  <p className="mt-0.5 text-[13.5px] text-calm">{p.role === 'owner' ? 'Every batch' : names(p.batchIds)}</p>
+                  <p className="mt-0.5 text-[12.5px] text-calm-faint">{[p.email, mobile(p.phone), p.erased ? 'nothing else is kept' : p.status === 'invited' ? (p.linkUntil ? 'has a link, not joined yet' : 'link has run out') : `last here ${ago(p.lastSignInAt).toLowerCase()}`, p.secondFactor && 'uses an authenticator app'].filter(Boolean).join(' · ')}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {p.status !== 'active' && <Badge variant="outline">{STATUS[p.status]}</Badge>}
+                  <Menu label={`More for ${p.name}`} items={[
+                    p.status !== 'left' && { label: 'Edit', onSelect: () => setOpen(p) },
+                    p.status === 'invited' && { label: 'Make a new join link', onSelect: () => void act(p, 'invite') },
+                    p.status === 'active' && { label: 'Make a password link', onSelect: () => void act(p, 'reset-password') },
+                    p.status === 'active' && { label: 'Sign out everywhere', onSelect: () => void act(p, 'sign-out', 'Signed out everywhere.') },
+                    p.status === 'active' && !p.you && { label: 'Pause', onSelect: () => void act(p, 'pause', `${p.name} is paused.`) },
+                    p.status === 'paused' && { label: 'Resume', onSelect: () => void act(p, 'resume') },
+                    p.status === 'left' && !p.erased && { label: 'Bring back', onSelect: () => void act(p, 'restore') },
+                    !p.you && p.status !== 'left' && { label: 'Remove', danger: true, onSelect: () => void ask({ title: `Remove ${p.name}?`, body: 'They are signed out and cannot open this institute any more. Comments and corrections they made stay.', action: 'Remove', danger: true }).then((yes) => yes && act(p, 'leave')) },
+                  ]} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Stale problem={list.data ? list.problem : null} />
       {open && <PersonForm person={open === 'add' ? null : open} batches={batches.data?.batches ?? []} onClose={() => setOpen(null)} onSaved={(link) => { setOpen(null); if (link) setMade({ people: [link], institute }); void list.reload(); }} />}

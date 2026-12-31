@@ -479,3 +479,47 @@ export const mannerFor = (m: Mood | null | undefined): Manner | null => (m ? MAN
 
 /** Somebody who is searching for words gets a little more silence before the answer counts as finished, in milliseconds. */
 export const extraPatience = (m: Mood | null | undefined): number => (m?.kind === 'unsure' || m?.kind === 'tense' ? 300 : 0);
+
+/** Aggregate candidate mood readings into a concise delivery summary, or null when too few exist. */
+export function summarizeDelivery(rows: ReadonlyArray<{ mood: Mood | null }>): {
+  total: number;
+  counts: Record<MoodKind, number>;
+  energy: number;
+  sureness: number;
+  calm: number;
+  topSigns: Array<{ sign: Sign; count: number }>;
+} | null {
+  const counts: Record<MoodKind, number> = { keen: 0, sure: 0, even: 0, unsure: 0, tense: 0, flat: 0 };
+  const signCounts = new Map<Sign, number>();
+  let total = 0;
+  let energy = 0;
+  let sureness = 0;
+  let calm = 0;
+  for (const r of rows) {
+    const m = r.mood;
+    if (!m || typeof m !== 'object' || !(MOODS as readonly string[]).includes(m.kind)) continue;
+    total += 1;
+    counts[m.kind] += 1;
+    energy += Number.isFinite(m.energy) ? m.energy : 0;
+    sureness += Number.isFinite(m.sureness) ? m.sureness : 0;
+    calm += Number.isFinite(m.calm) ? m.calm : 0;
+    if (Array.isArray(m.why)) {
+      for (const s of m.why) {
+        if (s in SIGNS) signCounts.set(s, (signCounts.get(s) ?? 0) + 1);
+      }
+    }
+  }
+  if (total < 3) return null;
+  const topSigns = [...signCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 4)
+    .map(([sign, count]) => ({ sign, count }));
+  return {
+    total,
+    counts,
+    energy: Math.round((energy / total) * 100) / 100,
+    sureness: Math.round((sureness / total) * 100) / 100,
+    calm: Math.round((calm / total) * 100) / 100,
+    topSigns,
+  };
+}

@@ -7,7 +7,8 @@ import type { AnnouncementLine, AssignmentDetail, AssignmentLine, BatchView, Stu
 import { api } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
-import { KIND, Loading, PageTitle, Problem, Quiet, Rows, Section, Stale, Wrong, ago, day, due, kindOf, lower, pending, plural, sentence, today } from '../../components/parts';
+import { KIND, Loading, PageTitle, Problem, Quiet, Section, Stale, Wrong, ago, day, due, kindOf, lower, pending, plural, sentence, today } from '../../components/parts';
+import { Pill, SegmentedBar } from '../../components/visual';
 import { Button, Input, Menu, Modal, Select, Textarea, useConfirm, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -35,13 +36,22 @@ export default function Work() {
   });
   const line = (a: AssignmentLine) => {
     const w = due(a.dueOn);
+    const pct = a.people > 0 ? Math.round((a.done / a.people) * 100) : 0;
     return (
-      <li key={a.id} className="flex items-center justify-between gap-3">
-        <button type="button" onClick={() => setOpen(a.id)} className="min-w-0 flex-1 rounded py-3.5 text-left hover:bg-white/[0.03]">
-          <span className="block text-[15px] font-medium">{sentence(a.title)}</span>
-          <span className="block text-[13px] text-calm">{a.batchName ?? plural(a.people, 'student')}, <span className={cn(w.late && !a.closed && 'text-warning')}>{a.closed ? `closed, was due ${day(a.dueOn)}` : lower(w.text)}</span></span>
+      <li key={a.id} className="flex items-center justify-between gap-4 px-4 transition-colors hover:bg-primary/50">
+        <button type="button" onClick={() => setOpen(a.id)} className="min-w-0 flex-1 py-3.5 text-left">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[15px] font-medium text-white">{sentence(a.title)}</span>
+            {w.late && !a.closed && pct < 100 && <Pill tone="amber">Overdue</Pill>}
+            {pct === 100 && a.people > 0 && <Pill tone="emerald">Complete</Pill>}
+          </div>
+          <span className="mt-0.5 block text-[13px] text-calm">{a.batchName ?? plural(a.people, 'student')} · <span className={cn(w.late && !a.closed && 'text-warning')}>{a.closed ? `closed, was due ${day(a.dueOn)}` : lower(w.text)}</span></span>
         </button>
-        <span className="tnum shrink-0 text-[14px]">{a.done} <span className="text-calm">of {a.people}</span></span>
+        <div className="hidden w-32 shrink-0 items-center gap-2 sm:flex">
+          <SegmentedBar value={a.done} max={Math.max(1, a.people)} segments={6} tone={pct === 100 ? 'emerald' : w.late && !a.closed ? 'amber' : 'blue'} label={`${a.done} of ${a.people} done`} className="flex-1" />
+          <span className="tnum w-11 text-right text-[13px] font-semibold text-white">{pct}%</span>
+        </div>
+        <span className="tnum shrink-0 text-[13.5px] font-medium text-white">{a.done}<span className="text-calm">/{a.people}</span></span>
         <Menu label={`More for ${a.title}`} items={[
           { label: 'Who has done it', onSelect: () => setOpen(a.id) },
           { label: a.closed ? 'Open it again' : 'Close it', onSelect: () => change('work', () => api.patch(on(`/teach/assignments/${a.id}`), { closed: !a.closed }), a.closed ? 'Open again.' : 'Closed. Students no longer see it.') },
@@ -54,25 +64,29 @@ export default function Work() {
     <Shell width="wide" title="Work">
       <PageTitle note="Students see these first when they open NERV." actions={<><Button variant="secondary" onClick={() => setOpen('post')}>Post an announcement</Button><Button onClick={() => setOpen('give')}>Give work</Button></>}>Work</PageTitle>
       <Wrong className="mt-3">{go.problem}</Wrong>
-      <Section title="Assignments" className="mt-8">
-        {pending(work) ?? (live.length ? <Rows>{live.map(line)}</Rows> : <Quiet>Nothing open. Ask a batch for an interview, a written test, some practice answers or a lesson, with a day to finish by.</Quiet>)}
-        {past.length > 0 && (old ? <><h3 className="mb-2 mt-6 text-[14px] font-semibold text-calm">Closed</h3><Rows>{past.map(line)}</Rows></> : <Button size="sm" variant="ghost" className="-ml-3 mt-2" onClick={() => setOld(true)}>Show {past.length} closed</Button>)}
+      <Section title={live.length ? `Assignments (${live.length})` : 'Assignments'} className="mt-8">
+        <div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+          {pending(work) ?? (live.length ? <ul className="divide-y divide-border">{live.map(line)}</ul> : <div className="p-5"><Quiet>Nothing open. Ask a batch for an interview, a written test, some practice answers or a lesson, with a day to finish by.</Quiet></div>)}
+        </div>
+        {past.length > 0 && (old ? <><h3 className="mb-2 mt-6 text-[14px] font-semibold text-calm">Closed</h3><div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]"><ul className="divide-y divide-border">{past.map(line)}</ul></div></> : <Button size="sm" variant="ghost" className="-ml-3 mt-2" onClick={() => setOld(true)}>Show {past.length} closed</Button>)}
       </Section>
       <Section title="Announcements">
-        {pending(news) ?? (news.data!.announcements.length ? (
-          <Rows>
-            {news.data!.announcements.map((a) => (
-              <li key={a.id} className={cn('flex items-start justify-between gap-4 py-4', a.ended && 'opacity-60')}>
-                <div className="min-w-0">
-                  <h3 className="text-[15px] font-medium">{a.title}</h3>
-                  {a.body && <p className="mt-1 max-w-[66ch] whitespace-pre-line text-[14px] leading-[1.55] text-calm">{a.body}</p>}
-                  <p className="mt-1.5 text-[13px] text-calm-faint">{a.batchName ?? 'Everyone'}, {a.author}, {ago(a.at).toLowerCase()}, read by {a.reads}{a.endsOn && `, ${a.ended ? 'ended' : 'until'} ${day(a.endsOn)}`}</p>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => void ask({ title: 'Remove this announcement?', action: 'Remove', danger: true }).then((yes) => yes && change('news', () => api.delete(on(`/teach/announcements/${a.id}`)), 'Removed.'))}>Remove</Button>
-              </li>
-            ))}
-          </Rows>
-        ) : <Quiet>None. Use one for a change of time, a holiday, or what to bring.</Quiet>)}
+        <div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+          {pending(news) ?? (news.data!.announcements.length ? (
+            <ul className="divide-y divide-border">
+              {news.data!.announcements.map((a) => (
+                <li key={a.id} className={cn('flex items-start justify-between gap-4 px-4 py-4', a.ended && 'opacity-60')}>
+                  <div className="min-w-0">
+                    <h3 className="text-[15px] font-medium text-white">{a.title}</h3>
+                    {a.body && <p className="mt-1 max-w-[66ch] whitespace-pre-line text-[14px] leading-[1.55] text-calm">{a.body}</p>}
+                    <p className="mt-1.5 text-[13px] text-calm-faint">{a.batchName ?? 'Everyone'} · {a.author} · {ago(a.at).toLowerCase()} · read by {a.reads}{a.endsOn && ` · ${a.ended ? 'ended' : 'until'} ${day(a.endsOn)}`}</p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => void ask({ title: 'Remove this announcement?', action: 'Remove', danger: true }).then((yes) => yes && change('news', () => api.delete(on(`/teach/announcements/${a.id}`)), 'Removed.'))}>Remove</Button>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="p-5"><Quiet>None. Use one for a change of time, a holiday, or what to bring.</Quiet></div>)}
+        </div>
       </Section>
       <Stale problem={(work.data && work.problem) || (news.data && news.problem) || null} />
       {open === 'give' && <Give batches={batches.data?.batches ?? []} onClose={() => setOpen(null)} onDone={() => { setOpen(null); toast.success('Given. Students see it now.'); void work.reload(); }} />}

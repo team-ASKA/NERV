@@ -11,6 +11,7 @@ import { ApiError, conflict, invalid } from '../../errors.js';
 import { block, cleanEmail, cleanPhone, line } from '../../lib/contact.js';
 import { toCsv } from '../../../shared/csv.js';
 import { courseTopics, courseWeek, standing, topicById, type SessionKind } from '../../../shared/learning.js';
+import { summarizeDelivery, type Mood } from '../../../shared/mood.js';
 import { readiness } from '../../../shared/ready.js';
 import { courseById } from '../../../shared/syllabus.js';
 import { loadMastery } from '../../learning/record.js';
@@ -160,7 +161,7 @@ export function studentRoutes(app: App, s: Services): void {
     const scope = await scopeOf(db, req);
     const m = await studentIn(db, scope, req.params.id);
     const uid = m.status === 'left' ? null : m.user_id;
-    const [batch, stats, mastery, interviews, sessions, timeline, lessons, assignments, tests, mind, ideas] = await Promise.all([
+    const [batch, stats, mastery, interviews, sessions, timeline, lessons, assignments, tests, mind, ideas, moodRows] = await Promise.all([
       m.batch_id ? db.one<{ id: string; name: string; course: string | null; starts_on: string }>(sql`select id, name, course, starts_on from batches where id = ${m.batch_id}`) : null,
       uid ? db.one<{ sessions_done: number; practice_done: number; average_percent: number | null; last_percent: number | null; last_active_at: string | null; benchmarks: Array<{ at: string; percent: number }>; safety_flags: number; written_done: number; written_last: number | null; written_best: number | null; scored_done: number; recent: number[]; full_recent: number[]; weak_safety: number }>(sql`select * from learner_stats where user_id = ${uid}`) : null,
       uid ? loadMastery(db, uid) : new Map(),
@@ -183,9 +184,34 @@ export function studentRoutes(app: App, s: Services): void {
       uid ? db.many<Parameters<typeof pastView>[0]>(sql`select ${PAST} from cet_attempts where user_id = ${uid} and institute_id = ${m.institute_id} and finished_at is not null and kind <> 'practice' order by finished_at desc limit 60`) : [],
       uid ? loadMind(db, uid) : null,
       uid ? loadIdeas(db, uid) : [],
+      uid
+        ? db.many<{ mood: Mood | null }>(sql`
+            select t.mood
+              from interview_turns t
+              join interviews i on i.id = t.interview_id
+             where i.user_id = ${uid} and i.institute_id = ${m.institute_id}
+               and t.role = 'candidate' and t.mood is not null and i.counted_at >= now() - interval '60 days'
+             order by t.created_at desc limit 150`)
+        : [],
     ]);
     const course = m.course ?? batch?.course ?? null;
     const read = new Set(lessons.map((l) => l.topic_id));
+    const listTopics = courseTopics(course ?? undefined);
+    const rounds = (['technical', 'core', 'hr'] as const).map((round) => {
+      const own = listTopics.filter((t) => t.round === round);
+      const tried = own.flatMap((t) => {
+        const x = mastery.get(t.id);
+        return x && x.attempts > 0 ? [{ score: x.score, standing: standing(x) }] : [];
+      });
+      return {
+        round,
+        percent: tried.length ? Math.round((tried.reduce((s, t) => s + t.score, 0) / tried.length) * 100) : null,
+        strong: tried.filter((t) => t.standing === 'strong').length,
+        weak: tried.filter((t) => t.standing === 'weak').length,
+        tried: tried.length,
+        total: own.length,
+      };
+    });
     return {
       student: {
         id: m.id, name: m.name, email: m.email, phone: m.phone, rollNo: m.roll_no, status: m.status, erased: m.erased_at !== null, batchId: m.batch_id, batchName: batch?.name ?? null,
@@ -199,7 +225,9 @@ export function studentRoutes(app: App, s: Services): void {
         lastActiveAt: stats?.last_active_at ?? null, benchmarks: stats?.benchmarks ?? [], safetyFlags: stats?.safety_flags ?? 0,
         ready: readyOf(stats), written: { done: stats?.written_done ?? 0, last: stats?.written_last ?? null, best: stats?.written_best ?? null },
       },
-      topics: courseTopics(course ?? undefined).map((t) => {
+      rounds,
+      delivery: summarizeDelivery(moodRows),
+      topics: listTopics.map((t) => {
         const x = mastery.get(t.id);
         return { id: t.id, name: t.name, round: t.round, safety: t.safety, standing: standing(x), attempts: x?.attempts ?? 0, lastMark: x?.lastMark ?? null, read: read.has(t.id) };
       }),

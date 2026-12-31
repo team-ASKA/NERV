@@ -14,7 +14,7 @@ export interface MenuItem {
   disabled?: boolean;
 }
 
-export function Menu({ items, label, button, className, align = 'right' }: { items: Array<MenuItem | null | false | undefined>; label: string; button?: ReactNode; className?: string; align?: 'left' | 'right' }) {
+export function Menu({ items, label, button, header, className, align = 'right' }: { items: Array<MenuItem | null | false | undefined>; label: string; button?: ReactNode; header?: ReactNode; className?: string; align?: 'left' | 'right' }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -73,7 +73,8 @@ export function Menu({ items, label, button, className, align = 'right' }: { ite
         {button ?? <MoreHorizontal size={18} />}
       </button>
       {open && (
-        <div ref={list} id={id} role="menu" aria-label={label} className={cn('absolute z-50 mt-1 min-w-[200px] rounded-[10px] border border-border-strong bg-surface-overlay p-1', align === 'right' ? 'right-0' : 'left-0')}>
+        <div ref={list} id={id} role="menu" aria-label={label} className={cn('absolute z-50 mt-1 min-w-[200px] rounded-[10px] border border-border-strong bg-surface-overlay p-1 shadow-[var(--lift)]', align === 'right' ? 'right-0' : 'left-0')}>
+          {header && <div className="mb-1 border-b border-border px-3 py-2">{header}</div>}
           {shown.map((i) => (
             <button
               key={i.label}

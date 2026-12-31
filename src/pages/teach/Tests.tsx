@@ -1,14 +1,14 @@
 /** Teacher written tests: create & conduct custom tests + IMU-CET class analytics. */
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { BarChart3, Check, Clock, FilePenLine, Play, Plus, Search, Square, Trash2, Users } from 'lucide-react';
 import { SUBJECT_NAME, SUBJECTS, type Subject } from '../../../shared/cet/papers';
 import type { CustomTestQuestion, CustomTestStatus, PoolQuestionItem, TeachCet, TeacherTestSummary } from '../../../shared/views';
 import { api, words } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
-import { Figures, LinkButton, Meter, PageTitle, Quiet, Rows, Section, Stale, Wrong, day, pending, plural, tableHead } from '../../components/parts';
-import { ArtIcon, IconTile, Pill, RadialRing } from '../../components/visual';
+import { LinkButton, PageTitle, Quiet, Section, Stale, Wrong, day, pending, plural, tableHead } from '../../components/parts';
+import { ArtIcon, IconTile, KpiCard, Pill, RadialRing, SUBJECT_META, SegmentedBar } from '../../components/visual';
 import { Button, Input, Modal, Select, Textarea, useConfirm, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
@@ -27,12 +27,23 @@ type Tab = 'custom' | 'cet';
 
 export default function Tests() {
   const { on } = useInstitute();
-  const [tab, setTab] = useState<Tab>('custom');
+  const [params, setParams] = useSearchParams();
   const [batch, setBatch] = useState('');
   const [creating, setCreating] = useState(false);
   const batches = useBatches();
   const cet = useApi<TeachCet>(on(`/teach/cet${batch ? `?batch=${batch}` : ''}`));
   const custom = useApi<{ tests: TeacherTestSummary[] }>(on(`/teach/custom-tests${batch ? `?batch=${batch}` : ''}`));
+  const explicitTab = params.get('tab') as Tab | null;
+  const tab: Tab = explicitTab === 'custom' || explicitTab === 'cet'
+    ? explicitTab
+    : custom.data && custom.data.tests.length === 0 && cet.data && cet.data.students.some((s) => s.papers.length > 0 || s.met > 0)
+      ? 'cet'
+      : 'custom';
+  const setTab = (next: Tab) => {
+    const p = new URLSearchParams(params);
+    p.set('tab', next);
+    setParams(p, { replace: true });
+  };
 
   return (
     <Shell width="wide" title="Tests">
@@ -480,64 +491,148 @@ function CetContent({ d }: { d: TeachCet }) {
   const [order, setOrder] = useState<'name' | 'low'>('name');
   const papers = d.students.map((s) => s.papers.filter((p) => p.kind === 'paper' && p.percent !== null && p.answered * 4 >= p.size));
   const latest = papers.flatMap((p) => (p[0] ? [p[0].percent!] : []));
+  const avgLatest = latest.length ? Math.round(latest.reduce((a, b) => a + b, 0) / latest.length) : null;
+  const practised = d.students.filter((s) => s.met > 0).length;
   const enough = Math.min(3, Math.max(1, Math.ceil(d.students.length / 4)));
   const topics = d.topics.filter((t) => t.percent !== null && t.students >= enough && (!subject || t.subject === subject)).sort((a, b) => a.percent! - b.percent!).slice(0, 8);
+  const subjectBreakdown = SUBJECTS.map((id) => {
+    const own = d.topics.filter((t) => t.subject === id);
+    const right = own.reduce((s, t) => s + t.right, 0);
+    const wrong = own.reduce((s, t) => s + t.wrong, 0);
+    const total = right + wrong;
+    return { id, name: SUBJECT_NAME[id], total, percent: total > 0 ? Math.round((right / total) * 100) : null };
+  });
   const students = useMemo(() => (order === 'name' ? d.students : [...d.students].sort((a, b) => (a.share ?? 101) - (b.share ?? 101))), [d.students, order]);
   if (!d.students.length) return <Quiet className="mt-8">Nobody is here yet. Students appear once they have joined.</Quiet>;
   return (
     <>
-      <Figures className="settle settle-1 mt-6" items={[
-        { label: 'Have taken a paper', value: latest.length, note: `of ${plural(d.students.length, 'student')}` },
-        { label: 'Average, latest papers', value: latest.length ? `${Math.round(latest.reduce((a, b) => a + b, 0) / latest.length)}%` : 'None yet', note: 'After wrong answers are taken off' },
-        { label: 'Have practised topics', value: d.students.filter((s) => s.met > 0).length },
-      ]} />
+      <div className="settle settle-1 mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard
+          label="Taken a full paper"
+          value={<span>{latest.length}<span className="ml-1 text-[16px] font-semibold text-calm-faint">/ {d.students.length}</span></span>}
+          badge="Participation"
+          tone="blue"
+          progress={{ value: latest.length, max: Math.max(1, d.students.length), caption: `${Math.round((latest.length / Math.max(1, d.students.length)) * 100)}% of students` }}
+        />
+        <KpiCard
+          label="Latest paper average"
+          value={avgLatest === null ? '—' : `${avgLatest}%`}
+          badge="IMU-CET"
+          tone={avgLatest !== null && avgLatest >= 65 ? 'emerald' : 'violet'}
+          note="After negative marking"
+          progress={avgLatest !== null ? { value: avgLatest, max: 100, caption: 'Target 65%+' } : undefined}
+        />
+        <KpiCard
+          label="Practising topics"
+          value={practised}
+          badge={`of ${d.students.length}`}
+          tone="cyan"
+          note="Students with topic drills"
+        />
+        <KpiCard
+          label="Most-missed Qs"
+          value={d.missed.length}
+          badge="Class gaps"
+          tone={d.missed.length > 0 ? 'amber' : 'emerald'}
+          note="Questions ≥ 50% got wrong"
+        />
+      </div>
+
+      {subjectBreakdown.some((s) => s.total > 0) && (
+        <Section title="By subject" note="Click a subject to filter the weak topics below.">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {subjectBreakdown.map((s) => {
+              const active = subject === s.id;
+              const meta = SUBJECT_META[s.id];
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSubject(active ? '' : s.id)}
+                  className={cn(
+                    'rounded-[14px] border bg-surface p-4 text-left shadow-[var(--lift)] transition-colors',
+                    active ? 'border-accent ring-1 ring-accent/40' : 'border-border hover:border-border-strong',
+                  )}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[14.5px] font-semibold text-white">{s.name}</span>
+                    <span className="tnum text-[15px] font-bold text-white">{s.percent === null ? '—' : `${s.percent}%`}</span>
+                  </div>
+                  <div className="mt-2.5">
+                    <SegmentedBar value={s.percent ?? 0} max={100} segments={8} tone={s.percent !== null && s.percent < 50 ? 'amber' : meta.tone} label={s.name} />
+                  </div>
+                  <p className="tnum mt-1.5 text-[12px] text-calm-faint">{s.total > 0 ? `${s.total.toLocaleString('en-IN')} answers` : 'Not tried yet'}</p>
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+      )}
+
       <Section
         title="What the class gets wrong"
         note="Share of right answers on each topic, lowest first."
         action={<Select aria-label="Which subject" value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">All subjects</option>{SUBJECTS.map((s) => <option key={s} value={s}>{SUBJECT_NAME[s]}</option>)}</Select>}
       >
-        {topics.length ? (
-          <Rows>
-            {topics.map((t) => (
-              <li key={t.id} className="py-3">
-                <p className="flex flex-wrap justify-between gap-x-4 text-[15px]"><span>{t.name}<span className="text-[13px] text-calm">, {SUBJECT_NAME[t.subject]}</span></span><span className="tnum text-[13px] text-calm">{t.weak > 0 ? `${t.weak} of ${plural(t.students, 'student')} weak` : `${plural(t.students, 'student')} tried it`}</span></p>
-                <Meter percent={t.percent} label={`Right answers on ${t.name}`} className="mt-1.5" />
-              </li>
-            ))}
-          </Rows>
-        ) : <Quiet>Nothing to compare yet. A topic appears when {plural(enough, 'student has', 'students have')} answered on it.</Quiet>}
+        <div className="rounded-[16px] border border-border bg-surface p-5 shadow-[var(--lift)]">
+          {topics.length ? (
+            <ul className="divide-y divide-border">
+              {topics.map((t) => (
+                <li key={t.id} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-[14.5px]">
+                    <span><span className="font-medium text-white">{t.name}</span><span className="text-[13px] text-calm"> · {SUBJECT_NAME[t.subject]}</span></span>
+                    <span className="tnum text-[13px] text-calm">{t.weak > 0 ? `${t.weak} of ${plural(t.students, 'student')} weak` : `${plural(t.students, 'student')} tried it`}</span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-3">
+                    <SegmentedBar value={t.percent ?? 0} max={100} segments={10} tone={t.percent !== null && t.percent < 50 ? 'amber' : 'blue'} label={`Right answers on ${t.name}`} className="flex-1" />
+                    <span className="tnum w-11 text-right text-[13px] font-semibold text-white">{t.percent}%</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <Quiet>Nothing to compare yet. A topic appears when {plural(enough, 'student has', 'students have')} answered on it.</Quiet>}
+        </div>
       </Section>
+
       {d.missed.length > 0 && (
         <Section title="Questions most of them miss">
-          <Rows>
-            {d.missed.map((q) => (
-              <li key={q.id} className="py-3.5">
-                <p className="max-w-[70ch] whitespace-pre-line text-[15px] leading-[1.5]">{q.text}</p>
-                <p className="mt-1 text-[14px] text-calm">Right answer: <span className="text-white">{q.right}</span><span className="tnum">. {q.wrong} of {q.tried} got it wrong</span></p>
-              </li>
-            ))}
-          </Rows>
+          <div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+            <ul className="divide-y divide-border">
+              {d.missed.map((q) => (
+                <li key={q.id} className="px-4 py-3.5">
+                  <p className="max-w-[74ch] whitespace-pre-line text-[14.5px] leading-[1.55] text-white">{q.text}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-calm">
+                    <span>Right answer: <strong className="font-medium text-white">{q.right}</strong></span>
+                    <Pill tone="amber" className="tnum">{q.wrong} of {q.tried} missed</Pill>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </Section>
       )}
+
       <Section title="Each student" action={<Select aria-label="Order" value={order} onChange={(e) => setOrder(e.target.value as typeof order)}><option value="name">By name</option><option value="low">Lowest first</option></Select>}>
-        <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[340px] text-[14px]">
-            <thead><tr className={tableHead}><th className="py-2.5 pr-4 font-normal">Student</th><th className="py-2.5 pr-4 font-normal">Latest paper</th><th className="hidden py-2.5 pr-4 text-right font-normal sm:table-cell">Papers</th><th className="py-2.5 pr-4 text-right font-normal">Right, all topics</th><th className="hidden py-2.5 font-normal lg:table-cell">Weak topics</th></tr></thead>
-            <tbody>
-              {students.map((s) => {
-                const own = papers[d.students.indexOf(s)]!;
-                return (
-                  <tr key={s.id} className="border-b border-white/[0.07] align-top">
-                    <th scope="row" className="py-3 pr-4 text-left text-[15px] font-medium"><Link to={on(`/teach/students/${s.id}`)} className="underline-offset-4 hover:underline">{s.name}</Link></th>
-                    <td className="py-3 pr-4">{own[0] ? <Link to={on(`/teach/tests/${own[0].id}`)} className="tnum underline-offset-4 hover:underline">{own[0].percent}%<span className="block text-[13px] text-calm">{own[0].name}, {day(own[0].date)}</span></Link> : <span className="text-calm-faint">None</span>}</td>
-                    <td className="tnum hidden py-3 pr-4 text-right sm:table-cell">{own.length}</td>
-                    <td className="tnum py-3 pr-4 text-right">{s.share === null ? <span className="text-calm-faint">None</span> : <>{s.share}%<span className="block text-[13px] text-calm">of {s.met}</span></>}</td>
-                    <td className="hidden max-w-[300px] py-3 text-calm lg:table-cell">{s.weak.join(', ')}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="overflow-hidden rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[340px] text-[14px]">
+              <thead><tr className={cn(tableHead, 'bg-primary/40')}><th className="py-3 pl-4 pr-4 font-medium">Student</th><th className="py-3 pr-4 font-medium">Latest paper</th><th className="hidden py-3 pr-4 text-right font-medium sm:table-cell">Papers</th><th className="py-3 pr-4 text-right font-medium">Right, all topics</th><th className="hidden py-3 pr-4 font-medium lg:table-cell">Weak topics</th></tr></thead>
+              <tbody className="divide-y divide-border">
+                {students.map((s) => {
+                  const own = papers[d.students.indexOf(s)]!;
+                  return (
+                    <tr key={s.id} className="align-top transition-colors hover:bg-primary/50">
+                      <th scope="row" className="py-3 pl-4 pr-4 text-left text-[14.5px] font-semibold text-white"><Link to={on(`/teach/students/${s.id}`)} className="underline-offset-4 hover:underline">{s.name}</Link></th>
+                      <td className="py-3 pr-4">{own[0] ? <Link to={on(`/teach/tests/${own[0].id}`)} className="tnum font-semibold text-white underline-offset-4 hover:underline">{own[0].percent}%<span className="block text-[12.5px] font-normal text-calm">{own[0].name} · {day(own[0].date)}</span></Link> : <span className="text-calm-faint">—</span>}</td>
+                      <td className="tnum hidden py-3 pr-4 text-right sm:table-cell">{own.length}</td>
+                      <td className="tnum py-3 pr-4 text-right">{s.share === null ? <span className="text-calm-faint">—</span> : <><span className="font-semibold text-white">{s.share}%</span><span className="block text-[12px] text-calm">of {s.met}</span></>}</td>
+                      <td className="hidden max-w-[300px] py-3 pr-4 text-[13px] text-calm lg:table-cell">{s.weak.length ? s.weak.join(', ') : <span className="text-calm-faint">—</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Section>
     </>
