@@ -494,4 +494,26 @@ describe('a round on the page', () => {
     expect(asked).toBe(1);
     expect(room.view.why).toBe('refused');
   });
+
+  it('completes a daily drill answer with local browser speech at zero Transcribe usage', async () => {
+    const { room, until } = await enter();
+    await until(() => room.view.floor === 'you');
+    w.speech.arrived.length = 0;
+
+    room.startLocal();
+    expect(room.view.talking).toBe(true);
+    room.heardLocal('solas and marpol protect', false);
+    await until(() => room.view.hearing === 'SOLAS and MARPOL protect');
+    room.heardLocal('solas and marpol protect life and sea, because upthrust equals weight.', true);
+    room.stop(220);
+
+    await until(() => room.view.turns.length === 2);
+    expect(room.view.turns[1]).toMatchObject({
+      role: 'candidate',
+      text: 'SOLAS and MARPOL protect life and sea, because upthrust equals weight.',
+    });
+    await until(() => room.view.at === 2 && room.view.floor === 'you');
+    // Amazon Transcribe was never invoked for the local-speech drill stretch.
+    expect(w.speech.arrived).toEqual([]);
+  });
 });

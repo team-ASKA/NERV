@@ -184,6 +184,21 @@ export class Room {
 
   // The student ---------------------------------------------------------------
 
+  /** They began to speak via browser speech recognition (zero-cost local STT for drills). */
+  startLocal(): void {
+    if (this.done) return;
+    this.set({ talking: true });
+    this.looks = [];
+    if (!this.live) return;
+    this.tell({ t: 'voice', on: true, local: true });
+  }
+
+  /** Words recognised on the browser for the open local stretch. */
+  heardLocal(text: string, final: boolean): void {
+    if (!this.live || !this.view.talking || !text.trim()) return;
+    this.tell({ t: 'heard', text, final });
+  }
+
   /** They began to speak. */
   start(): void {
     if (this.done) return;

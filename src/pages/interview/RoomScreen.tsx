@@ -5,6 +5,7 @@ import { askOf, type Purpose } from '../../../shared/plannedTurn';
 import type { Round } from '../../../shared/rounds';
 import type { Faces } from '../../avatar/useFaces';
 import { cn } from '../../lib/cn';
+import { BrowserDrillEar } from '../../voice/browserSpeech';
 import type { Room, RoomView } from '../../voice/room';
 import type { Gear } from '../../voice/useGear';
 import { Button, useConfirm } from '../../components/ui';
@@ -74,6 +75,9 @@ export interface RoomScreenProps {
   moods: boolean;
   /** Begun without a microphone. */
   typedOnly: boolean;
+  /** Daily drill using free browser speech recognition with Transcribe fallback. */
+  localSpeech?: boolean;
+  onFallbackLocal?: () => void;
   part: { at: number; of: number };
   onOver: (next: Round | null) => void;
   onLeave: () => void;
@@ -89,7 +93,7 @@ function noticed(w: Watch, cameraOn: boolean): string | null {
   return w.just === 'left' ? 'You left the page. Your report says so.' : w.just === 'pasted' ? 'You pasted text. Your report says so.' : null;
 }
 
-export function RoomScreen({ room, people, faces, gear, camera, watch, moods, typedOnly, part, onOver, onLeave }: RoomScreenProps) {
+export function RoomScreen({ room, people, faces, gear, camera, watch, moods, typedOnly, localSpeech = false, onFallbackLocal, part, onOver, onLeave }: RoomScreenProps) {
   const v = useSyncExternalStore(room.subscribe, room.read);
   const ask = useConfirm();
   const [typing, setTyping] = useState(typedOnly);
@@ -98,8 +102,29 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
   const field = useRef<HTMLTextAreaElement>(null);
   const thread = useRef<HTMLDivElement>(null);
   const followThread = useRef(true);
+  const localEar = useRef<BrowserDrillEar | null>(null);
+  const fallback = useRef(onFallbackLocal);
+  fallback.current = onFallbackLocal;
   const now = useNow(v.state === 'live');
   useAwake();
+
+  useEffect(() => {
+    if (!localSpeech || typedOnly) return;
+    const ear = new BrowserDrillEar({
+      start: () => room.startLocal(),
+      heard: (text, final) => room.heardLocal(text, final),
+      stop: (silence) => room.stop(silence),
+      fallback: () => fallback.current?.(),
+    });
+    localEar.current = ear;
+    return () => {
+      ear.close();
+      if (localEar.current === ear) localEar.current = null;
+    };
+  }, [localSpeech, typedOnly, room]);
+  useEffect(() => {
+    localEar.current?.setActive(localSpeech && !typedOnly && !typing && v.state === 'live' && v.floor === 'you');
+  }, [localSpeech, typedOnly, typing, v.state, v.floor]);
 
   const { strict, mute } = gear;
   useEffect(() => strict(v.floor === 'them'), [strict, v.floor]);
@@ -274,11 +299,11 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
                 </div>
               </div>
             )}
-            {!typedOnly && typing && gear.mic === 'ready' && <button type="button" onClick={() => setTyping(false)} className="mt-2 pl-1 text-[12px] font-medium text-calm underline-offset-4 hover:text-white hover:underline">Speak instead</button>}
+            {!typedOnly && typing && (localSpeech || gear.mic === 'ready') && <button type="button" onClick={() => setTyping(false)} className="mt-2 pl-1 text-[12px] font-medium text-calm underline-offset-4 hover:text-white hover:underline">Speak instead</button>}
           </div>
 
           <div className="shrink-0 px-3 sm:px-4">
-            <Trouble gear={gear} view={v} typing={typing} onType={() => setTyping(true)} onRetry={() => room.retry()} onLeave={onLeave} />
+            <Trouble gear={gear} view={v} typing={typing} localSpeech={localSpeech} onType={() => setTyping(true)} onRetry={() => room.retry()} onLeave={onLeave} />
           </div>
           {moods && <Readout view={v} className="mx-4 mb-4 mt-3 shrink-0 rounded-2xl border border-border bg-surface-raised px-3 py-3 sm:px-4" />}
         </section>
@@ -286,9 +311,9 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, ty
 
       <footer className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-primary/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:static lg:border-0 lg:bg-transparent lg:pb-4">
         <div className="mx-auto flex max-w-[1440px] items-stretch justify-between gap-0.5 px-1 py-2 sm:justify-center sm:gap-2 sm:px-6">
-          {!typedOnly && <Control label={typing ? 'Speak' : 'Type'} onClick={() => setTyping((t) => !t)} disabled={typing && gear.mic !== 'ready'} icon={typing ? <Mic size={19} aria-hidden /> : <Keyboard size={19} aria-hidden />} />}
+          {!typedOnly && <Control label={typing ? 'Speak' : 'Type'} onClick={() => setTyping((t) => !t)} disabled={typing && !localSpeech && gear.mic !== 'ready'} icon={typing ? <Mic size={19} aria-hidden /> : <Keyboard size={19} aria-hidden />} />}
           <Control label="Say again" onClick={() => room.repeat()} disabled={!live || v.floor !== 'you'} icon={<RotateCcw size={19} aria-hidden />} />
-          {!typedOnly && <MicLevel gear={gear} on={!typing && gear.mic === 'ready'} />}
+          {!typedOnly && <MicLevel gear={gear} on={!typing && (localSpeech || gear.mic === 'ready')} />}
           <Control label={shown ? 'Hide words' : 'Show words'} onClick={() => setShown((s) => !s)} icon={shown ? <Captions size={19} aria-hidden /> : <CaptionsOff size={19} aria-hidden />} />
           <Control label="Camera" pressed={camera.on} onClick={camera.toggle} icon={camera.on ? <Video size={19} aria-hidden /> : <VideoOff size={19} aria-hidden />} />
           <Control label="End round" danger onClick={() => void end()} disabled={!live} icon={<PhoneOff size={19} aria-hidden />} />
@@ -321,7 +346,7 @@ function MessageBubble({ side, name, label, text, live }: { side: 'panel' | 'you
   );
 }
 
-function Trouble({ gear, view: v, typing, onType, onRetry, onLeave }: { gear: Gear; view: RoomView; typing: boolean; onType: () => void; onRetry: () => void; onLeave: () => void }) {
+function Trouble({ gear, view: v, typing, localSpeech = false, onType, onRetry, onLeave }: { gear: Gear; view: RoomView; typing: boolean; localSpeech?: boolean; onType: () => void; onRetry: () => void; onLeave: () => void }) {
   const box = (text: ReactNode, actions?: ReactNode) => (
     <div role="alert" className="mt-5 rounded-lg border border-border-strong bg-surface-raised px-4 py-3 text-[14px] leading-[1.5] text-white">
       {text}
@@ -335,8 +360,8 @@ function Trouble({ gear, view: v, typing, onType, onRetry, onLeave }: { gear: Ge
     </>);
   }
   if (v.notice) return box(v.notice);
-  if (!typing && gear.mic === 'problem') return box(gear.problem, <><Button size="sm" onClick={() => void gear.openMic()}>Try the microphone again</Button><Button size="sm" variant="secondary" onClick={onType}>Type instead</Button></>);
-  if (!typing && gear.dead && v.floor === 'you') return box('Nothing is coming from your microphone. Check that it is not muted.', <Button size="sm" variant="secondary" onClick={onType}>Type instead</Button>);
+  if (!typing && !localSpeech && gear.mic === 'problem') return box(gear.problem, <><Button size="sm" onClick={() => void gear.openMic()}>Try the microphone again</Button><Button size="sm" variant="secondary" onClick={onType}>Type instead</Button></>);
+  if (!typing && !localSpeech && gear.dead && v.floor === 'you') return box('Nothing is coming from your microphone. Check that it is not muted.', <Button size="sm" variant="secondary" onClick={onType}>Type instead</Button>);
   return null;
 }
 

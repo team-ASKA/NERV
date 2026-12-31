@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BrowserDictation, browserSpeechAvailable } from './browserSpeech';
 import { Dictation } from './dictation';
 import type { Gear } from './useGear';
 
-/** A "Speak" button for a text field: words go in as they are recognised. */
+/** A "Speak" button for a text field: uses free browser speech when available, falling back to Amazon Transcribe automatically. */
 export function useDictation(gear: Gear, add: (text: string) => void): { state: 'off' | 'opening' | 'on' | 'ending'; interim: string; problem: string | null; start: (question?: string) => Promise<void>; end: () => Promise<void>; cancel: () => void } {
   const [state, setState] = useState<'off' | 'opening' | 'on' | 'ending'>('off');
   const [interim, setInterim] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const current = useRef<Dictation | null>(null);
+  const browser = useRef<BrowserDictation | null>(null);
   const put = useRef(add);
   put.current = add;
   const { openMic, closeMic, to, mute } = gear;
 
   const cancel = useCallback(() => {
+    if (browser.current) {
+      browser.current.close();
+      browser.current = null;
+      setInterim('');
+      setState('off');
+    }
     if (!current.current) return;
     to(null);
     current.current.close();
@@ -24,17 +32,16 @@ export function useDictation(gear: Gear, add: (text: string) => void): { state: 
   }, [closeMic, mute, to]);
   useEffect(
     () => () => {
+      browser.current?.close();
+      browser.current = null;
       current.current?.close();
       current.current = null;
     },
     [],
   );
 
-  const start = useCallback(async (question?: string) => {
+  const startServer = useCallback(async (question?: string) => {
     if (current.current) return;
-    setProblem(null);
-    setInterim('');
-    setState('opening');
     const d = new Dictation({
       words: (text, done) => {
         if (current.current !== d) return;
@@ -56,7 +63,52 @@ export function useDictation(gear: Gear, add: (text: string) => void): { state: 
     }
   }, [openMic, to]);
 
+  const start = useCallback(async (question?: string) => {
+    if (current.current || browser.current) return;
+    setProblem(null);
+    setInterim('');
+    setState('opening');
+
+    if (browserSpeechAvailable()) {
+      const b = new BrowserDictation({
+        ready: () => {
+          if (browser.current === b) setState('on');
+        },
+        words: (text, done) => {
+          if (browser.current !== b) return;
+          setInterim(done ? '' : text);
+          if (done && text.trim()) put.current(text.trim());
+        },
+        denied: (message) => {
+          if (browser.current !== b) return;
+          browser.current = null;
+          setInterim('');
+          setProblem(message);
+          setState('off');
+        },
+        fallback: () => {
+          if (browser.current !== b) return;
+          browser.current = null;
+          setInterim('');
+          void startServer(question);
+        },
+      });
+      browser.current = b;
+      if (b.start()) return;
+      if (browser.current === b) browser.current = null;
+    }
+
+    await startServer(question);
+  }, [startServer]);
+
   const end = useCallback(async () => {
+    const b = browser.current;
+    if (b) {
+      setState('ending');
+      await b.end();
+      if (browser.current === b) cancel();
+      return;
+    }
     const d = current.current;
     if (!d) return;
     setState('ending');

@@ -28,6 +28,7 @@ import { Rhythm, isEcho, isNod, isRepeatRequest, patience, sameAnswer } from '..
 import { MoodReader, extraPatience, mannerFor, type Manner, type Stretch } from '../../shared/mood.js';
 import { BRIDGES, COMING_BACK, type NextMove, type StoredTurn } from '../../shared/plannedTurn.js';
 import { CLOSE, YIELD_MS, type FromBrowser, type FromServer, type SayKind } from '../../shared/voice.js';
+import { asWritten } from '../../shared/terms.js';
 import type { Seen } from '../../shared/watch.js';
 import { saveSound } from '../learning/sound.js';
 import type { Clips } from './clips.js';
@@ -77,7 +78,7 @@ export const TIMES = {
    * to find out that a connection is dead: that is not the end of an answer.
    */
   silentLine: 15_000,
-  longestAnswer: 240_000,
+  longestAnswer: 120_000,
   /** After an interruption that was not their choice, time to pick up the thread. */
   thread: 3_500,
   /** The browser never said it started playing: stop waiting to hear so. Longer than a dead connection lasts, for the same reason. */
@@ -122,6 +123,35 @@ interface Draft {
 
 type TimerName = 'commit' | 'nudge' | 'silent' | 'limit' | 'filler' | 'longest';
 
+/** One stretch transcribed on the browser (Web Speech API) instead of Amazon Transcribe. */
+class LocalHearing implements Hearing {
+  private readonly done: string[] = [];
+  private interim = '';
+  constructor(private readonly onPartial?: (text: string) => void) {}
+  accept(raw: string, final: boolean): void {
+    const clean = raw.trim();
+    if (final) {
+      if (clean) this.done.push(clean);
+      this.interim = '';
+    } else {
+      this.interim = clean;
+    }
+    const all = this.combined();
+    if (all) this.onPartial?.(all);
+  }
+  private combined(): string {
+    return asWritten([...this.done, this.interim].filter(Boolean).join(' '));
+  }
+  push(): void {}
+  async end(): Promise<string> {
+    return this.combined();
+  }
+  drop(): void {
+    this.done.length = 0;
+    this.interim = '';
+  }
+}
+
 export class Conversation {
   private st: RoundState | null = null;
   private current: Spoken | null = null;
@@ -129,7 +159,7 @@ export class Conversation {
   private listening = false;
   /** What has been heard since the question, in order. Filled in as each part is transcribed. */
   private heard: Part[] = [];
-  private ear: { hearing: Hearing; part: Part } | null = null;
+  private ear: { hearing: Hearing; part: Part; local?: LocalHearing } | null = null;
   /** The sound of the answer just taken, in case they go on with it. Null where the institute keeps none. */
   private kept: { sound: Uint8Array[]; cut: boolean } | null = null;
   /** The first part of this answer was heard before the connection was lost. */
@@ -259,8 +289,8 @@ export class Conversation {
     return got;
   }
 
-  /** The student began to make a sound. `hold` is the utterance the browser paused for it, `n` the number of the first packet. */
-  voiceOn(hold?: number, n?: number): void {
+  /** The student began to make a sound. `hold` is the utterance the browser paused for it, `n` the number of the first packet, `local` uses browser-recognised words for drills. */
+  voiceOn(hold?: number, n?: number, local = false): void {
     if (n !== undefined) this.got = n;
     const s = this.current;
     const canHold = Boolean(s?.answers && !s.settled && (hold === s.id || !s.started));
@@ -279,22 +309,33 @@ export class Conversation {
     else if (s) this.overlapped = true;
     const part: Part = { text: '', sound: [] };
     this.heard.push(part);
-    const hearing = this.d.speech.hear({
-      payer: this.payer,
-      onPartial: (text) => {
-        part.text = text;
-        this.showHeard();
-      },
-    });
-    this.ear = { hearing, part };
+    const onPartial = (text: string) => {
+      part.text = text;
+      this.showHeard();
+    };
+    // Only daily drills without audio recording use browser speech; rounds, mocks, panels and recorded sessions always use Transcribe.
+    if (local && this.interview.kind === 'drill' && !this.interview.keep_sound) {
+      const browser = new LocalHearing(onPartial);
+      this.ear = { hearing: browser, part, local: browser };
+    } else {
+      const hearing = this.d.speech.hear({ payer: this.payer, onPartial });
+      this.ear = { hearing, part };
+    }
     this.watchLine();
     this.after('longest', TIMES.longestAnswer, () => void this.voiceOff(0));
+  }
+
+  /** Words recognised on the browser for the open local stretch. */
+  heardText(text: string, final: boolean): void {
+    if (!this.ear?.local || this.finishing) return;
+    this.ear.local.accept(text, final);
+    this.watchLine();
   }
 
   /** `packet` is the same sound as it came in: a quarter of the size, and what is kept. */
   sound(pcm: Buffer, packet?: Uint8Array): void {
     this.got += 1;
-    if (!this.ear) return;
+    if (!this.ear || this.ear.local) return;
     if (packet && this.interview.keep_sound) this.ear.part.sound.push(packet);
     this.ear.hearing.push(pcm);
     this.watchLine();

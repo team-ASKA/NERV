@@ -25,6 +25,12 @@ const silence = (ms: number): Uint8Array[] => Array.from({ length: Math.round(ms
 
 /** A sentence that is certainly complete: its full stop is followed by a space. */
 const SENTENCE = /^[\s\S]*?[.!?]["')]?(?=\s)/;
+/**
+ * Short, generic spoken reactions (e.g. "Fair enough.", "That makes sense.", "Good.")
+ * with no internal capitals, digits or question marks, so they never carry personal
+ * details and are safe to reuse from `voice_clips` at zero Polly cost.
+ */
+const REUSABLE_PHRASE = /^[A-Z][a-z', ]{1,30}[.!]$/;
 
 export class Reply {
   /** Milliseconds from the start to the first words, and from those to the first sound. */
@@ -36,6 +42,9 @@ export class Reply {
   readonly finished: Promise<Outcome | null>;
   private held: Bit[] = [];
   private out: ((b: Bit) => void) | null = null;
+  private released = false;
+  private releasedAt: number | null = null;
+  private wakeRelease: () => void = () => undefined;
   private readonly abort = new AbortController();
   private readonly began = performance.now();
 
@@ -51,6 +60,11 @@ export class Reply {
 
   release(out: (b: Bit) => void): void {
     this.out = out;
+    if (!this.released) {
+      this.released = true;
+      this.releasedAt = performance.now();
+      this.wakeRelease();
+    }
     for (const b of this.held.splice(0)) out(b);
   }
 
@@ -58,6 +72,7 @@ export class Reply {
     this.abort.abort();
     this.held = [];
     this.out = () => undefined;
+    this.wakeRelease();
   }
 
   private emit(b: Bit): void {
@@ -72,7 +87,13 @@ export class Reply {
     let wake: () => void = () => undefined;
     let closed = false;
     const talk = (async () => {
+      // Wait until the student's answer is committed before calling Polly:
+      // speculative drafts discarded mid-pause cost zero synthesis characters.
+      if (!this.released && !signal.aborted) {
+        await new Promise<void>((r) => (this.wakeRelease = r));
+      }
       for (;;) {
+        if (signal.aborted) return;
         const l = lines.shift();
         if (l) await this.speak(l);
         else if (closed) return;
@@ -80,10 +101,10 @@ export class Reply {
       }
     })();
     let who: Panelist = 'hr';
-    const add = (raw: string, fixed: boolean, opens = false) => {
+    const add = (raw: string, fixed: boolean, opens = false, ask = false) => {
       const text = raw.trim();
       if (!text) return;
-      lines.push({ text, fixed, by: who, ...(opens ? { opens } : {}) });
+      lines.push({ text, fixed, by: who, ...(opens ? { opens } : {}), ...(ask ? { ask } : {}) });
       wake();
     };
     let outcome: Outcome;
@@ -106,7 +127,7 @@ export class Reply {
         if (r.value.fixed || r.value.opens) {
           add(open, false);
           open = '';
-          add(r.value.text, r.value.fixed, r.value.opens);
+          add(r.value.text, r.value.fixed, r.value.opens, r.value.ask);
           continue;
         }
         open += r.value.text;
@@ -127,6 +148,13 @@ export class Reply {
     return signal.aborted ? null : outcome;
   }
 
+  private reusable(l: Piece): boolean {
+    if (l.fixed) return true;
+    if (l.ask) return false;
+    const pace = Math.round((this.o.manner?.pace ?? 1) * 100);
+    return pace === 100 && REUSABLE_PHRASE.test(l.text);
+  }
+
   private async speak(l: Piece): Promise<void> {
     const signal = this.abort.signal;
     if (signal.aborted) return;
@@ -138,12 +166,15 @@ export class Reply {
     }
     let any = false;
     try {
-      for await (const made of l.fixed ? this.o.clips.play(l.text, { payer: this.o.payer, signal, by }) : this.live(l.text, by)) {
+      for await (const made of this.reusable(l) ? this.o.clips.play(l.text, { payer: this.o.payer, signal, by }) : this.live(l.text, by)) {
         if (signal.aborted) return;
         // Someone is waiting for the first sound, so it begins at once. Later sentences keep their natural gap.
         const packet = this.sounding ? made : withoutLead(made);
         if (!packet) continue;
-        if (!this.sounding) this.timing.speak = Math.round(performance.now() - this.began - (this.timing.think ?? 0));
+        if (!this.sounding) {
+          const readyAt = Math.max(this.releasedAt ?? this.began, this.began + (this.timing.think ?? 0));
+          this.timing.speak = Math.max(0, Math.round(performance.now() - readyAt));
+        }
         any = true;
         this.sounding = true;
         this.emit({ packet });

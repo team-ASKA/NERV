@@ -21,6 +21,7 @@ import { enqueue } from '../jobs/queue.js';
 import { settleAssignments } from './assignments.js';
 import { readFairPlay } from './fairplay.js';
 import { interviewTurns, type InterviewRow } from './interviews.js';
+import { DRILL_MIND_EVERY, loadMind, unread } from './mind.js';
 import { markId, rebuildLearner, type MarkRow } from './record.js';
 import { soundsOf } from './sound.js';
 
@@ -204,8 +205,12 @@ export async function writeReport(db: Db, model: Model, interviewId: string, sti
   });
   if (percent === undefined) return;
   await rebuildLearner(db, i.user_id);
-  // The learning agent reads it next. The report does not wait for that.
-  await enqueue(db, 'mind', i.user_id, {}, { again: true });
+  // Full rounds, mocks, panels, benchmarks, and a student's very first map run right away.
+  // Subsequent short drills/retakes batch until enough unread answers accumulate to save LLM calls.
+  const immediate = i.plan.benchmark || (i.kind !== 'drill' && i.kind !== 'retake') || !(await loadMind(db, i.user_id));
+  if (immediate || (await unread(db, i.user_id)) >= DRILL_MIND_EVERY) {
+    await enqueue(db, 'mind', i.user_id, {}, { again: true });
+  }
   // Work that was set is not done by answering one question and leaving.
   await settleAssignments(db, i.user_id, percent === null ? undefined : i);
 }

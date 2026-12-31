@@ -41,6 +41,7 @@ services:
     env_file: ${NERV_ENV_FILE:-../.env.production}
     environment:
       NODE_ENV: production
+      NODE_OPTIONS: ${NODE_OPTIONS:-}
       DATABASE_URL: ${DATABASE_URL:-postgres://nerv:${DB_PASSWORD:-}@postgres:5432/nerv}
       # Whoever hosts the database also makes its backups.
       DATABASE_ELSEWHERE: ${DATABASE_URL:+yes}
@@ -83,11 +84,11 @@ services:
       - -c
       - effective_cache_size=${PG_CACHE:-2GB}
       - -c
-      - work_mem=16MB
+      - work_mem=${PG_WORK_MEM:-16MB}
       - -c
-      - maintenance_work_mem=128MB
+      - maintenance_work_mem=${PG_MAINT_MEM:-128MB}
       - -c
-      - max_connections=60
+      - max_connections=${PG_MAX_CONNECTIONS:-60}
       - -c
       - random_page_cost=1.1
       - -c
@@ -97,7 +98,7 @@ services:
       - -c
       - checkpoint_completion_target=0.9
       - -c
-      - max_wal_size=2GB
+      - max_wal_size=${PG_MAX_WAL_SIZE:-2GB}
       - -c
       - log_min_duration_statement=1000
       # Values in a query can be a student's answer or phone number. Never log them.

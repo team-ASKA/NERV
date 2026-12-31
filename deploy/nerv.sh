@@ -62,16 +62,22 @@ need_docker() {
 here() { own_database || die 'The database is not on this server. Use the tools of its provider for this.'; }
 
 secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
-put() { # name value: replaces the line in the new settings file, whatever the value contains
-  local name=$1 value=$2 line
+put() { # name value: replaces the line in the new settings file, or appends it if absent
+  local name=$1 value=$2 line found=0
   # Compose would otherwise replace $words and stop at a #.
   if [[ ! "$value" =~ ^[A-Za-z0-9_./:@%+=,-]*$ ]]; then
     [[ "$value" != *"'"* ]] || die "The value for $name has a quote in it, which cannot be right."
     value="'$value'"
   fi
   while IFS= read -r line || [[ -n "$line" ]]; do
-    if [[ "$line" == "$name="* ]]; then printf '%s=%s\n' "$name" "$value"; else printf '%s\n' "$line"; fi
+    if [[ "$line" == "$name="* || "$line" == "# $name="* ]]; then
+      printf '%s=%s\n' "$name" "$value"
+      found=1
+    else
+      printf '%s\n' "$line"
+    fi
   done <"$ENV_FILE" >"$ENV_FILE.new"
+  ((found)) || printf '%s=%s\n' "$name" "$value" >>"$ENV_FILE.new"
   mv "$ENV_FILE.new" "$ENV_FILE"
 }
 
@@ -96,6 +102,16 @@ init() {
   buffers=$((megabytes / 8 > 2048 ? 2048 : megabytes / 8 < 128 ? 128 : megabytes / 8))
   put PG_SHARED_BUFFERS "${buffers}MB"
   put PG_CACHE "$((megabytes / 2))MB"
+  # Keep 2 GB servers (t3.small / t4g.small) from swapping or hitting OOM under load.
+  if ((megabytes <= 2500)); then
+    put APP_MEMORY 1100m
+    put NODE_OPTIONS --max-old-space-size=768
+    put PG_WORK_MEM 8MB
+    put PG_MAINT_MEM 64MB
+    put PG_MAX_CONNECTIONS 40
+    put PG_MAX_WAL_SIZE 1GB
+    put REPORT_CONCURRENCY 2
+  fi
   # Docker cannot make a network with IPv6 on a server where that is switched off.
   grep -qs . /proc/net/if_inet6 || put WEB_IPV6 false
   mkdir -p -m 700 "$(backup_dir)"

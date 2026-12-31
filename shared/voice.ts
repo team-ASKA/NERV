@@ -24,8 +24,10 @@ export type FromBrowser =
    * when they do not want the interviewer to notice how they come across.
    */
   | { t: 'start'; round: Round; heard?: string; typed?: boolean; tab?: string; spoken?: number; moods?: boolean }
-  /** The student began to speak. `hold` names the utterance the browser paused because of it, `n` is the number of the first packet. */
-  | { t: 'voice'; on: true; hold?: number; n?: number }
+  /** The student began to speak. `hold` names the utterance the browser paused because of it, `n` is the number of the first packet, `local` means the browser sends words via `heard` instead of raw audio. */
+  | { t: 'voice'; on: true; hold?: number; n?: number; local?: boolean }
+  /** Words recognised on the browser itself (Web Speech API) for a `local` stretch. */
+  | { t: 'heard'; text: string; final: boolean }
   /** They stopped, this many milliseconds ago. */
   | { t: 'voice'; on: false; silence: number }
   /**

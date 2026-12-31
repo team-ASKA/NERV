@@ -216,6 +216,34 @@ describe('a spoken interview', () => {
     await wait(400);
     expect(line.got.filter((m) => m.t === 'say' && m.kind === 'nudge')).toHaveLength(1);
   });
+
+  it('does not call Polly on discarded speculative replies and reuses cached short reactions', async () => {
+    const { line } = await begin();
+    w.model.says = '[N] Fair enough.';
+    w.speech.spoken.length = 0;
+    const promptsBefore = w.model.prompts.length;
+
+    // Pause long enough to trigger speculative LLM prep (headStart), then continue speaking before commit.
+    w.speech.heard.push('Because the upthrust from the water equals the weight of the ship,', 'and therefore the vessel floats safely.');
+    line.utter(undefined, 220);
+    // Patience on a comma-ended phrase is > headStart; wait until speculative LLM runs, then interrupt before commit.
+    await wait(450);
+    const spokenDuringSpeculation = w.speech.spoken.filter((x) => x === 'Fair enough.').length;
+    line.utter(undefined, 220);
+    await line.until('asked', (m) => m.at === 2);
+    await line.until('listen');
+
+    expect(w.model.prompts.length).toBeGreaterThanOrEqual(promptsBefore + 1);
+    expect(spokenDuringSpeculation).toBe(0);
+    expect(w.speech.spoken.filter((x) => x === 'Fair enough.')).toHaveLength(1);
+
+    // Second turn with the same short generic reaction hits voice_clips cache: zero additional Polly calls.
+    const from = line.got.length;
+    w.speech.heard.push(DONE);
+    line.utter();
+    await line.until('asked', (m) => m.at === 3, from);
+    expect(w.speech.spoken.filter((x) => x === 'Fair enough.')).toHaveLength(1);
+  });
 });
 
 /** The next attempt to save an answer fails, before or after it was written down. */

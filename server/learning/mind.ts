@@ -30,8 +30,10 @@ import { quoted } from './reports.js';
 /** Answers read in one go. What is left is read in the next round. */
 const BATCH = 14;
 const ROUNDS = 3;
-/** Practice answers before the map is brought up to date. An interview does it at once. */
-export const PRACTICE_EVERY = 3;
+/** Practice answers before the map is brought up to date. Full interviews do it at once. */
+export const PRACTICE_EVERY = 5;
+/** Unread answers needed after a short drill or retake once the student already has a map. */
+export const DRILL_MIND_EVERY = 8;
 /** Ideas kept in one topic. The weakest and newest matter. */
 const PER_TOPIC = 6;
 

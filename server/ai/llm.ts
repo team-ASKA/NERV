@@ -122,10 +122,10 @@ const LETTERS = 4.3;
 
 /** Milliseconds, for replies that somebody is waiting to hear. An object so tests can shorten them. */
 export const LIVE = {
-  /** Most replies begin within 250. One that has not begun by now is stuck in a queue somewhere. */
-  hedge: 700,
+  /** Wait long enough for normal Bedrock latency before hedging to a second model, avoiding double-billed input tokens. */
+  hedge: 1_800,
   /** No words from anyone by then: the interview goes on without them. */
-  firstWords: 4_000,
+  firstWords: 4_500,
   /** It began, and then nothing more came. */
   stall: 3_000,
   /** A model that failed or was too slow twice in a row is asked last for this long. */
@@ -330,7 +330,7 @@ export class Llm implements Model {
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       // Its closed models take no temperature.
       ...(/gpt-\d/i.test(model) ? {} : { temperature: o.temperature ?? 0.4 }),
-      max_completion_tokens: (o.maxTokens ?? 400) + 768,
+      max_completion_tokens: (o.maxTokens ?? 400) + (thinks ? 768 : 0),
       ...(how.stream ? { stream: true } : {}),
     };
     const wishes = {

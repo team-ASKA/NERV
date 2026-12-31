@@ -24,11 +24,12 @@ Parameters:
   InstanceType:
     Type: String
     Default: t3a.medium
-    AllowedValues: [t3a.medium, t3.medium, t3a.large, t3.small, c7i-flex.large, m7i-flex.large]
+    AllowedValues: [t4g.small, t4g.medium, t3a.medium, t3.medium, t3a.large, t3.small, c7i-flex.large, m7i-flex.large]
     Description: >-
-      t3a.medium has 4 GB and is enough for a few classes. An account on the AWS Free plan may only use the last three:
-      t3.small (2 GB, for a trial) or c7i-flex.large (4 GB, three times the price). It can be changed later: the site is
-      away for about two minutes.
+      t4g.small (2 GB ARM64 Graviton) is ~20% cheaper than t3.small and eligible for AWS's 750 hrs/mo t4g.small free
+      trial on eligible accounts. t3a.medium / t4g.medium has 4 GB for several concurrent classes. An account on the
+      AWS Free plan may only use t3.small (2 GB), c7i-flex.large (4 GB), or m7i-flex.large. Switching between x86_64
+      and ARM64 (t4g.*) requires a new server and restoring the latest backup.
   DiskSize:
     Type: Number
     Default: 30
@@ -59,6 +60,8 @@ Conditions:
   Warns: !Not [!Equals [!Ref WarnEmail, ""]]
   OpensSsh: !Not [!Equals [!Ref SshFrom, ""]]
   HasKey: !Not [!Equals [!Ref KeyName, ""]]
+  IsArm: !Or [!Equals [!Ref InstanceType, t4g.small], !Equals [!Ref InstanceType, t4g.medium]]
+  IsBurstable: !Not [!Or [!Equals [!Ref InstanceType, c7i-flex.large], !Equals [!Ref InstanceType, m7i-flex.large]]]
 
 Resources:
   # --- network: one small one of its own, with one way out ---------------------------------
@@ -190,7 +193,12 @@ Resources:
     Type: AWS::EC2::LaunchTemplate
     Properties:
       LaunchTemplateData:
-        ImageId: resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+        ImageId: !If
+          - IsArm
+          - resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+          - resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+        # Standard credits prevent surprise T3/T4g unlimited CPU burst charges.
+        CreditSpecification: !If [IsBurstable, { CpuCredits: standard }, !Ref "AWS::NoValue"]
         BlockDeviceMappings:
           - DeviceName: /dev/sda1
             Ebs: { VolumeType: gp3, VolumeSize: !Ref DiskSize, Encrypted: true, DeleteOnTermination: true }

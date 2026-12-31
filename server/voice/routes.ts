@@ -24,7 +24,7 @@ import { Conversation, type Wire } from './conversation.js';
 import { HEAR_RATE, type Hearing } from './speech.js';
 
 const Voice = Type.Union([
-  Type.Object({ t: Type.Literal('voice'), on: Type.Literal(true), hold: Type.Optional(Type.Integer({ minimum: 0 })), n: Type.Optional(Type.Integer({ minimum: 0 })) }),
+  Type.Object({ t: Type.Literal('voice'), on: Type.Literal(true), hold: Type.Optional(Type.Integer({ minimum: 0 })), n: Type.Optional(Type.Integer({ minimum: 0 })), local: Type.Optional(Type.Boolean()) }),
   Type.Object({ t: Type.Literal('voice'), on: Type.Literal(false), silence: Type.Number({ minimum: 0, maximum: 10_000 }) }),
 ]);
 const Ping = Type.Object({ t: Type.Literal('ping') });
@@ -52,6 +52,7 @@ const Message = Type.Union([
     moods: Type.Optional(Type.Boolean()),
   }),
   Voice,
+  Type.Object({ t: Type.Literal('heard'), text: Type.String({ maxLength: 4_000 }), final: Type.Boolean() }),
   Signs,
   Type.Object({ t: Type.Literal('type'), id: Uuid, text: Type.String({ minLength: 1, maxLength: 8_000 }) }),
   Type.Object({ t: Type.Literal('first'), id: Type.Integer(), gap: Type.Union([Type.Number({ minimum: 0, maximum: 600_000 }), Type.Null()]) }),
@@ -220,7 +221,9 @@ export function voiceRoutes(app: App, s: Services): void {
         case 'start':
           return void t.start(m).catch(wrong);
         case 'voice':
-          return m.on ? t.voiceOn(m.hold, m.n) : void t.voiceOff(m.silence).catch(wrong);
+          return m.on ? t.voiceOn(m.hold, m.n, m.local) : void t.voiceOff(m.silence).catch(wrong);
+        case 'heard':
+          return t.heardText(m.text, m.final);
         case 'signs':
           return t.signs(m);
         case 'type':
@@ -321,7 +324,7 @@ export function voiceRoutes(app: App, s: Services): void {
         const pcm = pcmOf(b);
         samples += pcm.length / 2;
         ear.push(pcm);
-        if (samples > HEAR_RATE * 240) void stop();
+        if (samples > HEAR_RATE * 120) void stop();
       },
       gone: () => {
         ear?.drop();
