@@ -97,6 +97,8 @@ export class Content {
 
   /** The lesson for a topic, written by the model the first time or when its notes changed. Null without approved notes. */
   async lesson(topicId: string, payer: Payer | null): Promise<LessonRow | null> {
+    const inFlight = this.writing.get(topicId);
+    if (inFlight) return inFlight;
     const [row, notes] = await Promise.all([this.readLesson(topicId), this.notes(topicId)]);
     // Once a person has touched it, the model never writes over it.
     if (row && (row.source === 'person' || row.status === 'approved' || !notes || row.notes_hash === notes.hash)) return row;
@@ -104,7 +106,11 @@ export class Content {
     // A class opening the same lesson together causes one request.
     let job = this.writing.get(topicId);
     if (!job) {
-      job = this.write(topicId, notes, payer).finally(() => this.writing.delete(topicId));
+      job = (async () => {
+        const fresh = await this.readLesson(topicId);
+        if (fresh && (fresh.source === 'person' || fresh.status === 'approved' || fresh.notes_hash === notes.hash)) return fresh;
+        return this.write(topicId, notes, payer);
+      })().finally(() => this.writing.delete(topicId));
       this.writing.set(topicId, job);
     }
     try {

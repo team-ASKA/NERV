@@ -37,8 +37,12 @@ beforeEach(async () => {
   w.speech.manners.length = 0;
   w.speech.running = (t) => t;
 });
-afterEach(() => {
-  for (const l of open.splice(0)) l.close();
+afterEach(async () => {
+  await Promise.all(open.splice(0).map(async (l) => {
+    l.close();
+    await l.gone();
+  }));
+  await wait(30);
 });
 
 const DONE = 'Because the upthrust from the water equals the weight of the ship, so it stays afloat.';
@@ -155,6 +159,7 @@ describe('the interviewer', () => {
 
   it('asks every planned question, however keen they are', async () => {
     const { id, line } = await begin();
+    await say(line, DONE, PLAIN);
     w.model.says = '[D] Lovely. And why is that?';
     for (let i = 0; i < 20 && !line.got.some((m) => m.t === 'over'); i++) {
       const from = line.got.length;
