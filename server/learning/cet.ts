@@ -58,6 +58,7 @@ export interface AttemptRow {
   answered: number;
   percent: number | null;
   result: CetResult | null;
+  fair_play?: V.CbtFairPlay | null;
 }
 
 const CACHE_MS = 60_000;
@@ -182,22 +183,23 @@ export class Cet {
   }
 
   /** Keeps the answers so far. The newest save counts; an older window is told. */
-  async save(userId: string, id: string, rev: number, answers: Array<number | null>): Promise<{ rev: number; over: boolean }> {
+  async save(userId: string, id: string, rev: number, answers: Array<number | null>, fairPlay?: V.CbtFairPlay): Promise<{ rev: number; over: boolean }> {
     const out = await this.db.tx(async (t) => {
       const a = await t.one<AttemptRow>(sql`select * from cet_attempts where id = ${id} and user_id = ${userId} for update`);
       if (!a) throw notFound('That test');
       if (a.kind === 'practice') throw conflict('Practice saves each answer by itself.');
       if (a.finished_at || late(a)) return { rev: a.rev, over: true };
       if (answers.length !== a.size) throw invalid('Those answers do not belong to this test.', 'answers');
+      const mergedFp = mergeFairPlay(a.fair_play, fairPlay);
       if (rev <= a.rev) {
         // The reply got lost and the browser sent it again.
         if (rev === a.rev && JSON.stringify(answers) === JSON.stringify(a.answers)) return { rev, over: false };
         throw conflict('This test is open in another window. Reload to see the answers saved there.');
       }
-      await t.run(sql`update cet_attempts set answers = ${json(answers)}, rev = ${rev}, answered = ${answers.filter((x) => x !== null).length} where id = ${id}`);
+      await t.run(sql`update cet_attempts set answers = ${json(answers)}, rev = ${rev}, answered = ${answers.filter((x) => x !== null).length}, fair_play = ${mergedFp ? json(mergedFp) : a.fair_play ? json(a.fair_play) : null} where id = ${id}`);
       return { rev, over: false };
     });
-    if (out.over) await this.finish(userId, id);
+    if (out.over) await this.finish(userId, id, fairPlay);
     return out;
   }
 
@@ -226,10 +228,13 @@ export class Cet {
   }
 
   /** Marks it. Doing so again changes nothing. */
-  async finish(userId: string, id: string): Promise<void> {
+  async finish(userId: string, id: string, fairPlay?: V.CbtFairPlay): Promise<void> {
     const n = await this.db.tx(async (t) => {
-      const a = await t.one<{ id: string }>(sql`select id from cet_attempts where id = ${id} and user_id = ${userId} and finished_at is null for update`);
-      return a ? this.close(t, a.id) : false;
+      const a = await t.one<{ id: string; fair_play: V.CbtFairPlay | null }>(sql`select id, fair_play from cet_attempts where id = ${id} and user_id = ${userId} and finished_at is null for update`);
+      if (!a) return false;
+      const mergedFp = mergeFairPlay(a.fair_play, fairPlay);
+      if (mergedFp) await t.run(sql`update cet_attempts set fair_play = ${json(mergedFp)} where id = ${a.id}`);
+      return this.close(t, a.id);
     });
     if (!n) return;
     await rebuildLearner(this.db, userId);
@@ -260,9 +265,32 @@ export class Cet {
   async view(a: AttemptRow): Promise<V.CetAttempt> {
     const { rows } = await this.load();
     const over = a.finished_at !== null;
+    const w = readWhat(a.what);
+    const sections = w?.kind === 'paper' ? paperById(w.id)?.sections : undefined;
+    let standing: V.CohortStanding | null = null;
+    if (over && a.kind !== 'practice' && a.percent !== null && a.institute_id) {
+      const peers = await this.db.many<{ user_id: string; best: number }>(sql`
+        select user_id, max(percent)::int as best
+          from cet_attempts
+         where institute_id = ${a.institute_id} and what = ${a.what} and finished_at is not null and percent is not null
+         group by user_id`);
+      if (peers.length > 0) {
+        const scores = peers.map((p) => (p.user_id === a.user_id ? Math.max(p.best, a.percent!) : p.best));
+        const mine = a.percent;
+        const higher = scores.filter((s) => s > mine).length;
+        const lowerOrEq = scores.filter((s) => s <= mine).length;
+        standing = {
+          rank: higher + 1,
+          total: scores.length,
+          percentile: scores.length === 1 ? 100 : Math.round((lowerOrEq / scores.length) * 100),
+          cohortAvg: Math.round(scores.reduce((acc, s) => acc + s, 0) / scores.length),
+          topScore: Math.max(...scores),
+        };
+      }
+    }
     return {
       id: a.id, kind: a.kind, what: a.what, name: nameOf(a.what), startedAt: a.started_at, endsAt: a.ends_at, now: new Date().toISOString(), finishedAt: a.finished_at,
-      rev: a.rev, wrong: Number(a.wrong), result: over ? a.result : null,
+      rev: a.rev, wrong: Number(a.wrong), ...(sections ? { sections } : {}), fairPlay: a.fair_play ?? null, standing, result: over ? a.result : null,
       questions: a.items.map((x, n) => {
         const q = rows.get(x.q);
         const given = a.answers[n] ?? null;
@@ -276,6 +304,15 @@ export class Cet {
       }),
     };
   }
+}
+
+function mergeFairPlay(prev: V.CbtFairPlay | null | undefined, next: V.CbtFairPlay | undefined): V.CbtFairPlay | null {
+  if (!prev && !next) return null;
+  return {
+    tabSwitches: Math.max(prev?.tabSwitches ?? 0, next?.tabSwitches ?? 0),
+    focusLosses: Math.max(prev?.focusLosses ?? 0, next?.focusLosses ?? 0),
+    fullscreenExits: Math.max(prev?.fullscreenExits ?? 0, next?.fullscreenExits ?? 0),
+  };
 }
 
 const late = (a: Pick<AttemptRow, 'finished_at' | 'ends_at'>): boolean => !a.finished_at && a.ends_at !== null && Date.parse(a.ends_at) + GRACE_MS < Date.now();

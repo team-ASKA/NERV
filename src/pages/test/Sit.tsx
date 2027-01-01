@@ -1,11 +1,12 @@
 /** Taking a test: a question, four answers, the clock, and all questions at a glance. Then the result. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, Flag, LayoutGrid, RotateCcw, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, Flag, LayoutGrid, Maximize2, Minimize2, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
 import { SUBJECT_NAME } from '../../../shared/cet/papers';
 import type { CetAttempt, CetChecked, CetQuestion } from '../../../shared/views';
 import { ApiProblem, api, words } from '../../api/client';
 import { useAction } from '../../api/useApi';
+import { MathText } from '../../components/MathText';
 import { Loading, PageTitle, Problem, Wrong, day, plural } from '../../components/parts';
 import { Shell } from '../../components/Shell';
 import { LETTER, Options, TestResult, Why } from '../../components/TestResult';
@@ -15,6 +16,7 @@ import { cn } from '../../lib/cn';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { Keeper, clock, keptAnswers, type Saving } from './keeper';
 import { useBegin } from './useBegin';
+import { useFairPlay } from './useFairPlay';
 
 const store = (): Storage | undefined => {
   try {
@@ -87,7 +89,7 @@ function Choices({ q, value, onChoose }: { q: CetQuestion; value: number | null;
             >
               {LETTER[i]}
             </span>
-            <span className="min-w-0 flex-1 break-words pt-0.5">{o}</span>
+            <span className="min-w-0 flex-1 break-words pt-0.5"><MathText text={o} /></span>
             {picked && (
               <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-on">
                 <Check size={12} strokeWidth={3} />
@@ -133,17 +135,21 @@ function Running({ a, ahead, reload }: { a: CetAttempt; ahead: number; reload: (
   const [all, setAll] = useState(false);
   const [left, setLeft] = useState(() => (Date.parse(a.endsAt!) - Date.now() - ahead) / 1000);
   const [said, setSaid] = useState('');
+  const [sectionSpent, setSectionSpent] = useState<Record<string, number>>({});
+  const fairPlay = useFairPlay(true);
   const ask = useConfirm();
   const hand = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
   const latest = useRef(answers);
   latest.current = answers;
+  const activeSubjectRef = useRef<string>(a.questions[n]?.subject ?? '');
+  activeSubjectRef.current = a.questions[n]?.subject ?? '';
 
   const keeper = useRef<Keeper | null>(null);
   useEffect(() => {
     const k = (keeper.current = new Keeper({
       rev: a.rev, key, store: store(), on: setSaving,
-      send: (rev, packed) => api.put<{ over: boolean }>(`/cet/attempts/${a.id}/answers`, { rev, answers: packed }),
+      send: (rev, packed) => api.put<{ over: boolean }>(`/cet/attempts/${a.id}/answers`, { rev, answers: packed, fairPlay: fairPlay.ref.current }),
       isElsewhere: (err) => err instanceof ApiProblem && err.code === 'conflict',
     }));
     // Answers this browser could not send the last time.
@@ -154,16 +160,16 @@ function Running({ a, ahead, reload }: { a: CetAttempt; ahead: number; reload: (
       document.removeEventListener('visibilitychange', away);
       void k.flush().finally(() => k.stop());
     };
-  }, [a, key]);
+  }, [a, key, fairPlay.ref]);
   useEffect(() => {
     if (saving === 'over') void reload();
   }, [saving, reload]);
 
   const finish = useCallback(async () => {
     await keeper.current?.flush();
-    await api.post(`/cet/attempts/${a.id}/finish`);
+    await api.post(`/cet/attempts/${a.id}/finish`, { fairPlay: fairPlay.ref.current });
     await reload();
-  }, [a.id, reload]);
+  }, [a.id, reload, fairPlay.ref]);
 
   const { run } = hand;
   const ended = useRef(false);
@@ -181,6 +187,15 @@ function Running({ a, ahead, reload }: { a: CetAttempt; ahead: number; reload: (
     }, 500);
     return () => clearInterval(t);
   }, [a.endsAt, ahead, finish, run]);
+
+  useEffect(() => {
+    if (!a.sections?.length) return;
+    const t = setInterval(() => {
+      const subj = activeSubjectRef.current;
+      if (subj) setSectionSpent((prev) => ({ ...prev, [subj]: (prev[subj] ?? 0) + 1 }));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [a.sections]);
 
   const choose = (i: number | null) => {
     if (left <= 0) return;
@@ -255,8 +270,58 @@ function Running({ a, ahead, reload }: { a: CetAttempt; ahead: number; reload: (
             <Clock size={14} aria-hidden />
             {clock(left)}
           </div>
+          {fairPlay.counts.tabSwitches > 0 && (
+            <span
+              title="Tab switches are logged for CBT fair play"
+              className="tnum hidden shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))] px-2.5 py-1 text-[11.5px] font-semibold text-[rgb(var(--hue-amber))] md:inline-flex"
+            >
+              <ShieldAlert size={12} aria-hidden />
+              {fairPlay.counts.tabSwitches} switch{fairPlay.counts.tabSwitches === 1 ? '' : 'es'}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={fairPlay.toggleFullscreen}
+            title={fairPlay.isFullscreen ? 'Exit fullscreen' : 'Exam fullscreen mode'}
+            aria-label={fairPlay.isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-primary text-calm hover:text-white sm:inline-flex"
+          >
+            {fairPlay.isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
           <Button size="sm" loading={hand.busy} onClick={() => void submit()}>Hand in</Button>
         </div>
+        {a.sections && a.sections.length > 0 && (
+          <div className="border-t border-border/70 bg-primary/70">
+            <div className="mx-auto flex max-w-[1120px] items-center gap-2 overflow-x-auto px-4 py-1.5 sm:px-6">
+              <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.06em] text-calm-faint">Section clocks</span>
+              {a.sections.map((sec) => {
+                const spent = sectionSpent[sec.subject] ?? 0;
+                const rem = Math.max(0, sec.minutes * 60 - spent);
+                const over = spent > sec.minutes * 60;
+                const activeSec = q.subject === sec.subject;
+                const firstIdx = a.questions.findIndex((item) => item.subject === sec.subject);
+                return (
+                  <button
+                    key={sec.subject}
+                    type="button"
+                    onClick={() => firstIdx >= 0 && go(firstIdx)}
+                    className={cn(
+                      'tnum inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors',
+                      activeSec
+                        ? over
+                          ? 'border-[rgb(var(--edge-rose))] bg-[rgb(var(--tint-rose))] text-[rgb(var(--hue-rose))]'
+                          : 'border-accent bg-[rgb(var(--tint-violet))] text-white'
+                        : 'border-border bg-surface text-calm hover:text-white',
+                    )}
+                  >
+                    <span>{SUBJECT_NAME[sec.subject]}</span>
+                    <span className="opacity-80">{over ? 'Over' : clock(rem)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="h-[2.5px] w-full bg-border/60" aria-hidden="true">
           <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
         </div>
@@ -302,7 +367,7 @@ function Running({ a, ahead, reload }: { a: CetAttempt; ahead: number; reload: (
             </div>
 
             <p className="mt-5 max-w-[64ch] whitespace-pre-line break-words text-[18px] font-medium leading-[1.6] text-white sm:text-[19px]">
-              {q.text}
+              <MathText text={q.text} />
             </p>
 
             <Choices q={q} value={answers[n] ?? null} onChoose={choose} />
@@ -513,7 +578,7 @@ function Practice({ a, onDone }: { a: CetAttempt; onDone: () => Promise<void> })
             {a.what !== `topic:${q.topicId}` && <Pill tone="slate">{q.topic}</Pill>}
           </div>
 
-          <p className="mt-5 max-w-[64ch] whitespace-pre-line break-words text-[18px] font-medium leading-[1.6] text-white sm:text-[19px]">{q.text}</p>
+          <p className="mt-5 max-w-[64ch] whitespace-pre-line break-words text-[18px] font-medium leading-[1.6] text-white sm:text-[19px]"><MathText text={q.text} /></p>
           {open ? <Options question={q} /> : <Choices q={q} value={null} onChoose={choose} />}
           <div aria-live="polite">
             {open && (

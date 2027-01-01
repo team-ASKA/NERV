@@ -21,6 +21,8 @@ interface StudentTestRow {
   wrong: string | number;
   status: V.CustomTestStatus;
   due_on: string | null;
+  proctored?: boolean;
+  sections?: V.CustomTestSection[] | null;
   questions: V.CustomTestQuestion[];
   author_name: string;
   created_at: string;
@@ -40,6 +42,24 @@ interface AttemptRow {
   right_count: number;
   wrong_count: number;
   blank_count: number;
+  fair_play?: V.CbtFairPlay | null;
+}
+
+const AnswerChoice = Type.Unsafe<number | null>({ type: ['integer', 'null'], minimum: 0, maximum: 3 });
+
+const FairPlayInput = Type.Object({
+  tabSwitches: Type.Integer({ minimum: 0, maximum: 500 }),
+  focusLosses: Type.Integer({ minimum: 0, maximum: 500 }),
+  fullscreenExits: Type.Integer({ minimum: 0, maximum: 500 }),
+});
+
+function mergeFairPlay(prev: V.CbtFairPlay | null | undefined, next: V.CbtFairPlay | undefined): V.CbtFairPlay | null {
+  if (!prev && !next) return null;
+  return {
+    tabSwitches: Math.max(prev?.tabSwitches ?? 0, next?.tabSwitches ?? 0),
+    focusLosses: Math.max(prev?.focusLosses ?? 0, next?.focusLosses ?? 0),
+    fullscreenExits: Math.max(prev?.fullscreenExits ?? 0, next?.fullscreenExits ?? 0),
+  };
 }
 
 const isLate = (a: AttemptRow): boolean => !a.finished_at && Date.parse(a.ends_at) + GRACE_MS < Date.now();
@@ -75,13 +95,16 @@ async function finishAttempt(db: Db, test: StudentTestRow, attempt: AttemptRow):
 export async function studentResourcesFor(db: Db, c: Caller): Promise<V.ResourceItem[]> {
   if (!c.member) return [];
   const rows = await db.many<ResourceRow>(sql`
-    select r.id, r.institute_id, r.batch_id, b.name as batch_name, r.week, r.kind, r.title, r.description,
-           r.url, r.file_name, r.mime_type, r.file_size, (r.file_data is not null) as has_file,
+    select r.id, r.institute_id, r.batch_id, b.name as batch_name, r.week, r.kind, r.subject, r.chapter, r.download_locked,
+           r.title, r.description, r.url, r.file_name, r.mime_type, r.file_size, (r.file_data is not null) as has_file,
+           (p.completed_at is not null) as completed,
            r.author_id, r.author_name, r.created_at
-      from institute_resources r left join batches b on b.id = r.batch_id
+      from institute_resources r
+      left join batches b on b.id = r.batch_id
+      left join resource_progress p on p.resource_id = r.id and p.user_id = ${c.user.id}
      where r.institute_id = ${c.member.institute_id}
        and (r.batch_id is null or r.batch_id = ${c.member.batch_id})
-     order by r.week asc nulls last, r.created_at desc limit 200`);
+     order by r.subject asc, r.chapter asc, r.week asc nulls last, r.created_at desc limit 250`);
   return rows.map(resourceView);
 }
 
@@ -108,6 +131,8 @@ export async function studentTestsFor(db: Db, c: Caller): Promise<V.StudentCusto
     wrong: Number(r.wrong),
     status: r.status,
     dueOn: r.due_on,
+    proctored: Boolean(r.proctored),
+    sections: r.sections ?? null,
     questionCount: Array.isArray(r.questions) ? r.questions.length : 0,
     author: r.author_name,
     createdAt: r.created_at,
@@ -127,9 +152,28 @@ export async function studentTestsFor(db: Db, c: Caller): Promise<V.StudentCusto
   }));
 }
 
-function sessionView(test: StudentTestRow, attempt: AttemptRow): V.StudentCustomTestSession {
+async function sessionView(db: Db, test: StudentTestRow, attempt: AttemptRow): Promise<V.StudentCustomTestSession> {
   const over = attempt.finished_at !== null;
   const answers = Array.isArray(attempt.answers) ? attempt.answers : [];
+  let standing: V.CohortStanding | null = null;
+  if (over && attempt.percent !== null) {
+    const rows = await db.many<{ percent: number }>(sql`
+      select percent from teacher_test_attempts
+       where test_id = ${test.id} and finished_at is not null and percent is not null`);
+    if (rows.length > 0) {
+      const scores = rows.map((r) => r.percent);
+      const mine = attempt.percent;
+      const higher = scores.filter((s) => s > mine).length;
+      const lowerOrEq = scores.filter((s) => s <= mine).length;
+      standing = {
+        rank: higher + 1,
+        total: scores.length,
+        percentile: scores.length === 1 ? 100 : Math.round((lowerOrEq / scores.length) * 100),
+        cohortAvg: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length),
+        topScore: Math.max(...scores),
+      };
+    }
+  }
   return {
     test: {
       id: test.id,
@@ -138,6 +182,8 @@ function sessionView(test: StudentTestRow, attempt: AttemptRow): V.StudentCustom
       minutes: test.minutes,
       wrong: Number(test.wrong),
       status: test.status,
+      proctored: Boolean(test.proctored),
+      sections: test.sections ?? null,
       author: test.author_name,
     },
     attempt: {
@@ -150,7 +196,9 @@ function sessionView(test: StudentTestRow, attempt: AttemptRow): V.StudentCustom
       rightCount: attempt.right_count,
       wrongCount: attempt.wrong_count,
       blankCount: attempt.blank_count,
+      fairPlay: attempt.fair_play ?? null,
     },
+    standing,
     now: new Date().toISOString(),
     questions: test.questions.map((q, n) => ({
       n,
@@ -159,6 +207,7 @@ function sessionView(test: StudentTestRow, attempt: AttemptRow): V.StudentCustom
       options: q.options,
       subject: q.subject,
       topic: q.topic,
+      imageUrl: q.imageUrl ?? null,
       given: answers[n] ?? null,
       ...(over ? { right: q.answer, solution: q.solution } : {}),
     })),
@@ -176,8 +225,8 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
   app.get('/resources/:id/file', { config: learner, schema: { params: IdParams } }, async (req, reply) => {
     const c = who(req);
     if (!c.member || c.member.role !== 'student') throw notFound('That file');
-    const row = await db.one<{ file_name: string | null; mime_type: string | null; file_data: Buffer | null }>(sql`
-      select file_name, mime_type, file_data from institute_resources
+    const row = await db.one<{ file_name: string | null; mime_type: string | null; file_data: Buffer | null; download_locked: boolean }>(sql`
+      select file_name, mime_type, file_data, download_locked from institute_resources
        where id = ${req.params.id}
          and institute_id = ${c.member.institute_id}
          and (batch_id is null or batch_id = ${c.member.batch_id})`);
@@ -186,8 +235,36 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
       .header('content-type', row.mime_type || 'application/octet-stream')
       .header('content-disposition', `inline; filename="${safeFileName(row.file_name || 'resource')}"`)
       .header('x-content-type-options', 'nosniff')
+      .header('x-frame-options', 'SAMEORIGIN')
+      .header('content-security-policy', "default-src 'none'; frame-ancestors 'self'; object-src 'self'")
       .header('cache-control', 'private, no-store');
     return reply.send(row.file_data);
+  });
+
+  app.post('/resources/:id/progress', {
+    config: { gate: 'learner', limit: 'write' },
+    schema: {
+      params: IdParams,
+      body: Type.Object({ completed: Type.Boolean() }),
+    },
+  }, async (req): Promise<{ completed: boolean }> => {
+    const c = who(req);
+    if (!c.member || c.member.role !== 'student') throw notFound('That resource');
+    const row = await db.one<{ id: string }>(sql`
+      select id from institute_resources
+       where id = ${req.params.id}
+         and institute_id = ${c.member.institute_id}
+         and (batch_id is null or batch_id = ${c.member.batch_id})`);
+    if (!row) throw notFound('That resource');
+    if (req.body.completed) {
+      await db.run(sql`
+        insert into resource_progress (user_id, resource_id)
+        values (${c.user.id}, ${row.id})
+        on conflict (user_id, resource_id) do update set completed_at = now()`);
+    } else {
+      await db.run(sql`delete from resource_progress where user_id = ${c.user.id} and resource_id = ${row.id}`);
+    }
+    return { completed: req.body.completed };
   });
 
   app.get('/custom-tests', { config: learner }, async (req): Promise<{ tests: V.StudentCustomTest[] }> => {
@@ -224,7 +301,7 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
     } else if (isLate(attempt)) {
       attempt = await finishAttempt(db, test, attempt);
     }
-    return sessionView(test, attempt);
+    return sessionView(db, test, attempt);
   });
 
   app.put('/custom-tests/:id/answers', {
@@ -232,7 +309,8 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
     schema: {
       params: IdParams,
       body: Type.Object({
-        answers: Type.Array(Type.Union([Type.Null(), Type.Integer({ minimum: 0, maximum: 3 })]), { maxItems: 200 }),
+        answers: Type.Array(AnswerChoice, { maxItems: 200 }),
+        fairPlay: Type.Optional(FairPlayInput),
       }),
     },
   }, async (req): Promise<{ saved: true; over: boolean }> => {
@@ -240,12 +318,14 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
     const test = await loadForStudent(c, req.params.id);
     const attempt = await db.one<AttemptRow>(sql`select * from teacher_test_attempts where test_id = ${test.id} and user_id = ${c.user.id}`);
     if (!attempt) throw notFound('That attempt');
+    const mergedFp = mergeFairPlay(attempt.fair_play, req.body.fairPlay);
     if (attempt.finished_at || isLate(attempt)) {
+      if (mergedFp && !attempt.finished_at) await db.run(sql`update teacher_test_attempts set fair_play = ${json(mergedFp)} where id = ${attempt.id}`);
       if (!attempt.finished_at) await finishAttempt(db, test, attempt);
       return { saved: true, over: true };
     }
     if (req.body.answers.length !== test.questions.length) throw invalid('Those answers do not match this test.', 'answers');
-    await db.run(sql`update teacher_test_attempts set answers = ${json(req.body.answers)} where id = ${attempt.id}`);
+    await db.run(sql`update teacher_test_attempts set answers = ${json(req.body.answers)}, fair_play = ${mergedFp ? json(mergedFp) : null} where id = ${attempt.id}`);
     return { saved: true, over: false };
   });
 
@@ -254,7 +334,8 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
     schema: {
       params: IdParams,
       body: Type.Optional(Type.Object({
-        answers: Type.Optional(Type.Array(Type.Union([Type.Null(), Type.Integer({ minimum: 0, maximum: 3 })]), { maxItems: 200 })),
+        answers: Type.Optional(Type.Array(AnswerChoice, { maxItems: 200 })),
+        fairPlay: Type.Optional(FairPlayInput),
       })),
     },
   }, async (req): Promise<V.StudentCustomTestSession> => {
@@ -262,12 +343,14 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
     const test = await loadForStudent(c, req.params.id);
     let attempt = await db.one<AttemptRow>(sql`select * from teacher_test_attempts where test_id = ${test.id} and user_id = ${c.user.id}`);
     if (!attempt) throw notFound('That attempt');
-    if (!attempt.finished_at && req.body?.answers && req.body.answers.length === test.questions.length) {
-      await db.run(sql`update teacher_test_attempts set answers = ${json(req.body.answers)} where id = ${attempt.id}`);
-      attempt = { ...attempt, answers: req.body.answers };
+    const mergedFp = mergeFairPlay(attempt.fair_play, req.body?.fairPlay);
+    if (!attempt.finished_at) {
+      const nextAns = req.body?.answers && req.body.answers.length === test.questions.length ? req.body.answers : attempt.answers;
+      await db.run(sql`update teacher_test_attempts set answers = ${json(nextAns)}, fair_play = ${mergedFp ? json(mergedFp) : null} where id = ${attempt.id}`);
+      attempt = { ...attempt, answers: nextAns, fair_play: mergedFp };
     }
     attempt = await finishAttempt(db, test, attempt);
-    return sessionView(test, attempt);
+    return sessionView(db, test, attempt);
   });
 
   app.get('/custom-tests/:id/result', {
@@ -279,6 +362,6 @@ export function resourceAndCustomTestRoutes(app: App, s: Services): void {
     let attempt = await db.one<AttemptRow>(sql`select * from teacher_test_attempts where test_id = ${test.id} and user_id = ${c.user.id}`);
     if (!attempt) throw notFound('That attempt');
     if (isLate(attempt)) attempt = await finishAttempt(db, test, attempt);
-    return sessionView(test, attempt);
+    return sessionView(db, test, attempt);
   });
 }

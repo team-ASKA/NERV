@@ -9,6 +9,7 @@ import { CHEMISTRY } from './written/chemistry.js';
 import { ENGLISH } from './written/english.js';
 import { GK } from './written/gk.js';
 import { APTITUDE } from './written/aptitude.js';
+import { PYQ } from './written/pyq.js';
 
 /** Level, question, the right answer, three wrong ones, and why. */
 export type Written = readonly [level: 1 | 2 | 3, text: string, right: string, a: string, b: string, c: string, why: string];
@@ -37,7 +38,10 @@ let made: CetStarter[] | null = null;
 export function cetStarters(): readonly CetStarter[] {
   if (made) return made;
   const out: CetStarter[] = [];
-  for (const [subject, topics] of [['physics', PHYSICS], ['maths', MATHS], ['chemistry', CHEMISTRY], ['english', ENGLISH], ['gk', GK], ['aptitude', APTITUDE]] as const) {
+  for (const [subject, topics] of [
+    ['physics', PHYSICS], ['maths', MATHS], ['chemistry', CHEMISTRY], ['english', ENGLISH], ['gk', GK], ['aptitude', APTITUDE],
+    ['physics', PYQ.physics], ['maths', PYQ.maths], ['chemistry', PYQ.chemistry], ['english', PYQ.english], ['gk', PYQ.gk], ['aptitude', PYQ.aptitude],
+  ] as const) {
     for (const [name, list] of Object.entries(topics)) {
       for (const [level, text, right, a, b, c, why] of list) {
         // The same words can stand over other options, so both decide the id.

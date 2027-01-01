@@ -1,10 +1,11 @@
 /** Student sitting or reviewing a teacher-conducted custom test. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, Check, Clock, Flag, LayoutGrid, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, Check, Clock, Flag, LayoutGrid, Maximize2, Minimize2, RotateCcw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import type { StudentCustomTestSession } from '../../../shared/views';
 import { api, words } from '../../api/client';
 import { useAction } from '../../api/useApi';
+import { MathText, QuestionMedia } from '../../components/MathText';
 import { Loading, PageTitle, Problem, Wrong, day } from '../../components/parts';
 import { Shell } from '../../components/Shell';
 import { ArtIcon, Pill, RadialRing } from '../../components/visual';
@@ -12,6 +13,7 @@ import { Button, Modal, useConfirm } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { clock } from './keeper';
+import { useFairPlay } from './useFairPlay';
 
 const LETTER = ['A', 'B', 'C', 'D'] as const;
 
@@ -52,6 +54,7 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [all, setAll] = useState(false);
   const [left, setLeft] = useState(() => Math.max(0, (Date.parse(session.attempt.endsAt) - Date.now() - ahead) / 1000));
+  const fairPlay = useFairPlay(true);
   const ask = useConfirm();
   const hand = useAction();
   const latest = useRef(answers);
@@ -62,7 +65,7 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
   const persist = useCallback(async (next: Array<number | null>) => {
     setSaveState('saving');
     try {
-      const r = await api.put<{ saved: true; over: boolean }>(`/custom-tests/${session.test.id}/answers`, { answers: next });
+      const r = await api.put<{ saved: true; over: boolean }>(`/custom-tests/${session.test.id}/answers`, { answers: next, fairPlay: fairPlay.ref.current });
       setSaveState('saved');
       if (r.over) {
         const res = await api.get<StudentCustomTestSession>(`/custom-tests/${session.test.id}/result`);
@@ -71,13 +74,13 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
     } catch {
       setSaveState('error');
     }
-  }, [session.test.id, onFinished]);
+  }, [session.test.id, onFinished, fairPlay.ref]);
 
   const finish = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    const res = await api.post<StudentCustomTestSession>(`/custom-tests/${session.test.id}/submit`, { answers: latest.current });
+    const res = await api.post<StudentCustomTestSession>(`/custom-tests/${session.test.id}/submit`, { answers: latest.current, fairPlay: fairPlay.ref.current });
     onFinished(res);
-  }, [session.test.id, onFinished]);
+  }, [session.test.id, onFinished, fairPlay.ref]);
 
   const { run } = hand;
   useEffect(() => {
@@ -205,6 +208,21 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
             <Clock size={14} aria-hidden />
             {clock(left)}
           </span>
+          {fairPlay.counts.tabSwitches > 0 && (
+            <span className="tnum hidden shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--edge-amber))] bg-[rgb(var(--tint-amber))] px-2.5 py-1 text-[11.5px] font-semibold text-[rgb(var(--hue-amber))] md:inline-flex">
+              <ShieldAlert size={12} aria-hidden />
+              {fairPlay.counts.tabSwitches} switch{fairPlay.counts.tabSwitches === 1 ? '' : 'es'}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={fairPlay.toggleFullscreen}
+            title={fairPlay.isFullscreen ? 'Exit fullscreen' : 'Fullscreen mode'}
+            aria-label={fairPlay.isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-primary text-calm hover:text-white sm:inline-flex"
+          >
+            {fairPlay.isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
           <Button size="sm" loading={hand.busy} onClick={() => void submit()}>Submit</Button>
         </div>
         <div className="h-[2.5px] w-full bg-border/60" aria-hidden="true">
@@ -243,7 +261,8 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
               </div>
             </div>
 
-            <p className="mt-5 max-w-[64ch] whitespace-pre-line break-words text-[18px] font-medium leading-[1.6] text-white sm:text-[19px]">{q.text}</p>
+            <p className="mt-5 max-w-[64ch] whitespace-pre-line break-words text-[18px] font-medium leading-[1.6] text-white sm:text-[19px]"><MathText text={q.text} /></p>
+            <QuestionMedia imageUrl={q.imageUrl} />
 
             <fieldset className="mt-6 grid gap-2.5">
               <legend className="sr-only">Options for question {n + 1}</legend>
@@ -271,7 +290,7 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
                     >
                       {LETTER[idx]}
                     </span>
-                    <span className="min-w-0 flex-1 break-words pt-0.5">{opt}</span>
+                    <span className="min-w-0 flex-1 break-words pt-0.5"><MathText text={opt} /></span>
                     {picked && (
                       <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-on">
                         <Check size={12} strokeWidth={3} />
@@ -323,34 +342,55 @@ function Running({ session, ahead, onFinished }: { session: StudentCustomTestSes
 }
 
 function Finished({ session }: { session: StudentCustomTestSession }) {
-  const { attempt, test, questions } = session;
+  const { attempt, test, questions, standing } = session;
   const pct = attempt.percent ?? 0;
+  const fp = attempt.fairPlay;
+  const fpFlags = (fp?.tabSwitches ?? 0) + (fp?.fullscreenExits ?? 0);
   return (
     <Shell width="read" title={`Result: ${test.title}`}>
       <PageTitle back={{ to: '/test', label: 'Written tests' }} note={`Submitted ${day(attempt.finishedAt)} · By ${test.author}`}>
         {test.title}
       </PageTitle>
 
-      <div className="mt-6 flex flex-wrap items-center gap-6 rounded-[18px] border border-border bg-surface p-6 shadow-[var(--lift)]">
-        <RadialRing value={pct} max={100} size={86} stroke={8} tone={pct >= 70 ? 'emerald' : pct >= 45 ? 'blue' : 'amber'} center={<span className="text-[20px]">{pct}%</span>} label="Test score" />
-        <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-border bg-primary/50 p-3">
-            <span className="block text-[11.5px] text-calm">Score</span>
-            <span className="tnum mt-1 block text-[20px] font-bold text-white">{attempt.score ?? 0}<span className="text-[13px] font-normal text-calm">/{questions.length}</span></span>
-          </div>
-          <div className="rounded-xl border border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))]/40 p-3">
-            <span className="block text-[11.5px] text-calm">Right</span>
-            <span className="tnum mt-1 block text-[20px] font-bold text-[rgb(var(--hue-emerald))]">{attempt.rightCount}</span>
-          </div>
-          <div className="rounded-xl border border-[rgb(var(--edge-rose))] bg-[rgb(var(--tint-rose))]/40 p-3">
-            <span className="block text-[11.5px] text-calm">Wrong</span>
-            <span className="tnum mt-1 block text-[20px] font-bold text-[rgb(var(--hue-rose))]">{attempt.wrongCount}</span>
-          </div>
-          <div className="rounded-xl border border-border bg-primary/50 p-3">
-            <span className="block text-[11.5px] text-calm">Blank</span>
-            <span className="tnum mt-1 block text-[20px] font-bold text-calm">{attempt.blankCount}</span>
+      <div className="mt-6 rounded-[18px] border border-border bg-surface p-6 shadow-[var(--lift)]">
+        <div className="flex flex-wrap items-center gap-6">
+          <RadialRing value={pct} max={100} size={86} stroke={8} tone={pct >= 70 ? 'emerald' : pct >= 45 ? 'blue' : 'amber'} center={<span className="text-[20px]">{pct}%</span>} label="Test score" />
+          <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-border bg-primary/50 p-3">
+              <span className="block text-[11.5px] text-calm">Score</span>
+              <span className="tnum mt-1 block text-[20px] font-bold text-white">{attempt.score ?? 0}<span className="text-[13px] font-normal text-calm">/{questions.length}</span></span>
+            </div>
+            <div className="rounded-xl border border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))]/40 p-3">
+              <span className="block text-[11.5px] text-calm">Right</span>
+              <span className="tnum mt-1 block text-[20px] font-bold text-[rgb(var(--hue-emerald))]">{attempt.rightCount}</span>
+            </div>
+            <div className="rounded-xl border border-[rgb(var(--edge-rose))] bg-[rgb(var(--tint-rose))]/40 p-3">
+              <span className="block text-[11.5px] text-calm">Wrong</span>
+              <span className="tnum mt-1 block text-[20px] font-bold text-[rgb(var(--hue-rose))]">{attempt.wrongCount}</span>
+            </div>
+            <div className="rounded-xl border border-border bg-primary/50 p-3">
+              <span className="block text-[11.5px] text-calm">Blank</span>
+              <span className="tnum mt-1 block text-[20px] font-bold text-calm">{attempt.blankCount}</span>
+            </div>
           </div>
         </div>
+
+        {(standing || fp) && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            {standing && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Pill tone="violet" icon={Award} className="tnum">Rank #{standing.rank} of {standing.total}</Pill>
+                <Pill tone="blue" className="tnum">{standing.percentile}th percentile</Pill>
+                <Pill tone="slate" className="tnum">Batch avg {standing.cohortAvg}% · Top {standing.topScore}%</Pill>
+              </div>
+            )}
+            {fp && (
+              <Pill tone={fpFlags >= 3 ? 'amber' : 'emerald'} icon={fpFlags >= 3 ? ShieldAlert : ShieldCheck}>
+                {fpFlags === 0 ? 'Clean CBT focus' : `${fp.tabSwitches} tab switch${fp.tabSwitches === 1 ? '' : 'es'}`}
+              </Pill>
+            )}
+          </div>
+        )}
       </div>
 
       <ol className="mt-6 space-y-3">
@@ -366,7 +406,8 @@ function Finished({ session }: { session: StudentCustomTestSession }) {
                   {right ? 'Correct' : blank ? 'Skipped' : 'Incorrect'}
                 </Pill>
               </div>
-              <p className="mt-2.5 whitespace-pre-line text-[15.5px] font-medium leading-[1.5] text-white">{q.text}</p>
+              <p className="mt-2.5 whitespace-pre-line text-[15.5px] font-medium leading-[1.5] text-white"><MathText text={q.text} /></p>
+              <QuestionMedia imageUrl={q.imageUrl} />
               <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
                 {q.options.map((opt, idx) => {
                   const isRight = idx === q.right;
@@ -382,12 +423,12 @@ function Finished({ session }: { session: StudentCustomTestSession }) {
                       )}
                     >
                       <span className="tnum font-semibold">{LETTER[idx]}.</span>
-                      <span className="min-w-0 flex-1">{opt}</span>
+                      <span className="min-w-0 flex-1"><MathText text={opt} /></span>
                     </li>
                   );
                 })}
               </ul>
-              {q.solution && <p className="mt-3 rounded-lg border border-border bg-primary/40 px-3.5 py-2.5 text-[13px] leading-[1.5] text-calm">{q.solution}</p>}
+              {q.solution && <p className="mt-3 rounded-lg border border-border bg-primary/40 px-3.5 py-2.5 text-[13px] leading-[1.5] text-calm"><MathText text={q.solution} /></p>}
             </li>
           );
         })}

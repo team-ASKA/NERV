@@ -22,7 +22,13 @@ const CustomQuestionInput = Type.Object({
   solution: Maybe(Text(1_200)),
   subject: Maybe(Text(40)),
   topic: Maybe(Text(120)),
+  imageUrl: Maybe(Type.Union([Text(600), Type.Null()])),
   sourceId: Maybe(Text(120)),
+});
+
+const SectionInput = Type.Object({
+  subject: Text(40, 1),
+  minutes: Type.Integer({ minimum: 1, maximum: 180 }),
 });
 
 const StatusSchema = Type.Union([Type.Literal('draft'), Type.Literal('live'), Type.Literal('closed')]);
@@ -38,6 +44,8 @@ interface TestRow {
   wrong: string | number;
   status: V.CustomTestStatus;
   due_on: string | null;
+  proctored?: boolean;
+  sections?: V.CustomTestSection[] | null;
   questions: V.CustomTestQuestion[];
   author_id: string | null;
   author_name: string;
@@ -58,6 +66,8 @@ const summaryView = (t: TestRow): V.TeacherTestSummary => ({
   wrong: Number(t.wrong),
   status: t.status,
   dueOn: t.due_on,
+  proctored: Boolean(t.proctored),
+  sections: t.sections ?? null,
   questionCount: Array.isArray(t.questions) ? t.questions.length : 0,
   author: t.author_name,
   createdAt: t.created_at,
@@ -67,7 +77,7 @@ const summaryView = (t: TestRow): V.TeacherTestSummary => ({
   avgPercent: t.avg_percent ?? null,
 });
 
-function sanitizeQuestions(raw: Array<{ id?: string; text: string; options: string[]; answer: number; solution?: string; subject?: string; topic?: string; sourceId?: string }>): V.CustomTestQuestion[] {
+function sanitizeQuestions(raw: Array<{ id?: string; text: string; options: string[]; answer: number; solution?: string; subject?: string; topic?: string; imageUrl?: string | null; sourceId?: string }>): V.CustomTestQuestion[] {
   if (!raw.length) throw invalid('Add at least one question to the test.', 'questions');
   return raw.map((q) => {
     const text = block(q.text, 1_200);
@@ -82,6 +92,7 @@ function sanitizeQuestions(raw: Array<{ id?: string; text: string; options: stri
       solution: block(q.solution ?? '', 1_200),
       ...(q.subject ? { subject: line(q.subject, 40) } : {}),
       ...(q.topic ? { topic: line(q.topic, 120) } : {}),
+      ...(q.imageUrl ? { imageUrl: line(q.imageUrl, 600) } : {}),
       ...(q.sourceId ? { sourceId: line(q.sourceId, 120) } : {}),
     };
   });
@@ -147,8 +158,8 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
     const q = req.query.search?.trim().toLowerCase() || '';
     const max = req.query.limit ?? 80;
     const [instRows, cetRows] = await Promise.all([
-      db.many<{ id: string; subject: string; topic: string; level: number; text: string; options: [string, string, string, string]; answer: 0 | 1 | 2 | 3; solution: string }>(sql`
-        select id, subject, topic, level, text, options, answer, solution
+      db.many<{ id: string; subject: string; topic: string; level: number; text: string; options: [string, string, string, string]; answer: 0 | 1 | 2 | 3; solution: string; image_url: string | null }>(sql`
+        select id, subject, topic, level, text, options, answer, solution, image_url
           from institute_question_bank
          where institute_id = ${scope.instituteId}
            ${subj ? sql`and subject = ${subj}` : sql``}
@@ -161,8 +172,8 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
          order by status = 'approved' desc, id limit 250`),
     ]);
     const pool: V.PoolQuestionItem[] = [
-      ...instRows.map((r) => ({ id: r.id, source: 'institute' as const, subject: r.subject, topic: r.topic || r.subject, level: r.level, text: r.text, options: r.options, answer: r.answer, solution: r.solution })),
-      ...cetRows.map((r) => ({ id: r.id, source: 'cet' as const, subject: r.subject, topic: cetTopic(r.topic_id)?.name ?? r.topic_id, level: r.level, text: r.text, options: r.options, answer: r.answer, solution: r.solution })),
+      ...instRows.map((r) => ({ id: r.id, source: 'institute' as const, subject: r.subject, topic: r.topic || r.subject, level: r.level, text: r.text, options: r.options, answer: r.answer, solution: r.solution, imageUrl: r.image_url ?? null })),
+      ...cetRows.map((r) => ({ id: r.id, source: 'cet' as const, subject: r.subject, topic: cetTopic(r.topic_id)?.name ?? r.topic_id, level: r.level, text: r.text, options: r.options, answer: r.answer, solution: r.solution, imageUrl: null })),
     ];
     const filtered = q ? pool.filter((x) => x.text.toLowerCase().includes(q) || x.topic.toLowerCase().includes(q) || x.subject.toLowerCase().includes(q)) : pool;
     return { questions: filtered.slice(0, max) };
@@ -180,6 +191,8 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
         wrong: Maybe(Type.Number({ minimum: 0, maximum: 1 })),
         status: Maybe(StatusSchema),
         dueOn: Maybe(Type.Union([DateText, Type.Null()])),
+        proctored: Maybe(Type.Boolean()),
+        sections: Maybe(Type.Union([Type.Array(SectionInput, { maxItems: 8 }), Type.Null()])),
         questions: Maybe(Type.Array(CustomQuestionInput, { maxItems: 200 })),
         /** Optional auto-draw from CET bank by subject counts, e.g. { physics: 5, maths: 5 }. */
         autoDraw: Maybe(Type.Record(Type.String(), Type.Integer({ minimum: 0, maximum: 60 }))),
@@ -231,10 +244,10 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
     const authorName = c.member?.name || c.user.name || 'Your institute';
     const row = await db.one<TestRow>(sql`
       insert into teacher_tests (
-        institute_id, batch_id, title, description, minutes, wrong, status, due_on, questions, author_id, author_name
+        institute_id, batch_id, title, description, minutes, wrong, status, due_on, proctored, sections, questions, author_id, author_name
       ) values (
         ${scope.instituteId}, ${b.batchId ?? null}, ${title}, ${block(b.description ?? '', 1_500)}, ${b.minutes},
-        ${b.wrong ?? 0.25}, ${b.status ?? 'draft'}, ${b.dueOn ?? null}, ${json(combined)}, ${c.user.id}, ${authorName}
+        ${b.wrong ?? 0.25}, ${b.status ?? 'draft'}, ${b.dueOn ?? null}, ${Boolean(b.proctored)}, ${b.sections ? json(b.sections) : null}, ${json(combined)}, ${c.user.id}, ${authorName}
       ) returning *`);
     await audit(db, req, { action: 'custom_test.created', instituteId: scope.instituteId, detail: { title, questions: combined.length, status: row!.status } });
     reply.status(201);
@@ -250,10 +263,10 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
     const attempts = await db.many<{
       id: string; user_id: string; member_id: string | null; name: string; answers: Array<number | null>;
       started_at: string; finished_at: string | null; score: string | null; percent: number | null;
-      right_count: number; wrong_count: number; blank_count: number;
+      right_count: number; wrong_count: number; blank_count: number; fair_play: V.CbtFairPlay | null;
     }>(sql`
       select a.id, a.user_id, m.id as member_id, coalesce(m.name, u.name) as name, a.answers,
-             a.started_at, a.finished_at, a.score, a.percent, a.right_count, a.wrong_count, a.blank_count
+             a.started_at, a.finished_at, a.score, a.percent, a.right_count, a.wrong_count, a.blank_count, a.fair_play
         from teacher_test_attempts a
         join users u on u.id = a.user_id
         left join members m on m.user_id = a.user_id and m.institute_id = a.institute_id and m.status <> 'left'
@@ -261,6 +274,7 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
        order by a.finished_at is null, a.percent desc nulls last, lower(coalesce(m.name, u.name))`);
 
     const finished = attempts.filter((a) => a.finished_at !== null);
+    const finishedPercents = finished.map((a) => a.percent ?? 0);
     const questionStats = row.questions.map((q, idx) => {
       let rightCount = 0;
       let wrongCount = 0;
@@ -285,19 +299,31 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
 
     return {
       test: { ...summaryView(row), questions: row.questions },
-      attempts: attempts.map((a) => ({
-        id: a.id,
-        userId: a.user_id,
-        memberId: a.member_id,
-        name: a.name,
-        startedAt: a.started_at,
-        finishedAt: a.finished_at,
-        score: a.score === null ? null : Number(a.score),
-        percent: a.percent,
-        rightCount: a.right_count,
-        wrongCount: a.wrong_count,
-        blankCount: a.blank_count,
-      })),
+      attempts: attempts.map((a) => {
+        const done = a.finished_at !== null && a.percent !== null;
+        const rank = done ? finishedPercents.filter((p) => p > a.percent!).length + 1 : null;
+        const percentile = done
+          ? finishedPercents.length === 1
+            ? 100
+            : Math.round((finishedPercents.filter((p) => p <= a.percent!).length / finishedPercents.length) * 100)
+          : null;
+        return {
+          id: a.id,
+          userId: a.user_id,
+          memberId: a.member_id,
+          name: a.name,
+          startedAt: a.started_at,
+          finishedAt: a.finished_at,
+          score: a.score === null ? null : Number(a.score),
+          percent: a.percent,
+          rightCount: a.right_count,
+          wrongCount: a.wrong_count,
+          blankCount: a.blank_count,
+          rank,
+          percentile,
+          fairPlay: a.fair_play ?? null,
+        };
+      }),
       questionStats,
     };
   });
@@ -315,6 +341,8 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
         wrong: Maybe(Type.Number({ minimum: 0, maximum: 1 })),
         status: Maybe(StatusSchema),
         dueOn: Maybe(Type.Union([DateText, Type.Null()])),
+        proctored: Maybe(Type.Boolean()),
+        sections: Maybe(Type.Union([Type.Array(SectionInput, { maxItems: 8 }), Type.Null()])),
         questions: Maybe(Type.Array(CustomQuestionInput, { minItems: 1, maxItems: 200 })),
       }),
     },
@@ -340,6 +368,8 @@ export function teachCustomTestRoutes(app: App, s: Services): void {
              wrong = ${b.wrong ?? Number(row.wrong)},
              status = ${b.status ?? row.status},
              due_on = ${b.dueOn === undefined ? row.due_on : b.dueOn},
+             proctored = ${b.proctored === undefined ? Boolean(row.proctored) : b.proctored},
+             sections = ${b.sections === undefined ? (row.sections ? json(row.sections) : null) : (b.sections ? json(b.sections) : null)},
              questions = ${json(questions)},
              updated_at = now()
        where id = ${row.id}

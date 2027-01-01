@@ -161,7 +161,7 @@ export function studentRoutes(app: App, s: Services): void {
     const scope = await scopeOf(db, req);
     const m = await studentIn(db, scope, req.params.id);
     const uid = m.status === 'left' ? null : m.user_id;
-    const [batch, stats, mastery, interviews, sessions, timeline, lessons, assignments, tests, mind, ideas, moodRows] = await Promise.all([
+    const [batch, stats, mastery, interviews, sessions, timeline, lessons, assignments, tests, mind, ideas, moodRows, pfRows, essayRows, driveRows] = await Promise.all([
       m.batch_id ? db.one<{ id: string; name: string; course: string | null; starts_on: string }>(sql`select id, name, course, starts_on from batches where id = ${m.batch_id}`) : null,
       uid ? db.one<{ sessions_done: number; practice_done: number; average_percent: number | null; last_percent: number | null; last_active_at: string | null; benchmarks: Array<{ at: string; percent: number }>; safety_flags: number; written_done: number; written_last: number | null; written_best: number | null; scored_done: number; recent: number[]; full_recent: number[]; weak_safety: number }>(sql`select * from learner_stats where user_id = ${uid}`) : null,
       uid ? loadMastery(db, uid) : new Map(),
@@ -192,6 +192,27 @@ export function studentRoutes(app: App, s: Services): void {
              where i.user_id = ${uid} and i.institute_id = ${m.institute_id}
                and t.role = 'candidate' and t.mood is not null and i.counted_at >= now() - interval '60 days'
              order by t.created_at desc limit 150`)
+        : [],
+      uid
+        ? db.many<{ id: string; kind: '16pf' | 'sjt'; overall: number; consistency: number | null; desirability_flag: boolean; created_at: string }>(sql`
+            select id, kind, overall, consistency, desirability_flag, created_at
+              from psychometric_attempts
+             where user_id = ${uid}
+             order by created_at desc limit 10`)
+        : [],
+      uid
+        ? db.many<{ id: string; prompt_title: string; company: string | null; word_count: number; score: number; pasted: boolean; created_at: string }>(sql`
+            select id, prompt_title, company, word_count, score, pasted, created_at
+              from essay_attempts
+             where user_id = ${uid}
+             order by created_at desc limit 10`)
+        : [],
+      uid
+        ? db.many<{ drive_key: string; status: 'interested' | 'applied' | 'test_done' | 'interview_scheduled' | 'selected' | 'not_selected'; updated_at: string }>(sql`
+            select drive_key, status, updated_at
+              from student_drive_tracks
+             where user_id = ${uid}
+             order by updated_at desc limit 20`)
         : [],
     ]);
     const course = m.course ?? batch?.course ?? null;
@@ -234,6 +255,11 @@ export function studentRoutes(app: App, s: Services): void {
       mind: mind && { ...mindView(mind)!, brief: mind.brief },
       ideas: ideas.filter((i) => !i.dismissed).map(ideaView),
       tests: tests.map(pastView),
+      prep: {
+        psychometric: pfRows.map((p) => ({ id: p.id, kind: p.kind, overall: p.overall, consistency: p.consistency, desirabilityFlag: p.desirability_flag, createdAt: p.created_at })),
+        essays: essayRows.map((e) => ({ id: e.id, promptTitle: e.prompt_title, company: e.company, wordCount: e.word_count, score: e.score, pasted: e.pasted, createdAt: e.created_at })),
+        drives: driveRows.map((d) => ({ driveKey: d.drive_key, status: d.status, updatedAt: d.updated_at })),
+      },
       interviews: interviews.map((i) => ({
         id: i.id, kind: i.kind, company: i.company, date: i.counted_at, percent: i.percent, answered: i.answered, unsafe: i.unsafe, benchmark: i.benchmark === true, comments: i.comments,
         report: reportStatus(i), fairPlay: i.fair_play,

@@ -1,10 +1,11 @@
 /** Teacher view of a conducted custom test: live status toggle, student results, and per-question accuracy. */
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Clock, Play, Square, Users } from 'lucide-react';
+import { Clock, Play, ShieldAlert, ShieldCheck, Square, Users } from 'lucide-react';
 import type { CustomTestStatus, TeacherTestDetail } from '../../../shared/views';
 import { api, words } from '../../api/client';
 import { useApi } from '../../api/useApi';
+import { MathText } from '../../components/MathText';
 import { Shell } from '../../components/Shell';
 import { Meter, PageTitle, Quiet, Section, Stale, day, pending, tableHead } from '../../components/parts';
 import { Pill, RadialRing } from '../../components/visual';
@@ -86,29 +87,50 @@ export default function CustomTestDetail() {
                 <table className="w-full min-w-[420px] text-[14px]">
                   <thead>
                     <tr className={tableHead}>
+                      <th className="py-2 pr-3 text-left font-normal">Rank</th>
                       <th className="py-2 pr-4 text-left font-normal">Student</th>
                       <th className="py-2 pr-4 text-left font-normal">Status</th>
                       <th className="py-2 pr-4 text-right font-normal">Score</th>
-                      <th className="py-2 pr-4 text-right font-normal">Right / Wrong / Blank</th>
+                      <th className="py-2 pr-4 text-right font-normal">R / W / B</th>
+                      <th className="py-2 pr-4 text-left font-normal">Fair play</th>
                       <th className="py-2 text-right font-normal">Percent</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {d!.attempts.map((a) => (
-                      <tr key={a.id} className="border-b border-white/[0.07]">
-                        <th scope="row" className="py-3 pr-4 text-left font-medium text-white">
-                          {a.memberId ? <Link to={on(`/teach/students/${a.memberId}`)} className="hover:underline">{a.name}</Link> : a.name}
-                        </th>
-                        <td className="py-3 pr-4">
-                          {a.finishedAt ? <Pill tone="emerald">Submitted {day(a.finishedAt)}</Pill> : <Pill tone="amber">In progress</Pill>}
-                        </td>
-                        <td className="tnum py-3 pr-4 text-right text-white">{a.score === null ? '—' : `${a.score}/${t!.questionCount}`}</td>
-                        <td className="tnum py-3 pr-4 text-right text-calm">
-                          {a.finishedAt ? `${a.rightCount} / ${a.wrongCount} / ${a.blankCount}` : '—'}
-                        </td>
-                        <td className="tnum py-3 text-right font-semibold text-white">{a.percent === null ? '—' : `${a.percent}%`}</td>
-                      </tr>
-                    ))}
+                    {d!.attempts.map((a) => {
+                      const fp = a.fairPlay;
+                      const flags = (fp?.tabSwitches ?? 0) + (fp?.fullscreenExits ?? 0);
+                      return (
+                        <tr key={a.id} className="border-b border-white/[0.07]">
+                          <td className="tnum py-3 pr-3 font-semibold text-calm">
+                            {a.rank ? `#${a.rank}` : '—'}
+                          </td>
+                          <th scope="row" className="py-3 pr-4 text-left font-medium text-white">
+                            {a.memberId ? <Link to={on(`/teach/students/${a.memberId}`)} className="hover:underline">{a.name}</Link> : a.name}
+                          </th>
+                          <td className="py-3 pr-4">
+                            {a.finishedAt ? <Pill tone="emerald">Submitted {day(a.finishedAt)}</Pill> : <Pill tone="amber">In progress</Pill>}
+                          </td>
+                          <td className="tnum py-3 pr-4 text-right text-white">{a.score === null ? '—' : `${a.score}/${t!.questionCount}`}</td>
+                          <td className="tnum py-3 pr-4 text-right text-calm">
+                            {a.finishedAt ? `${a.rightCount} / ${a.wrongCount} / ${a.blankCount}` : '—'}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {fp ? (
+                              <Pill tone={flags >= 3 ? 'amber' : 'emerald'} icon={flags >= 3 ? ShieldAlert : ShieldCheck}>
+                                {flags === 0 ? 'Clean' : `${fp.tabSwitches} switch${fp.tabSwitches === 1 ? '' : 'es'}`}
+                              </Pill>
+                            ) : (
+                              <span className="text-[12px] text-calm-faint">—</span>
+                            )}
+                          </td>
+                          <td className="tnum py-3 text-right font-semibold text-white">
+                            {a.percent === null ? '—' : `${a.percent}%`}
+                            {a.percentile != null && <span className="ml-1 text-[11.5px] font-normal text-calm">({a.percentile}%ile)</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -127,7 +149,7 @@ export default function CustomTestDetail() {
                       {q.rightCount} right · {q.wrongCount} wrong · {q.blankCount} blank
                     </span>
                   </div>
-                  <p className="mt-1.5 whitespace-pre-line text-[14.5px] font-medium text-white">{q.text}</p>
+                  <p className="mt-1.5 whitespace-pre-line text-[14.5px] font-medium text-white"><MathText text={q.text} /></p>
                   {q.accuracy !== null && <Meter percent={q.accuracy} label={`Q${idx + 1} accuracy`} className="mt-2.5" />}
                 </li>
               ))}

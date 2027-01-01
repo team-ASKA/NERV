@@ -14,13 +14,22 @@ const form = { town: 'Patna, Bihar', hobby: 'cricket', subject: 'physics', weak:
 const base: PlanInput = { kind: 'panel', courseId: 'dns', week: 6, bank, mastery: new Map(), lastAsked: new Map(), seed: 1 };
 
 describe('companies', () => {
-  it('have ten questions each, real topics, and a source for every statement', () => {
-    expect(new Set(COMPANIES.map((c) => c.id)).size).toBe(COMPANIES.length);
+  it('includes all 23 shipping companies with ten questions each, real topics, and a source for every statement', () => {
+    const expectedIds = [
+      'anglo-eastern', 'synergy', 'msc', 'great-eastern', 'bsm', 'fleet', 'esm', 'torm', 'pil',
+      'goodwood', 'imec', 'maersk', 'mol', 'sci', 'scorpio', 'seven-islands', 'vgroup', 'wallem',
+      'xt-group', 'asp', 'berge-bulk', 'eastaway', 'eps',
+    ];
+    expect(COMPANIES.map((c) => c.id)).toEqual(expectedIds);
+    expect(new Set(COMPANIES.map((c) => c.id)).size).toBe(23);
     for (const c of COMPANIES) {
       expect(AREAS.reduce((n, a) => n + c.mix[a], 0), c.id).toBe(SESSION_KINDS.panel.rounds.panel!.main);
       for (const t of c.topics) expect(topicById(t), `${c.id} ${t}`).toBeTruthy();
       expect(c.site).toMatch(/^[a-z.-]+\.[a-z]+$/);
       expect(c.facts.length, c.id).toBeGreaterThan(1);
+      expect(c.stages.length, c.id).toBeGreaterThan(0);
+      expect(c.interview.length, c.id).toBeGreaterThan(0);
+      expect(c.manner.trim().length, c.id).toBeGreaterThan(10);
       for (const f of [...c.facts, ...c.stages, ...c.interview]) expect(['official', 'reported', 'ours']).toContain(f.basis);
       // Nothing that reads like a promise, and no dashes in what a student sees.
       expect([...c.facts, ...c.stages, ...c.interview].map((f) => f.text).join(' ')).not.toMatch(/guarantee|[\u2013\u2014]/i);

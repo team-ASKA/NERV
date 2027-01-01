@@ -6,9 +6,12 @@
 
 import type { Across, Step } from './across.js';
 import type { CetResult } from './cet/engine.js';
+import type { DriveStatus, DriveTrackStatus } from './drives.js';
+import type { EssayBreakdown, EssayCategory, EssayFeedback } from './essays.js';
 import type { MoodKind, Sign } from './mood.js';
+import type { PfResult, SjtResult } from './psychometric.js';
 import type { Ready } from './ready.js';
-import type { Paper, Subject } from './cet/papers.js';
+import type { Paper, PaperSection, Subject } from './cet/papers.js';
 import type { Round } from './rounds.js';
 import type { Form } from './form.js';
 import type { CourseKind, PanelStyle, SessionKind, Standing } from './learning.js';
@@ -447,6 +450,20 @@ export interface CetTopicState {
   week: number | null;
 }
 
+export interface CbtFairPlay {
+  tabSwitches: number;
+  focusLosses: number;
+  fullscreenExits: number;
+}
+
+export interface CohortStanding {
+  rank: number;
+  total: number;
+  percentile: number;
+  cohortAvg: number;
+  topScore: number;
+}
+
 export interface CetPast {
   id: string;
   what: string;
@@ -457,6 +474,7 @@ export interface CetPast {
   marks: number | null;
   size: number;
   answered: number;
+  fairPlay?: CbtFairPlay | null;
 }
 
 export interface CetHome {
@@ -464,7 +482,7 @@ export interface CetHome {
   needed: boolean;
   week: number | null;
   weeks: Array<{ week: number; title: string; topics: string[]; test: { what: string; name: string } }>;
-  papers: Array<Pick<Paper, 'id' | 'name' | 'minutes' | 'wrong' | 'basis' | 'note' | 'counts'> & { company: string | null; questions: number; ready: boolean; best: number | null; tries: number }>;
+  papers: Array<Pick<Paper, 'id' | 'name' | 'minutes' | 'wrong' | 'basis' | 'note' | 'counts' | 'sections'> & { company: string | null; questions: number; ready: boolean; best: number | null; tries: number }>;
   subjects: Array<{ id: Subject; name: string; ready: boolean; best: number | null }>;
   topics: CetTopicState[];
   mistakes: number;
@@ -504,6 +522,9 @@ export interface CetAttempt {
   finishedAt: Moment | null;
   rev: number;
   wrong: number;
+  sections?: readonly PaperSection[];
+  fairPlay?: CbtFairPlay | null;
+  standing?: CohortStanding | null;
   result: CetResult | null;
   questions: CetQuestion[];
 }
@@ -774,6 +795,11 @@ export interface StudentDetail {
   ideas: Idea[];
   /** Written tests and papers taken here, newest first. */
   tests: CetPast[];
+  prep?: {
+    psychometric: Array<{ id: string; kind: '16pf' | 'sjt'; overall: number; consistency: number | null; desirabilityFlag: boolean; createdAt: Moment }>;
+    essays: Array<{ id: string; promptTitle: string; company: string | null; wordCount: number; score: number; pasted: boolean; createdAt: Moment }>;
+    drives: Array<{ driveKey: string; status: DriveTrackStatus; updatedAt: Moment }>;
+  };
   interviews: Array<{
     id: string; kind: SessionKind | null; company: string | null; date: Moment; percent: number | null; answered: number; unsafe: number; benchmark: boolean; comments: number; report: ReportStatus;
     fairPlay: FairPlayView['state'] | null;
@@ -1018,7 +1044,7 @@ export interface UsageView {
 // Teacher Curriculum, Resources (Ebooks, PDFs, Question Banks) & Custom Tests
 // ---------------------------------------------------------------------------
 
-export type ResourceKind = 'ebook' | 'pdf' | 'question_bank' | 'notes' | 'link';
+export type ResourceKind = 'ebook' | 'pdf' | 'question_bank' | 'notes' | 'dpp' | 'link';
 export type BankSubject = 'physics' | 'maths' | 'chemistry' | 'english' | 'gk' | 'aptitude' | 'maritime' | 'general';
 
 export interface CurriculumTopicRef {
@@ -1041,6 +1067,9 @@ export interface CurriculumWeekItem {
 export interface ResourceItem {
   id: string;
   kind: ResourceKind;
+  subject: BankSubject;
+  chapter: string;
+  downloadLocked: boolean;
   title: string;
   description: string;
   week: number | null;
@@ -1053,6 +1082,8 @@ export interface ResourceItem {
   fileSize: number | null;
   author: string;
   createdAt: Moment;
+  completed?: boolean;
+  completedCount?: number;
 }
 
 export interface BankQuestionItem {
@@ -1064,6 +1095,7 @@ export interface BankQuestionItem {
   options: [string, string, string, string];
   answer: 0 | 1 | 2 | 3;
   solution: string;
+  imageUrl?: string | null;
   author: string;
   createdAt: Moment;
 }
@@ -1083,7 +1115,13 @@ export interface CustomTestQuestion {
   solution: string;
   subject?: string;
   topic?: string;
+  imageUrl?: string | null;
   sourceId?: string;
+}
+
+export interface CustomTestSection {
+  subject: string;
+  minutes: number;
 }
 
 export type CustomTestStatus = 'draft' | 'live' | 'closed';
@@ -1098,6 +1136,8 @@ export interface TeacherTestSummary {
   wrong: number;
   status: CustomTestStatus;
   dueOn: Day | null;
+  proctored?: boolean;
+  sections?: CustomTestSection[] | null;
   questionCount: number;
   author: string;
   createdAt: Moment;
@@ -1121,6 +1161,9 @@ export interface TeacherTestDetail {
     rightCount: number;
     wrongCount: number;
     blankCount: number;
+    rank?: number | null;
+    percentile?: number | null;
+    fairPlay?: CbtFairPlay | null;
   }>;
   questionStats: Array<{
     id: string;
@@ -1143,6 +1186,7 @@ export interface PoolQuestionItem {
   options: [string, string, string, string];
   answer: 0 | 1 | 2 | 3;
   solution: string;
+  imageUrl?: string | null;
 }
 
 export interface StudentCustomTest {
@@ -1153,6 +1197,8 @@ export interface StudentCustomTest {
   wrong: number;
   status: CustomTestStatus;
   dueOn: Day | null;
+  proctored?: boolean;
+  sections?: CustomTestSection[] | null;
   questionCount: number;
   author: string;
   createdAt: Moment;
@@ -1177,6 +1223,8 @@ export interface StudentCustomTestSession {
     minutes: number;
     wrong: number;
     status: CustomTestStatus;
+    proctored?: boolean;
+    sections?: CustomTestSection[] | null;
     author: string;
   };
   attempt: {
@@ -1189,7 +1237,9 @@ export interface StudentCustomTestSession {
     rightCount: number;
     wrongCount: number;
     blankCount: number;
+    fairPlay?: CbtFairPlay | null;
   };
+  standing?: CohortStanding | null;
   now: Moment;
   questions: Array<{
     n: number;
@@ -1198,8 +1248,150 @@ export interface StudentCustomTestSession {
     options: [string, string, string, string];
     subject?: string;
     topic?: string;
+    imageUrl?: string | null;
     given: number | null;
     right?: 0 | 1 | 2 | 3;
     solution?: string;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// Psychometric (16PF & Maritime SJT) and 300-Word Essay Prep
+// ---------------------------------------------------------------------------
+
+export interface PsychometricAttemptView {
+  id: string;
+  kind: '16pf' | 'sjt';
+  overall: number;
+  consistency: number | null;
+  desirabilityFlag: boolean;
+  summary: string;
+  scores: PfResult | SjtResult;
+  createdAt: Moment;
+}
+
+export interface PsychometricHome {
+  attempts: PsychometricAttemptView[];
+}
+
+export interface EssayAttemptView {
+  id: string;
+  company: string | null;
+  promptId: string;
+  promptTitle: string;
+  body: string;
+  wordCount: number;
+  durationSec: number;
+  pasted: boolean;
+  score: number;
+  breakdown: EssayBreakdown;
+  feedback: EssayFeedback;
+  modelUsed: string;
+  createdAt: Moment;
+}
+
+export interface EssayHome {
+  prompts: Array<{
+    id: string;
+    title: string;
+    prompt: string;
+    category: EssayCategory;
+    companies: string[];
+    targetMin: number;
+    targetMax: number;
+    minutes: number;
+    hint: string;
+  }>;
+  attempts: EssayAttemptView[];
+}
+
+export interface TeachPrepOverview {
+  psychometric: Array<{
+    id: string;
+    memberId: string | null;
+    studentName: string;
+    kind: '16pf' | 'sjt';
+    overall: number;
+    consistency: number | null;
+    desirabilityFlag: boolean;
+    summary: string;
+    createdAt: Moment;
+  }>;
+  essays: Array<{
+    id: string;
+    memberId: string | null;
+    studentName: string;
+    promptTitle: string;
+    company: string | null;
+    wordCount: number;
+    score: number;
+    pasted: boolean;
+    createdAt: Moment;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// Centralized Maritime Sponsorship Drive Calendar & Student Application Tracker
+// ---------------------------------------------------------------------------
+
+export interface DriveItem {
+  key: string;
+  source: 'curated' | 'institute';
+  id: string | null;
+  companyId: string;
+  companyName: string;
+  title: string;
+  programme: string;
+  intake: string;
+  cycle: string;
+  status: DriveStatus;
+  opensOn: Day | null;
+  closesOn: Day | null;
+  examOn: Day | null;
+  eligibility: string;
+  stages: string[];
+  applyUrl: string | null;
+  roomId: string | null;
+  paperId: string | null;
+  hasPsychometric: boolean;
+  hasEssay: boolean;
+  note: string;
+  author: string | null;
+  track: { status: DriveTrackStatus; notes: string; updatedAt: Moment } | null;
+}
+
+export interface DrivesView {
+  drives: DriveItem[];
+}
+
+export interface TeachDrivesView {
+  custom: Array<{
+    id: string;
+    companyId: string;
+    title: string;
+    intake: string;
+    programme: string;
+    status: DriveStatus;
+    opensOn: Day | null;
+    closesOn: Day | null;
+    examOn: Day | null;
+    eligibility: string;
+    applyUrl: string | null;
+    notes: string;
+    author: string;
+    updatedAt: Moment;
+  }>;
+  drives: DriveItem[];
+  funnel: Array<{
+    driveKey: string;
+    title: string;
+    companyName: string;
+    interested: number;
+    applied: number;
+    testDone: number;
+    interviewScheduled: number;
+    selected: number;
+    notSelected: number;
+    students: Array<{ memberId: string | null; name: string; status: DriveTrackStatus; notes: string; updatedAt: Moment }>;
   }>;
 }

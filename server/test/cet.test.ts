@@ -256,7 +256,7 @@ describe('the bank', () => {
   it('says in the readiness check which papers cannot be taken yet', async () => {
     const live = { ...w.s, cfg: { ...w.s.cfg, production: true } };
     const look = async () => (await checkAll(live)).find((f) => f.name === 'Written test');
-    expect(await look()).toMatchObject({ state: 'look', detail: expect.stringMatching(/^0 of 1,?\d+ questions are approved\. These cannot be taken yet: IMU-CET, full paper;/) });
+    expect(await look()).toMatchObject({ state: 'look', detail: expect.stringMatching(/^0 of \d[\d,]+ questions are approved\. These cannot be taken yet: IMU-CET, full paper;/) });
     await w.db.tx(async (t) => {
       await t.run(sql`update cet_questions set status = 'approved'`);
     });

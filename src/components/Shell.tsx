@@ -1,7 +1,7 @@
 /** The frame of every signed-in page. Menus show what a person may use; the server decides. */
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { BookOpen, BrainCircuit, Building2, ChevronDown, ClipboardList, FilePenLine, FileText, HeartPulse, HelpCircle, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, Mic, Moon, MoreHorizontal, ScrollText, Settings, SlidersHorizontal, Sun, UserCog, Users, type LucideIcon } from 'lucide-react';
+import { BookOpen, BrainCircuit, Building2, Calendar, ChevronDown, ClipboardList, FilePenLine, FileText, HeartPulse, HelpCircle, Home, IndianRupee, LayoutDashboard, LineChart, ListChecks, LogOut, MessageCircleQuestion, Mic, Moon, MoreHorizontal, ScrollText, Settings, SlidersHorizontal, Sun, UserCog, Users, type LucideIcon } from 'lucide-react';
 import type { Me } from '../../shared/views';
 import { cn } from '../lib/cn';
 import { useInstitute } from '../lib/institute';
@@ -30,7 +30,7 @@ const STUDENT: Item[] = [
 /** At the bottom of a phone. Everything else is one tap further, under More. */
 const PHONE: Item[] = [...STUDENT.filter((i) => !['/course', '/reports', '/progress'].includes(i.to)), { to: '/more', label: 'More', icon: MoreHorizontal }];
 /** What stands under More, where that is lit. */
-const UNDER_MORE = /^\/(more|course|lessons|reports|progress|asked|form|help|settings)(\/|$)/;
+const UNDER_MORE = /^\/(more|course|lessons|reports|progress|asked|form|drives|help|settings)(\/|$)/;
 const TEACHER_PRIMARY: Item[] = [
   { to: '/teach', label: 'Overview', icon: LayoutDashboard, exact: true },
   { to: '/teach/students', label: 'Students', icon: Users },
@@ -41,6 +41,7 @@ const TEACHER_PRIMARY: Item[] = [
 ];
 const TEACHER_MANAGE: Item[] = [
   { to: '/teach/curriculum', label: 'Curriculum', icon: BookOpen },
+  { to: '/teach/drives', label: 'Sponsorship drives', icon: Calendar },
   { to: '/teach/staff', label: 'Staff', icon: UserCog },
   { to: '/teach/institute', label: 'Institute', icon: Building2 },
 ];
@@ -88,7 +89,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
   const teaching = items[0]?.to === '/teach';
   const primaryItems = teaching ? items.filter((i) => TEACHER_PRIMARY.some((p) => p.to === i.to)) : items;
   const manageItems = teaching ? items.filter((i) => TEACHER_MANAGE.some((m) => m.to === i.to)) : [];
-  const active = (i: Item) => pathname === i.to || (!i.exact && pathname.startsWith(`${i.to}/`)) || (i.to === '/reports' && pathname.startsWith('/reports')) || (i.to === '/course' && pathname.startsWith('/lessons')) || (i.to === '/reports' && pathname === '/asked') || (i.to === '/training' && pathname === '/practice') || (i.to === '/interviews' && /^\/(rooms|form)/.test(pathname)) || (i.to === '/admin/questions' && pathname === '/admin/reported');
+  const active = (i: Item) => pathname === i.to || (!i.exact && pathname.startsWith(`${i.to}/`)) || (i.to === '/reports' && pathname.startsWith('/reports')) || (i.to === '/course' && pathname.startsWith('/lessons')) || (i.to === '/reports' && pathname === '/asked') || (i.to === '/training' && pathname === '/practice') || (i.to === '/interviews' && /^\/(rooms|form|drives)/.test(pathname)) || (i.to === '/admin/questions' && pathname === '/admin/reported');
   const activeManage = manageItems.find((i) => active(i)) ?? null;
   const link = (i: Item) => (teaching ? on(i.to) : i.to);
   const initials = (me?.name || me?.email || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();

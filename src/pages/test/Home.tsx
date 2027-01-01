@@ -1,6 +1,6 @@
 /** The written test: pastel hero card, visual topic cards, papers, subject grid, and past results. */
 import { Link } from 'react-router';
-import { ArrowRight, Check, ChevronDown, Clock, FilePenLine, Sparkles } from 'lucide-react';
+import { ArrowRight, Brain, Check, ChevronDown, Clock, FilePenLine, PenLine, Sparkles } from 'lucide-react';
 import { SUBJECT_TEST, type Subject } from '../../../shared/cet/papers';
 import type { CetHome, CetTopicState, StudentCustomTest } from '../../../shared/views';
 import { useApi } from '../../api/useApi';
@@ -112,6 +112,35 @@ function Content({ d, customTests }: { d: CetHome; customTests: StudentCustomTes
         </div>
       )}
       <Wrong className="mt-3">{problem}</Wrong>
+
+      <Section title="Psychometric & sponsorship essay" note="Required by Anglo-Eastern, SIMS/ESM, GEIMS, Fleet, MSC and most sponsorship sponsors.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link to="/test/psychometric" className="group flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+            <IconTile icon={Brain} tone="violet" size="lg" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Pill tone="violet">16PF & SJT</Pill>
+                <span className="tnum text-[12px] text-calm">48 Qs · 12 scenarios</span>
+              </div>
+              <h3 className="mt-1.5 text-[15px] font-semibold text-white">Maritime Psychometric Prep</h3>
+              <p className="mt-0.5 text-[12.5px] text-calm">STEN profile, consistency &amp; faking-good checks, plus shipboard SJT.</p>
+            </div>
+            <ArrowRight size={16} className="shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+          </Link>
+          <Link to="/test/essay" className="group flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+            <IconTile icon={PenLine} tone="emerald" size="lg" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Pill tone="emerald">AI-graded</Pill>
+                <span className="tnum text-[12px] text-calm">300 words · 20 min</span>
+              </div>
+              <h3 className="mt-1.5 text-[15px] font-semibold text-white">300-Word Sponsorship Essay</h3>
+              <p className="mt-0.5 text-[12.5px] text-calm">Timed Anglo-Eastern &amp; SIMS essay prompts with instant rubric feedback.</p>
+            </div>
+            <ArrowRight size={16} className="shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+          </Link>
+        </div>
+      </Section>
 
       {customTests.length > 0 && (
         <Section title="Tests from your teacher">
@@ -256,8 +285,9 @@ function Papers({ title, note, list, begin, busy }: { title: string; note?: stri
             <div key={p.id} className="flex flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
               <div className="flex items-start justify-between gap-2">
                 <IconTile icon={FilePenLine} tone={tone} size="sm" />
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
                   {p.best !== null && <Pill tone="emerald">Best {p.best}%</Pill>}
+                  {p.sections && p.sections.length > 0 && <Pill tone="cyan">Sectional</Pill>}
                   <Pill tone="slate" icon={Clock} className="tnum">{p.minutes}m</Pill>
                 </div>
               </div>

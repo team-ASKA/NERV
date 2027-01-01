@@ -149,6 +149,26 @@ describe('every route', () => {
     })).body.test.id as string;
     await one.person.post(`/custom-tests/${customTestId}/start`, {});
 
+    // Psychometric attempt, 300-word essay attempt, and a custom sponsorship drive notice.
+    const pfId = (await one.person.post('/prep/psychometric', {
+      kind: 'sjt',
+      answers: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`sjt${String(i + 1).padStart(2, '0')}`, 'a'])),
+    })).body.attempt.id as string;
+    const essayId = (await one.person.post('/prep/essays', {
+      promptId: 'ae-why-sea',
+      body: 'I want to join the Merchant Navy because I value disciplined teamwork, structured watchkeeping, and global trade logistics. Growing up near a coastal port taught me to respect the sea, follow safety procedures calmly under pressure, and keep learning every day. At sea, every officer relies on checklists, clear bridge communication, and mutual trust so the crew and vessel stay safe across long voyages. I am prepared for time away from home, physical routine, and continuous technical growth as a deck cadet.',
+      durationSec: 240,
+      pasted: false,
+    })).body.attempt.id as string;
+    const driveId = (await a.owner.post('/teach/drives', {
+      companyId: 'anglo-eastern',
+      title: 'Anglo-Eastern DNS Aug Batch',
+      intake: 'Aug 2027',
+      programme: 'DNS',
+      status: 'open',
+      eligibility: '60% PCM, IMU-CET mandatory',
+    })).body.id as string;
+
     type Try = [method: string, path: string, body?: unknown];
     /** Every staff and owner route that carries an id, with a request its own institute could really make. */
     const staff: Record<string, Try[]> = {
@@ -179,11 +199,14 @@ describe('every route', () => {
       'PATCH /teach/staff/:id': [['PATCH', `/teach/staff/${other.id}`, { name: 'Changed', batchIds: null }]],
       'POST /teach/staff/:id/:action': (['pause', 'resume', 'sign-out', 'reset-password', 'leave', 'restore'] as const).map((x) => ['POST', `/teach/staff/${other.id}/${x}`, {}]),
       'GET /teach/resources/:id/file': [['GET', `/teach/resources/${resourceId}/file`]],
+      'PATCH /teach/resources/:id': [['PATCH', `/teach/resources/${resourceId}`, { downloadLocked: true }]],
       'DELETE /teach/resources/:id': [['DELETE', `/teach/resources/${resourceId}`]],
       'DELETE /teach/question-bank/:id': [['DELETE', `/teach/question-bank/${bankQId}`]],
       'GET /teach/custom-tests/:id': [['GET', `/teach/custom-tests/${customTestId}`]],
       'PATCH /teach/custom-tests/:id': [['PATCH', `/teach/custom-tests/${customTestId}`, { title: 'Batch Quiz Updated' }]],
       'DELETE /teach/custom-tests/:id': [['DELETE', `/teach/custom-tests/${customTestId}`]],
+      'PATCH /teach/drives/:id': [['PATCH', `/teach/drives/${driveId}`, { status: 'closing_soon' }]],
+      'DELETE /teach/drives/:id': [['DELETE', `/teach/drives/${driveId}`]],
     };
     /** The same for what belongs to one student. */
     const own: Record<string, Try[]> = {
@@ -204,6 +227,9 @@ describe('every route', () => {
       'POST /interviews/:id/finish': [['POST', `/interviews/${live}/finish`, {}]],
       'POST /interviews': [['POST', '/interviews', { assignmentId: work, replace: true }]],
       'GET /resources/:id/file': [['GET', `/resources/${resourceId}/file`]],
+      'POST /resources/:id/progress': [['POST', `/resources/${resourceId}/progress`, { completed: true }]],
+      'GET /prep/psychometric/:id': [['GET', `/prep/psychometric/${pfId}`]],
+      'GET /prep/essays/:id': [['GET', `/prep/essays/${essayId}`]],
       'POST /custom-tests/:id/start': [['POST', `/custom-tests/${customTestId}/start`, {}]],
       'PUT /custom-tests/:id/answers': [['PUT', `/custom-tests/${customTestId}/answers`, { answers: [0] }]],
       'GET /custom-tests/:id/result': [['GET', `/custom-tests/${customTestId}/result`]],
@@ -243,10 +269,15 @@ describe('every route', () => {
         await rows(sql`select * from cet_attempts where user_id in ${users} order by id`),
         await rows(sql`select turn_id, ms from answer_sounds where interview_id = ${interviewId}`),
         await rows(sql`select * from institute_curriculum where institute_id = ${a.id} order by week`),
-        await rows(sql`select id, title, kind, batch_id from institute_resources where institute_id = ${a.id} order by id`),
+        await rows(sql`select id, title, kind, batch_id, download_locked from institute_resources where institute_id = ${a.id} order by id`),
+        await rows(sql`select user_id, resource_id from resource_progress where user_id in ${users} order by user_id, resource_id`),
         await rows(sql`select id, text from institute_question_bank where institute_id = ${a.id} order by id`),
         await rows(sql`select id, title, status from teacher_tests where institute_id = ${a.id} order by id`),
         await rows(sql`select id, answers, finished_at from teacher_test_attempts where institute_id = ${a.id} order by id`),
+        await rows(sql`select id, kind, overall from psychometric_attempts where user_id in ${users} order by id`),
+        await rows(sql`select id, prompt_id, score from essay_attempts where user_id in ${users} order by id`),
+        await rows(sql`select id, title, status from sponsorship_drives where institute_id = ${a.id} order by id`),
+        await rows(sql`select user_id, drive_key, status from student_drive_tracks where user_id in ${users} order by user_id, drive_key`),
         await rows(sql`select id from audit_log where institute_id = ${a.id} order by id`),
       ];
     };

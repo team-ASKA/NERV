@@ -43,6 +43,18 @@ function q(text: string, right: number, traps: number[], solution: string, unit 
   return { text, right: show(right), wrong: wrong as Made['wrong'], solution };
 }
 const w = (text: string, right: string, wrong: [string, string, string], solution: string): Made => ({ text, right, wrong, solution });
+function wUnique(text: string, right: string, candidates: string[], solution: string): Made {
+  const seen = new Set([right.trim().toLowerCase()]);
+  const wrong: string[] = [];
+  for (const c of candidates) {
+    if (wrong.length === 3) break;
+    const k = c.trim().toLowerCase();
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    wrong.push(c);
+  }
+  return { text, right, wrong: wrong as Made['wrong'], solution };
+}
 const f = (topic: string, name: string, level: 1 | 2 | 3, count: number, make: (i: number) => Made): Family => ({ topic, name, level, count, make });
 const at = <T>(list: readonly T[], i: number): T => list[i % list.length]!;
 const fact = (n: number): number => (n < 2 ? 1 : n * fact(n - 1));
@@ -199,4 +211,491 @@ const APTITUDE: Family[] = [
   f('aptitude.logic', 'clock', 2, 5, (i) => { const [h, m] = at([[4, 0], [2, 30], [5, 20], [8, 0], [9, 30]] as const, i); const x = Math.abs(30 * h + m / 2 - 6 * m); const r = Math.min(x, 360 - x); return q(`What is the smaller angle between the hands of a clock at ${h}:${String(m).padStart(2, '0')}?`, r, [Math.abs(30 * h - 6 * m) || 15, 180 - r, r + 15], `The hour hand is at ${num(30 * h + m / 2)}°, the minute hand at ${num(6 * m)}°.`, '°'); }),
 ];
 
-export const FAMILIES: readonly Family[] = [...PHYSICS, ...MATHS, ...CHEMISTRY, ...APTITUDE];
+const PHYSICS_EXTRA: Family[] = [
+  f('physics.units', 'error-ke', 2, 16, (i) => {
+    const m = at([1, 2, 3, 4], i % 4);
+    const v = at([1, 2, 3, 5], Math.floor(i / 4));
+    return q(`The mass of a body is measured with ${m}% error and its speed with ${v}% error. The maximum percentage error in its kinetic energy is`, m + 2 * v, [m + v, 2 * m + v, m + v * v], `K = ½mv², so ΔK/K = Δm/m + 2(Δv/v) = ${m} + 2 × ${v}.`, '%');
+  }),
+  f('physics.units', 'nautical-km', 1, 16, (i) => {
+    const nm = at([5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 150, 200, 250], i);
+    return q(`A vessel sails a distance of ${nm} nautical miles. In kilometres this distance is`, nm * 1.852, [nm * 1.609, nm / 1.852, nm * 1.5], `1 nautical mile = 1.852 km, so ${nm} × 1.852 = ${num(nm * 1.852, 2)} km.`, ' km', 2);
+  }),
+  f('physics.motion', 'time-of-flight', 2, 16, (i) => {
+    const u = at([20, 30, 40, 50, 60, 70, 80, 100], i % 8);
+    const ang = i < 8 ? 30 : 90;
+    const sinA = ang === 30 ? 0.5 : 1;
+    const T = (2 * u * sinA) / 10;
+    return q(`A projectile is launched at ${u} m/s at an angle of ${ang}° to the horizontal. Its total time of flight is (g = 10 m/s²)`, T, [T / 2, T * 2, u / 10 + 1], `T = 2u sin ${ang}° / g = 2 × ${u} × ${num(sinA)} / 10.`, ' s');
+  }),
+  f('physics.motion', 'avg-velocity', 1, 16, (i) => {
+    const u = at([4, 6, 8, 10], i % 4);
+    const [dv, t] = at([[8, 5], [12, 4], [16, 6], [20, 3]] as const, Math.floor(i / 4));
+    const v = u + dv;
+    return q(`A boat accelerates uniformly from ${u} m/s to ${v} m/s in ${t} s. The distance covered in this time is`, ((u + v) / 2) * t, [v * t, u * t, (v - u) * t], `s = ((u + v)/2) × t = ((${u} + ${v})/2) × ${t}.`, ' m');
+  }),
+  f('physics.forces', 'centripetal', 2, 16, (i) => {
+    const m = at([2, 3, 4, 5], i % 4);
+    const [v, r] = at([[10, 5], [12, 6], [15, 5], [20, 8]] as const, Math.floor(i / 4));
+    return q(`A body of mass ${m} kg moves in a circle of radius ${r} m at a steady speed of ${v} m/s. The centripetal force on it is`, (m * v * v) / r, [(m * v) / r, m * v * v * r, (m * v * v) / (2 * r)], `F = mv²/r = ${m} × ${v}² / ${r}.`, ' N');
+  }),
+  f('physics.forces', 'recoil', 2, 16, (i) => {
+    const [M, m, v] = at([
+      [5, 0.02, 250], [4, 0.01, 400], [10, 0.05, 300], [8, 0.02, 200],
+      [6, 0.03, 400], [5, 0.04, 250], [10, 0.02, 500], [4, 0.02, 300],
+      [8, 0.04, 200], [6, 0.02, 300], [12, 0.03, 400], [5, 0.05, 300],
+      [10, 0.04, 250], [8, 0.05, 320], [4, 0.05, 240], [6, 0.06, 200],
+    ] as const, i);
+    return q(`A rifle of mass ${M} kg fires a bullet of mass ${m * 1000} g at ${v} m/s. The recoil speed of the rifle is`, (m * v) / M, [(M * v) / m / 1000, (m * v) / (M + m), v / M], `By conservation of momentum, V = mv/M = ${num(m)} × ${v} / ${M}.`, ' m/s');
+  }),
+  f('physics.energy', 'spring-energy', 2, 16, (i) => {
+    const k = at([200, 400, 500, 800], i % 4);
+    const xcm = at([10, 20, 30, 50], Math.floor(i / 4));
+    const x = xcm / 100;
+    return q(`A spring of force constant ${k} N/m is compressed by ${xcm} cm. The elastic potential energy stored in it is`, 0.5 * k * x * x, [k * x * x, k * x, 0.5 * k * x], `U = ½kx² = ½ × ${k} × (${num(x)})².`, ' J');
+  }),
+  f('physics.energy', 'work-angle', 1, 16, (i) => {
+    const F = at([20, 40, 60, 80], i % 4);
+    const d = at([5, 8, 12, 15], Math.floor(i / 4));
+    return q(`A steady force of ${F} N pulls a crate through ${d} m at an angle of 60° to the ground. The work done is`, F * d * 0.5, [F * d, F * d * 0.866, (F * d) / 4], `W = Fd cos 60° = ${F} × ${d} × 0.5.`, ' J');
+  }),
+  f('physics.rotation', 'rotational-ke', 2, 16, (i) => {
+    const I = at([2, 4, 6, 8], i % 4);
+    const wVal = at([3, 5, 10, 12], Math.floor(i / 4));
+    return q(`A flywheel with moment of inertia ${I} kg·m² rotates at ${wVal} rad/s. Its rotational kinetic energy is`, 0.5 * I * wVal * wVal, [I * wVal * wVal, I * wVal, 0.5 * I * wVal], `K = ½Iω² = ½ × ${I} × ${wVal}².`, ' J');
+  }),
+  f('physics.rotation', 'angular-accel', 1, 16, (i) => {
+    const I = at([2, 4, 5, 8], i % 4);
+    const alpha = at([3, 6, 9, 12], Math.floor(i / 4));
+    const tau = I * alpha;
+    return q(`A constant torque of ${tau} N·m acts on a rotor of moment of inertia ${I} kg·m². Its angular acceleration is`, alpha, [tau * I, tau + I, alpha * 2], `α = τ/I = ${tau}/${I}.`, ' rad/s²');
+  }),
+  f('physics.gravitation', 'kepler-period', 2, 16, (i) => {
+    const k = at([4, 9, 16, 25], i % 4);
+    const T1 = at([1, 2, 3, 5], Math.floor(i / 4));
+    const T2 = T1 * Math.round(k ** 1.5);
+    return q(`A satellite has an orbital period of ${T1} ${T1 === 1 ? 'year' : 'years'}. Another satellite orbits at ${k} times the orbital radius. Its period is`, T2, [T1 * k, T1 * k * k, T1 * Math.sqrt(k)], `By Kepler third law, T₂ = T₁ × ${k}^(3/2) = ${T1} × ${Math.round(k ** 1.5)}.`, ' years');
+  }),
+  f('physics.matter', 'youngs-stress', 2, 16, (i) => {
+    const A = at([2, 4, 5, 10], i % 4);
+    const stress = at([25, 50, 75, 120], Math.floor(i / 4));
+    const F = A * stress;
+    return q(`A steel wire of cross-sectional area ${A} mm² carries a tensile load of ${F} N. The tensile stress in the wire is`, stress, [F * A, stress / 10, stress * 10], `Stress = F/A = ${F} N / ${A} mm² = ${stress} MPa.`, ' MPa');
+  }),
+  f('physics.matter', 'archimedes-upthrust', 2, 16, (i) => {
+    const V = at([0.2, 0.4, 0.5, 0.8, 1.2, 1.5, 2, 2.5], i % 8);
+    const sea = i >= 8;
+    const rho = sea ? 1025 : 1000;
+    const U = (V * rho * 10) / 1000;
+    return q(`A block of volume ${num(V)} m³ is completely submerged in ${sea ? 'sea water (1025 kg/m³)' : 'fresh water (1000 kg/m³)'}. The buoyant force on it is (g = 10 m/s²)`, U, [U * 10, U / 10, V * 10], `F_b = Vρg = ${num(V)} × ${rho} × 10 N = ${num(U, 2)} kN.`, ' kN', 2);
+  }),
+  f('physics.heat', 'specific-heat', 1, 16, (i) => {
+    const m = at([2, 3, 5, 10], i % 4);
+    const dT = at([10, 20, 25, 40], Math.floor(i / 4));
+    return q(`How much heat is required to raise the temperature of ${m} kg of water by ${dT} °C? (Specific heat of water = 4.2 kJ/(kg·K))`, 4.2 * m * dT, [4.2 * dT, m * dT, 4.2 * m * dT * 10], `Q = mcΔT = ${m} × 4.2 × ${dT}.`, ' kJ');
+  }),
+  f('physics.heat', 'first-law', 1, 16, (i) => {
+    const Q = at([250, 400, 600, 850], i % 4);
+    const W = at([60, 110, 150, 200], Math.floor(i / 4));
+    return q(`An ideal gas absorbs ${Q} J of heat and performs ${W} J of work during expansion. The increase in its internal energy is`, Q - W, [Q + W, W, Q], `By the first law, ΔU = ΔQ − ΔW = ${Q} − ${W}.`, ' J');
+  }),
+  f('physics.shm', 'spring-omega', 2, 16, (i) => {
+    const [k, m] = at([
+      [16, 4], [36, 4], [50, 2], [72, 2],
+      [98, 2], [128, 2], [100, 4], [144, 4],
+      [180, 5], [200, 2], [245, 5], [300, 3],
+      [320, 5], [400, 4], [500, 5], [640, 10],
+    ] as const, i);
+    const omega = Math.sqrt(k / m);
+    return q(`A mass of ${m} kg is attached to a spring of constant ${k} N/m on a smooth surface. Its angular frequency ω is`, omega, [k / m, Math.sqrt(m / k), omega * 2], `ω = √(k/m) = √(${k}/${m}) = ${num(omega)}.`, ' rad/s');
+  }),
+  f('physics.waves', 'open-pipe', 2, 16, (i) => {
+    const l = at([0.5, 0.25, 0.85, 1, 0.4, 0.2, 2, 1.7], i % 8);
+    const v = i < 8 ? 340 : 330;
+    return q(`An organ pipe ${num(l)} m long is open at both ends. If the speed of sound is ${v} m/s, its fundamental frequency is`, v / (2 * l), [v / (4 * l), v / l, (v * l) / 2], `For an open pipe, f = v/(2l) = ${v}/(2 × ${num(l)}).`, ' Hz', 1);
+  }),
+  f('physics.electrostatics', 'electric-field', 1, 16, (i) => {
+    const qVal = at([2, 4, 5, 8], i % 4);
+    const E = at([3, 6, 10, 15], Math.floor(i / 4));
+    const F = qVal * E;
+    return q(`A charge of ${qVal} µC experiences an electrostatic force of ${F} mN in a uniform electric field. The field strength is`, E, [F * qVal, E * 10, E / 10], `E = F/q = (${F} × 10⁻³) / (${qVal} × 10⁻⁶) = ${E} kN/C.`, ' kN/C');
+  }),
+  f('physics.current', 'joule-heat', 1, 16, (i) => {
+    const [I, R] = at([[2, 5], [3, 4], [4, 5], [5, 2]] as const, i % 4);
+    const t = at([10, 20, 30, 60], Math.floor(i / 4));
+    return q(`A current of ${I} A flows through a resistor of ${R} Ω for ${t} s. The heat produced is`, I * I * R * t, [I * R * t, I * I * R, I * R * R * t], `H = I²Rt = ${I}² × ${R} × ${t}.`, ' J');
+  }),
+  f('physics.magnetism', 'lorentz-charge', 2, 16, (i) => {
+    const qVal = at([2, 4, 5, 10], i % 4);
+    const [v, B] = at([[2, 0.5], [3, 0.4], [5, 0.6], [4, 0.5]] as const, Math.floor(i / 4));
+    const F = 0.1 * qVal * v * B;
+    return q(`A charge of ${qVal} µC moves at ${v} × 10⁵ m/s perpendicular to a uniform magnetic field of ${num(B)} T. The magnetic force on it is`, F, [F * 10, F / 10, qVal * B], `F = qvB = (${qVal} × 10⁻⁶) × (${v} × 10⁵) × ${num(B)}.`, ' N', 2);
+  }),
+  f('physics.optics', 'lens-combo', 2, 16, (i) => {
+    const [p1, p2] = at([
+      [6, 2], [7, 2], [5, 1], [8, 4],
+      [6.5, 1.5], [9, 4], [10, 5], [12, 2],
+      [4.5, 2], [7.5, 2.5], [5.5, 3.5], [3, 1],
+      [15, 5], [8.5, 3.5], [6, 4], [11, 1],
+    ] as const, i);
+    const P = p1 - p2;
+    return q(`Two thin lenses of powers +${num(p1)} D and −${num(p2)} D are placed in contact. The focal length of the combination is`, 100 / P, [100 / (p1 + p2), P, 100 * P], `Combined power P = ${num(p1)} − ${num(p2)} = +${num(P)} D, so f = 100/${num(P)} cm.`, ' cm');
+  }),
+  f('physics.modern', 'photon-ev', 2, 16, (i) => {
+    const lam = at([100, 124, 155, 200, 248, 250, 310, 400, 496, 500, 620, 800, 1000, 1240, 62, 80], i);
+    return q(`Using hc = 1240 eV·nm, the energy of a photon of wavelength ${lam} nm is`, 1240 / lam, [1240 / lam / 2, (1240 / lam) * 2, lam / 124], `E = hc/λ = 1240 / ${lam}.`, ' eV', 2);
+  }),
+];
+
+const MATHS_EXTRA: Family[] = [
+  f('maths.sets', 'functions-count', 2, 16, (i) => {
+    const m = at([2, 3, 4, 5], i % 4);
+    const n = at([2, 3, 4, 5], Math.floor(i / 4));
+    return q(`Set A has ${m} elements and set B has ${n} elements. The total number of functions from A to B is`, n ** m, [m ** n === n ** m ? m * n + 1 : m ** n, m * n, 2 ** (m + n)], `Each of the ${m} elements of A can map to any of the ${n} elements of B: ${n}${up(m)}.`);
+  }),
+  f('maths.quadratics', 'discriminant', 1, 16, (i) => {
+    const [a, c] = at([[1, 2], [2, 3], [1, 5], [3, 2]] as const, i % 4);
+    const b = at([5, 6, 7, 9], Math.floor(i / 4));
+    return q(`The discriminant of the quadratic equation ${a === 1 ? '' : a}x² + ${b}x + ${c} = 0 is`, b * b - 4 * a * c, [b * b + 4 * a * c, b - 4 * a * c, b * b - 2 * a * c], `D = b² − 4ac = ${b}² − 4(${a})(${c}).`);
+  }),
+  f('maths.quadratics', 'reciprocal-roots', 2, 16, (i) => {
+    const [S, P] = at([
+      [5, 2], [7, 3], [9, 4], [11, 5],
+      [6, 5], [8, 3], [10, 7], [12, 5],
+      [7, 4], [9, 2], [11, 6], [13, 4],
+      [8, 5], [13, 6], [14, 3], [15, 4],
+    ] as const, i);
+    return wUnique(`If α and β are the roots of x² − ${S}x + ${P} = 0, then 1/α + 1/β equals`, frac(S, P), [frac(P, S), frac(S, P + 1), frac(S + 1, P), `${S * P}`], `1/α + 1/β = (α + β)/(αβ) = ${S}/${P}.`);
+  }),
+  f('maths.series', 'ap-sum-general', 2, 16, (i) => {
+    const [a, d] = at([[2, 3], [5, 2], [4, 5], [3, 4]] as const, i % 4);
+    const n = at([10, 12, 16, 20], Math.floor(i / 4));
+    const sum = (n / 2) * (2 * a + (n - 1) * d);
+    return q(`The sum of the first ${n} terms of the AP with first term ${a} and common difference ${d} is`, sum, [n * (a + (n - 1) * d), sum - n, sum + a * n], `Sₙ = (n/2)[2a + (n − 1)d] = (${n}/2)[${2 * a} + ${n - 1} × ${d}].`);
+  }),
+  f('maths.series', 'gm-pair', 1, 16, (i) => {
+    const [a, b] = at([
+      [2, 8], [3, 12], [4, 16], [2, 18],
+      [3, 27], [4, 25], [9, 16], [5, 20],
+      [8, 18], [4, 36], [9, 25], [6, 24],
+      [7, 28], [12, 27], [16, 25], [8, 32],
+    ] as const, i);
+    const gm = Math.round(Math.sqrt(a * b));
+    return q(`The geometric mean of ${a} and ${b} is`, gm, [(a + b) / 2, a * b, gm + 2], `GM = √(${a} × ${b}) = √${a * b} = ${gm}.`);
+  }),
+  f('maths.counting', 'permutations', 1, 16, (i) => {
+    const [n, r] = at([
+      [5, 2], [5, 3], [6, 2], [6, 3],
+      [7, 2], [7, 3], [8, 2], [8, 3],
+      [9, 2], [10, 2], [10, 3], [4, 3],
+      [6, 4], [5, 4], [9, 3], [11, 2],
+    ] as const, i);
+    const ans = Math.round(fact(n) / fact(n - r));
+    return q(`In how many ways can ${r} distinct flags be arranged in a row from ${n} different flags?`, ans, [choose(n, r), n * r, ans / 2], `Order matters: ${n}P${r} = ${n}!/(${n - r}!) = ${ans}.`);
+  }),
+  f('maths.counting', 'polygon-diagonals', 2, 15, (i) => {
+    const n = i + 5;
+    return q(`How many diagonals does a convex ${n}-sided polygon have?`, (n * (n - 3)) / 2, [choose(n, 2), n * (n - 3), (n * (n - 1)) / 2], `n(n − 3)/2 = ${n} × ${n - 3} / 2.`);
+  }),
+  f('maths.matrices', 'adj-det', 2, 16, (i) => {
+    const [n, d] = at([
+      [3, 2], [3, 3], [3, 5], [3, 6],
+      [3, 7], [3, 8], [3, 9], [3, 10],
+      [4, 2], [4, 3], [4, 4], [4, 5],
+      [2, 5], [2, 7], [2, 9], [2, 11],
+    ] as const, i);
+    return q(`If A is a ${n} × ${n} matrix with |A| = ${d}, then |adj(A)| is`, d ** (n - 1), [d ** n, d * n, d * (n - 1)], `|adj(A)| = |A|^(n − 1) = ${d}${up(n - 1)}.`);
+  }),
+  f('maths.trigonometry', 'max-trig', 2, 16, (i) => {
+    const [a, b, r] = at([[3, 4, 5], [5, 12, 13], [8, 15, 17], [6, 8, 10]] as const, i % 4);
+    const c = at([1, 2, 3, 5], Math.floor(i / 4));
+    return q(`The maximum value of ${a} sin x + ${b} cos x + ${c} is`, r + c, [a + b + c, r, r - c], `Maximum of a sin x + b cos x is √(a² + b²) = ${r}, plus ${c} gives ${r + c}.`);
+  }),
+  f('maths.lines', 'perp-slope', 2, 16, (i) => {
+    const [a, b] = at([
+      [2, 3], [3, 4], [4, 5], [5, 2],
+      [3, 7], [5, 6], [7, 2], [2, 5],
+      [4, 7], [5, 8], [6, 5], [7, 3],
+      [8, 3], [3, 5], [9, 4], [5, 4],
+    ] as const, i);
+    return wUnique(`What is the slope of a line perpendicular to ${a}x + ${b}y = 10?`, frac(b, a), [`−${frac(a, b)}`, frac(a, b), `−${frac(b, a)}`, frac(b, a + 1)], `The given line has slope −${a}/${b}, so a perpendicular line has slope ${b}/${a}.`);
+  }),
+  f('maths.lines', 'circle-area', 2, 16, (i) => {
+    const r = at([3, 4, 5, 6], i % 4);
+    const [h, k] = at([[1, 2], [2, 3], [4, 1], [3, 5]] as const, Math.floor(i / 4));
+    const c = h * h + k * k - r * r;
+    return wUnique(`The area of the circle x² + y² − ${2 * h}x − ${2 * k}y ${c < 0 ? '−' : '+'} ${Math.abs(c)} = 0 is`, `${r * r}π`, [`${2 * r}π`, `${r}π`, `${(r + 1) ** 2}π`, `${r * r * 2}π`], `Radius r = √(${h}² + ${k}² − (${num(c)})) = ${r}, so area = πr² = ${r * r}π.`);
+  }),
+  f('maths.conics', 'ellipse-latus', 2, 16, (i) => {
+    const [a, b] = at([
+      [5, 3], [5, 4], [10, 6], [10, 8],
+      [8, 4], [9, 3], [9, 6], [12, 6],
+      [13, 5], [13, 12], [6, 3], [15, 9],
+      [16, 8], [20, 10], [4, 2], [14, 7],
+    ] as const, i);
+    return q(`The length of the latus rectum of the ellipse x²/${a * a} + y²/${b * b} = 1 is`, (2 * b * b) / a, [(b * b) / a, (2 * a * a) / b, 2 * b], `Latus rectum = 2b²/a = 2 × ${b * b} / ${a}.`, '', 2);
+  }),
+  f('maths.derivatives', 'chain-power', 2, 16, (i) => {
+    const [a, b] = at([[2, 1], [3, 1], [2, 2], [3, 2]] as const, i % 4);
+    const n = at([2, 3, 4, 5], Math.floor(i / 4));
+    const ans = n * a * b ** (n - 1);
+    return q(`What is the derivative of (${a}x + ${b})${up(n)} at x = 0?`, ans, [n * b ** (n - 1), a * b ** n, n * a * b ** n], `By the chain rule, d/dx = ${n}(${a}x + ${b})${up(n - 1)} × ${a}, evaluated at x = 0.`);
+  }),
+  f('maths.uses', 'cube-rate', 2, 16, (i) => {
+    const a = at([2, 3, 4, 5], i % 4);
+    const v = at([2, 3, 4, 6], Math.floor(i / 4));
+    return q(`The edge of a cube increases at ${v} cm/s. When its edge is ${a} cm, how fast is its volume increasing?`, 3 * a * a * v, [6 * a * v, a * a * v, a ** 3 * v], `dV/dt = 3a²·(da/dt) = 3 × ${a}² × ${v}.`, ' cm³/s');
+  }),
+  f('maths.integration', 'def-cubic', 2, 16, (i) => {
+    const b = at([2, 3, 4, 5], i % 4);
+    const c = at([1, 2, 4, 6], Math.floor(i / 4));
+    const ans = (b ** 3 - 1) + c * (b - 1);
+    return q(`The definite integral of (3x² + ${c}) from x = 1 to x = ${b} is`, ans, [b ** 3 + c * b, 3 * b * b + c, ans - c], `[x³ + ${c}x] from 1 to ${b} = (${b ** 3} + ${c * b}) − (1 + ${c}).`);
+  }),
+  f('maths.equations', 'ivp-poly', 2, 16, (i) => {
+    const a = at([2, 4, 6, 8], i % 4);
+    const [b, c] = at([[1, 3], [2, 5], [3, 2], [4, 1]] as const, Math.floor(i / 4));
+    const ans = (a / 2) * 4 + b * 2 + c;
+    return q(`If dy/dx = ${a}x + ${b} and y(0) = ${c}, then y(2) equals`, ans, [2 * a + b + c, a * 4 + b * 2 + c, (a / 2) * 4 + c], `y = ${a / 2 === 1 ? '' : a / 2}x² + ${b}x + ${c}; putting x = 2 gives ${ans}.`);
+  }),
+  f('maths.vectors', 'cross-area', 2, 16, (i) => {
+    const [p, qv, r, s] = at([
+      [3, 1, 1, 4], [5, 2, 1, 3], [4, 1, 2, 5], [6, 1, 2, 3],
+      [2, 5, 1, 6], [7, 2, 3, 4], [5, 1, 2, 4], [4, 3, 1, 5],
+      [3, 2, 1, 7], [6, 2, 1, 4], [8, 1, 3, 2], [5, 3, 2, 6],
+      [7, 1, 2, 5], [4, 2, 1, 6], [9, 2, 3, 3], [6, 3, 1, 5],
+    ] as const, i);
+    const area = Math.abs(p * s - qv * r);
+    return q(`The area of the parallelogram with adjacent sides a = ${p}i + ${qv}j and b = ${r}i + ${s}j is`, area, [p * r + qv * s, area / 2, p * s + qv * r], `|a × b| = |${p} × ${s} − ${qv} × ${r}| = ${area}.`);
+  }),
+  f('maths.probability', 'conditional', 2, 16, (i) => {
+    const [pab, pb] = at([
+      [0.12, 0.4], [0.15, 0.5], [0.18, 0.6], [0.24, 0.8],
+      [0.16, 0.4], [0.25, 0.5], [0.3, 0.6], [0.36, 0.9],
+      [0.14, 0.7], [0.21, 0.7], [0.32, 0.8], [0.27, 0.9],
+      [0.2, 0.5], [0.24, 0.6], [0.28, 0.7], [0.4, 0.8],
+    ] as const, i);
+    return q(`If P(A and B) = ${num(pab)} and P(B) = ${num(pb)}, then the conditional probability P(A | B) is`, pab / pb, [pab * pb, pb - pab, pab + pb], `P(A | B) = P(A and B)/P(B) = ${num(pab)}/${num(pb)}.`, '', 2);
+  }),
+];
+
+const CHEMISTRY_EXTRA: Family[] = [
+  f('chemistry.mole', 'mass-from-moles', 1, 16, (i) => {
+    const [name, M] = at([
+      ['sulphuric acid (H₂SO₄)', 98], ['nitric acid (HNO₃)', 63], ['sodium chloride (NaCl)', 58.5], ['ammonia (NH₃)', 17],
+      ['glucose (C₆H₁₂O₆)', 180], ['hydrogen chloride (HCl)', 36.5], ['potassium hydroxide (KOH)', 56], ['sodium carbonate (Na₂CO₃)', 106],
+    ] as const, i % 8);
+    const k = i < 8 ? 0.5 : 2;
+    return q(`What is the mass of ${num(k)} moles of ${name} (molar mass ${num(M)} g/mol)?`, M * k, [M / k, M + k, M * k * 2], `Mass = moles × molar mass = ${num(k)} × ${num(M)}.`, ' g');
+  }),
+  f('chemistry.mole', 'percent-comp', 2, 15, (i) => {
+    const [el, comp, part, total] = at([
+      ['oxygen', 'water (H₂O, 18 g/mol)', 16, 18],
+      ['carbon', 'carbon dioxide (CO₂, 44 g/mol)', 12, 44],
+      ['carbon', 'methane (CH₄, 16 g/mol)', 12, 16],
+      ['calcium', 'calcium carbonate (CaCO₃, 100 g/mol)', 40, 100],
+      ['carbon', 'calcium carbonate (CaCO₃, 100 g/mol)', 12, 100],
+      ['oxygen', 'calcium carbonate (CaCO₃, 100 g/mol)', 48, 100],
+      ['sodium', 'sodium hydroxide (NaOH, 40 g/mol)', 23, 40],
+      ['nitrogen', 'ammonia (NH₃, 17 g/mol)', 14, 17],
+      ['sulphur', 'sulphur dioxide (SO₂, 64 g/mol)', 32, 64],
+      ['magnesium', 'magnesium oxide (MgO, 40 g/mol)', 24, 40],
+      ['sulphur', 'sulphuric acid (H₂SO₄, 98 g/mol)', 32, 98],
+      ['carbon', 'glucose (C₆H₁₂O₆, 180 g/mol)', 72, 180],
+      ['iron', 'iron(III) oxide (Fe₂O₃, 160 g/mol)', 112, 160],
+      ['carbon', 'ethanol (C₂H₅OH, 46 g/mol)', 24, 46],
+      ['nitrogen', 'urea (NH₂CONH₂, 60 g/mol)', 28, 60],
+    ] as const, i);
+    const pct = (part / total) * 100;
+    return q(`The percentage by mass of ${el} in ${comp} is about`, pct, [100 - pct, (part / total) * 50, part], `(${part}/${total}) × 100 = ${num(pct, 1)}%.`, '%', 1);
+  }),
+  f('chemistry.solutions', 'molality', 2, 16, (i) => {
+    const [sol, M] = at([['NaOH', 40], ['urea', 60], ['glucose', 180], ['KCl', 74.5]] as const, i % 4);
+    const [n, W] = at([[0.5, 500], [0.25, 250], [0.5, 250], [1, 500]] as const, Math.floor(i / 4));
+    const g = n * M;
+    const m = n / (W / 1000);
+    return q(`${num(g)} g of ${sol} (molar mass ${num(M)} g/mol) is dissolved in ${W} g of water. The molality of the solution is`, m, [m / 2, m * 2, n], `Moles = ${num(n)}, solvent mass = ${num(W / 1000)} kg, so m = ${num(n)}/${num(W / 1000)}.`, ' mol/kg');
+  }),
+  f('chemistry.solutions', 'mole-fraction', 2, 16, (i) => {
+    const [n1, n2] = at([
+      [1, 3], [1, 4], [1, 9], [2, 3],
+      [2, 8], [3, 7], [1, 7], [3, 5],
+      [2, 6], [4, 6], [1, 1], [3, 2],
+      [4, 1], [2, 18], [3, 12], [5, 15],
+    ] as const, i);
+    return q(`A solution contains ${n1} mol of solute and ${n2} mol of solvent. The mole fraction of the solute is`, n1 / (n1 + n2), [n2 / (n1 + n2), n1 / n2, n1 / (n1 + n2) / 2], `χ = n₁/(n₁ + n₂) = ${n1}/${n1 + n2}.`, '', 3);
+  }),
+  f('chemistry.solutions', 'boyle-pressure', 1, 16, (i) => {
+    const [P1, V1] = at([[2, 6], [3, 8], [4, 5], [6, 4]] as const, i % 4);
+    const V2 = at([2, 3, 4, 8], Math.floor(i / 4));
+    return q(`A gas occupies ${V1} L at ${P1} atm pressure. At constant temperature, its pressure when compressed or expanded to ${V2} L is`, (P1 * V1) / V2, [(P1 * V2) / V1, P1 * V1, (P1 + V1) / V2], `By Boyle law, P₂ = P₁V₁/V₂ = (${P1} × ${V1})/${V2}.`, ' atm');
+  }),
+  f('chemistry.solutions', 'bp-elevation', 2, 16, (i) => {
+    const m = at([0.5, 1, 1.5, 2, 2.5, 3, 4, 0.25], i % 8);
+    const salt = i >= 8;
+    const iv = salt ? 2 : 1;
+    const dT = iv * 0.52 * m;
+    return q(`Using K_b = 0.52 K·kg/mol for water, the boiling point elevation of a ${num(m)} m aqueous solution of ${salt ? 'NaCl (complete dissociation, i = 2)' : 'glucose (non-electrolyte, i = 1)'} is`, dT, [dT * 2, dT / 2, 0.52 + m], `ΔT_b = i·K_b·m = ${iv} × 0.52 × ${num(m)}.`, ' K', 2);
+  }),
+  f('chemistry.equilibrium', 'gibbs-free', 2, 16, (i) => {
+    const [dH, dS] = at([[40, 100], [60, 150], [20, 100], [90, 200]] as const, i % 4);
+    const T = at([300, 400, 500, 600], Math.floor(i / 4));
+    const dG = dH - (T * dS) / 1000;
+    return q(`For a reaction with ΔH = +${dH} kJ/mol and ΔS = +${dS} J/(mol·K) at T = ${T} K, the Gibbs free energy change ΔG is`, dG, [dH + (T * dS) / 1000, dH - dS, dG + 20], `ΔG = ΔH − TΔS = ${dH} − (${T} × ${num(dS / 1000)}) = ${num(dG)} kJ/mol.`, ' kJ/mol');
+  }),
+  f('chemistry.equilibrium', 'kc-from-conc', 2, 16, (i) => {
+    const [A, B, C] = at([
+      [1, 2, 2], [2, 2, 4], [1, 4, 2], [2, 5, 4],
+      [1, 2, 4], [2, 4, 4], [1, 5, 5], [2, 3, 6],
+      [4, 2, 4], [1, 3, 3], [5, 2, 5], [4, 4, 8],
+      [2, 8, 4], [3, 3, 6], [1, 8, 4], [5, 5, 10],
+    ] as const, i);
+    const Kc = (C * C) / (A * B);
+    return q(`For the equilibrium A + B ⇌ 2C, the equilibrium concentrations are [A] = ${A} M, [B] = ${B} M, and [C] = ${C} M. The equilibrium constant K_c is`, Kc, [C / (A * B), (2 * C) / (A * B), (A * B) / (C * C)], `K_c = [C]²/([A][B]) = ${C}²/(${A} × ${B}).`, '', 2);
+  }),
+  f('chemistry.redox', 'faraday-mass', 3, 16, (i) => {
+    const [metal, M, n] = at([['silver (Ag, 108 g/mol, n = 1)', 108, 1], ['copper (Cu, 63.5 g/mol, n = 2)', 63.5, 2], ['aluminium (Al, 27 g/mol, n = 3)', 27, 3], ['zinc (Zn, 65.4 g/mol, n = 2)', 65.4, 2]] as const, i % 4);
+    const [I, t] = at([[10, 965], [20, 965], [50, 965], [100, 965]] as const, Math.floor(i / 4));
+    const Ffrac = (I * t) / 96500;
+    const mass = (M / n) * Ffrac;
+    return q(`A current of ${I} A is passed for ${t} s through a salt solution of ${metal}. Taking 1 F = 96,500 C, the mass deposited is`, mass, [M * Ffrac, mass * 2, mass / 2], `Charge = ${num(I * t)} C = ${num(Ffrac)} F, so mass = (${num(M)}/${n}) × ${num(Ffrac)}.`, ' g', 2);
+  }),
+  f('chemistry.redox', 'ox-state-calc', 2, 16, (i) => {
+    const [el, formula, ox, why] = at([
+      ['sulphur', 'H₂SO₄', '+6', '2(+1) + x + 4(−2) = 0 gives x = +6.'],
+      ['sulphur', 'H₂SO₃', '+4', '2(+1) + x + 3(−2) = 0 gives x = +4.'],
+      ['sulphur', 'H₂S', '−2', '2(+1) + x = 0 gives x = −2.'],
+      ['nitrogen', 'HNO₃', '+5', '1 + x + 3(−2) = 0 gives x = +5.'],
+      ['nitrogen', 'HNO₂', '+3', '1 + x + 2(−2) = 0 gives x = +3.'],
+      ['nitrogen', 'NH₃', '−3', 'x + 3(+1) = 0 gives x = −3.'],
+      ['phosphorus', 'H₃PO₄', '+5', '3(+1) + x + 4(−2) = 0 gives x = +5.'],
+      ['phosphorus', 'H₃PO₃', '+3', '3(+1) + x + 3(−2) = 0 gives x = +3.'],
+      ['chlorine', 'KClO₃', '+5', '1 + x + 3(−2) = 0 gives x = +5.'],
+      ['chlorine', 'KClO₄', '+7', '1 + x + 4(−2) = 0 gives x = +7.'],
+      ['manganese', 'MnO₂', '+4', 'x + 2(−2) = 0 gives x = +4.'],
+      ['chromium', 'CrO₃', '+6', 'x + 3(−2) = 0 gives x = +6.'],
+      ['carbon', 'CO₂', '+4', 'x + 2(−2) = 0 gives x = +4.'],
+      ['carbon', 'CH₄', '−4', 'x + 4(+1) = 0 gives x = −4.'],
+      ['oxygen', 'OF₂', '+2', 'Fluorine is always −1, so x + 2(−1) = 0 gives x = +2.'],
+      ['iron', 'Fe₂O₃', '+3', '2x + 3(−2) = 0 gives x = +3.'],
+    ] as const, i);
+    return wUnique(`What is the oxidation number of ${el} in ${formula}?`, ox, ['+6', '+5', '+4', '+3', '+2', '−2', '−3', '+7'], why);
+  }),
+  f('chemistry.kinetics', 'rate-constant', 2, 16, (i) => {
+    const tHalf = at([0.693, 6.93, 69.3, 693, 1.386, 13.86, 138.6, 3.465, 34.65, 2.31, 23.1, 231, 0.3465, 0.231, 0.1386, 346.5], i);
+    const k = 0.693 / tHalf;
+    return q(`A first-order reaction has a half-life of ${num(tHalf, 4)} s. Its rate constant k is`, k, [k * 10, k / 10, k * 2], `k = 0.693 / t½ = 0.693 / ${num(tHalf, 4)}.`, ' s⁻¹', 4);
+  }),
+  f('chemistry.kinetics', 'order-rate-change', 2, 16, (i) => {
+    const [a, b] = at([[1, 1], [2, 1], [1, 2], [2, 2]] as const, i % 4);
+    const [p, qv] = at([[2, 2], [2, 3], [3, 2], [3, 1]] as const, Math.floor(i / 4));
+    const factor = p ** a * qv ** b;
+    return q(`A reaction follows Rate = k[A]${a === 1 ? '' : up(a)}[B]${b === 1 ? '' : up(b)}. If [A] is multiplied by ${p} and [B] by ${qv}, the reaction rate is multiplied by`, factor, [p + qv, p * qv + 1, a * p + b * qv], `New rate factor = ${p}${up(a)} × ${qv}${up(b)} = ${factor}.`);
+  }),
+];
+
+const APTITUDE_EXTRA: Family[] = [
+  f('aptitude.series', 'gp-ratio', 1, 16, (i) => {
+    const [a, r] = at([
+      [2, 2], [3, 2], [5, 2], [7, 2],
+      [1, 3], [2, 3], [4, 3], [5, 3],
+      [1, 4], [2, 4], [3, 4], [9, 2],
+      [6, 2], [11, 2], [3, 3], [6, 3],
+    ] as const, i);
+    const v = [0, 1, 2, 3, 4].map((k) => a * r ** k);
+    return q(`Which number comes next? ${v.slice(0, 4).join(', ')}, ___`, v[4]!, [v[3]! + (v[3]! - v[2]!), v[4]! / 2, v[4]! + a], `Each term is multiplied by ${r}: ${v[3]} × ${r} = ${v[4]}.`);
+  }),
+  f('aptitude.series', 'cubes-offset', 2, 16, (i) => {
+    const n = at([1, 2, 3, 4], i % 4);
+    const c = at([1, 2, -2, 3], Math.floor(i / 4));
+    const v = [0, 1, 2, 3, 4].map((k) => (n + k) ** 3 + c);
+    return q(`Which number comes next? ${v.slice(0, 4).join(', ')}, ___`, v[4]!, [v[4]! - c * 2, v[4]! + 4, (n + 4) ** 2 + c], `Pattern is k³ ${c < 0 ? '−' : '+'} ${Math.abs(c)}: ${n + 4}³ ${c < 0 ? '−' : '+'} ${Math.abs(c)} = ${v[4]}.`);
+  }),
+  f('aptitude.coding', 'reverse-shift', 2, 16, (i) => {
+    const pairs = [
+      ['BOAT', 'DECK'], ['MAST', 'KEEL'], ['PORT', 'SHIP'], ['WAVE', 'TIDE'],
+      ['HULL', 'CREW'], ['BOWS', 'STERN'], ['HELM', 'ROPE'], ['BUOY', 'DOCK'],
+      ['SAIL', 'REEF'], ['GALE', 'MIST'], ['FLAG', 'BELL'], ['PIER', 'QUAY'],
+      ['KNOT', 'MILE'], ['IRON', 'ZINC'], ['GOLD', 'LEAD'], ['WIND', 'RAIN'],
+    ] as const;
+    const [w1, w2] = at(pairs, i);
+    const k = i % 2 === 0 ? 1 : 2;
+    const enc = (s: string) => shift([...s].reverse().join(''), k);
+    return wUnique(`In a code, ${w1} is written ${enc(w1)}. How is ${w2} written?`, enc(w2), [shift(w2, k), [...w2].reverse().join(''), shift([...w2].reverse().join(''), k + 1), shift([...w2].reverse().join(''), -k)], `Reverse the word and shift each letter forward by ${k}.`);
+  }),
+  f('aptitude.directions', 'net-displacement', 2, 16, (i) => {
+    const [dx, dy, h] = at([[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17]] as const, i % 4);
+    const extra = at([2, 3, 4, 5], Math.floor(i / 4));
+    return q(`A ship sails ${dy + extra} km north, then ${dx} km east, and then ${extra} km south. How far is it from the starting point?`, h, [dy + extra + dx + extra, dx + dy, h + extra], `Net north = ${dy} km, net east = ${dx} km; distance = √(${dx}² + ${dy}²) = ${h} km.`, ' km');
+  }),
+  f('aptitude.percent', 'compound-interest', 2, 16, (i) => {
+    const P = at([1000, 2000, 4000, 5000], i % 4);
+    const R = at([10, 20, 5, 15], Math.floor(i / 4));
+    const ci = P * ((1 + R / 100) ** 2 - 1);
+    return q(`What is the compound interest (in rupees) on ₹${num(P)} for 2 years at ${R}% per annum, compounded yearly?`, ci, [(P * R * 2) / 100, P + ci, ci * 1.1], `CI = P[(1 + R/100)² − 1] = ${num(P)} × [(1 + ${R}/100)² − 1].`);
+  }),
+  f('aptitude.percent', 'successive-discount', 2, 16, (i) => {
+    const [d1, d2] = at([
+      [10, 10], [10, 20], [20, 20], [25, 20],
+      [30, 10], [30, 20], [40, 10], [40, 20],
+      [15, 20], [25, 10], [50, 10], [50, 20],
+      [20, 5], [30, 30], [10, 30], [25, 40],
+    ] as const, i);
+    const net = d1 + d2 - (d1 * d2) / 100;
+    return q(`Two successive discounts of ${d1}% and ${d2}% are equivalent to a single discount of`, net, [d1 + d2, d1 + d2 + (d1 * d2) / 100, net - 2], `Effective discount = ${d1} + ${d2} − (${d1} × ${d2})/100 = ${num(net)}%.`, '%');
+  }),
+  f('aptitude.percent', 'cost-from-sp', 2, 16, (i) => {
+    const cp = at([200, 400, 500, 800], i % 4);
+    const p = at([10, 20, 25, 50], Math.floor(i / 4));
+    const sp = cp * (1 + p / 100);
+    return q(`An item is sold for ₹${num(sp)} at a profit of ${p}%. What was its cost price in rupees?`, cp, [sp * (1 - p / 100), sp - p, sp + cp * (p / 100)], `CP = SP / (1 + ${p}/100) = ${num(sp)} / ${num(1 + p / 100)}.`);
+  }),
+  f('aptitude.percent', 'two-increases', 2, 16, (i) => {
+    const a = at([10, 20, 25, 30], i % 4);
+    const b = at([10, 20, 40, 50], Math.floor(i / 4));
+    const net = a + b + (a * b) / 100;
+    return q(`A freight rate rises by ${a}% and then rises again by ${b}%. The overall percentage increase is`, net, [a + b, a + b - (a * b) / 100, (a * b) / 10], `Net % increase = ${a} + ${b} + (${a} × ${b})/100 = ${num(net)}%.`, '%');
+  }),
+  f('aptitude.work', 'pipes-cistern', 2, 16, (i) => {
+    const [a, b] = at([
+      [4, 6], [4, 12], [6, 9], [6, 18],
+      [8, 12], [8, 24], [10, 15], [10, 30],
+      [12, 18], [12, 36], [15, 20], [15, 30],
+      [5, 10], [5, 15], [9, 18], [14, 21],
+    ] as const, i);
+    const ans = (a * b) / (b - a);
+    return q(`An inlet pipe fills a ballast tank in ${a} hours while an outlet drains it in ${b} hours. With both open together, the tank fills in`, ans, [(a * b) / (a + b), b - a, a + b], `Time = ab/(b − a) = (${a} × ${b})/(${b} − ${a}).`, ' hours');
+  }),
+  f('aptitude.work', 'train-bridge', 2, 16, (i) => {
+    const [L, B] = at([[120, 180], [150, 250], [200, 160], [180, 270]] as const, i % 4);
+    const v = at([36, 54, 72, 90], Math.floor(i / 4));
+    const speed = (v * 5) / 18;
+    return q(`A train ${L} m long travelling at ${v} km/h crosses a bridge ${B} m long in`, (L + B) / speed, [L / speed, B / speed, (L + B) / v], `Total distance = ${L + B} m, speed = ${num(speed)} m/s, time = ${L + B}/${num(speed)}.`, ' s');
+  }),
+  f('aptitude.work', 'upstream-time', 2, 16, (i) => {
+    const [b, s] = at([[12, 2], [15, 3], [14, 4], [18, 3]] as const, i % 4);
+    const hrs = at([2, 3, 4, 5], Math.floor(i / 4));
+    const d = (b - s) * hrs;
+    return q(`A launch has a still-water speed of ${b} km/h in a river flowing at ${s} km/h. How long does it take to travel ${d} km upstream?`, hrs, [d / (b + s), d / b, hrs + 1], `Upstream speed = ${b} − ${s} = ${b - s} km/h; time = ${d}/${b - s}.`, ' hours');
+  }),
+  f('aptitude.work', 'men-days', 1, 16, (i) => {
+    const [m1, d1, m2] = at([
+      [6, 12, 9], [8, 15, 10], [10, 12, 15], [12, 10, 8],
+      [9, 16, 12], [15, 8, 10], [14, 9, 6], [16, 15, 20],
+      [5, 24, 15], [18, 10, 12], [20, 12, 15], [24, 5, 10],
+      [8, 18, 12], [12, 14, 21], [15, 16, 24], [10, 18, 12],
+    ] as const, i);
+    return q(`${m1} technicians complete an engine overhaul in ${d1} days. How many days would ${m2} technicians take at the same rate?`, (m1 * d1) / m2, [(m2 * d1) / m1, d1 + (m1 - m2), (m1 + m2) / 2], `Total work = ${m1} × ${d1} = ${m1 * d1} person-days, divided by ${m2}.`, ' days');
+  }),
+  f('aptitude.logic', 'handshakes', 2, 15, (i) => {
+    const n = i + 5;
+    return q(`At a maritime summit, ${n} captains each shake hands exactly once with every other captain. How many handshakes occur in total?`, (n * (n - 1)) / 2, [n * (n - 1), n * n, n * (n - 2)], `n(n − 1)/2 = ${n} × ${n - 1} / 2.`);
+  }),
+];
+
+export const FAMILIES: readonly Family[] = [
+  ...PHYSICS, ...PHYSICS_EXTRA,
+  ...MATHS, ...MATHS_EXTRA,
+  ...CHEMISTRY, ...CHEMISTRY_EXTRA,
+  ...APTITUDE, ...APTITUDE_EXTRA,
+];

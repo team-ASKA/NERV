@@ -29,6 +29,7 @@ export function securityHeaders(cfg: Config): Record<string, string> {
     // Safari does not count the site's own WebSocket as 'self'.
     `connect-src 'self' blob: ${ws}`,
     "manifest-src 'self'",
+    "frame-src 'self'",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",

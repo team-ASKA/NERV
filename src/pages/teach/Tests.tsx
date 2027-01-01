@@ -1,9 +1,9 @@
 /** Teacher written tests: create & conduct custom tests + IMU-CET class analytics. */
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { BarChart3, Check, Clock, FilePenLine, Play, Plus, Search, Square, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, BarChart3, Brain, Check, Clock, FilePenLine, PenLine, Play, Plus, Search, ShieldCheck, Square, Trash2, Users } from 'lucide-react';
 import { SUBJECT_NAME, SUBJECTS, type Subject } from '../../../shared/cet/papers';
-import type { CustomTestQuestion, CustomTestStatus, PoolQuestionItem, TeachCet, TeacherTestSummary } from '../../../shared/views';
+import type { CustomTestQuestion, CustomTestStatus, PoolQuestionItem, TeachCet, TeachPrepOverview, TeacherTestSummary } from '../../../shared/views';
 import { api, words } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
 import { Shell } from '../../components/Shell';
@@ -23,7 +23,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-type Tab = 'custom' | 'cet';
+type Tab = 'custom' | 'cet' | 'prep';
 
 export default function Tests() {
   const { on } = useInstitute();
@@ -33,8 +33,9 @@ export default function Tests() {
   const batches = useBatches();
   const cet = useApi<TeachCet>(on(`/teach/cet${batch ? `?batch=${batch}` : ''}`));
   const custom = useApi<{ tests: TeacherTestSummary[] }>(on(`/teach/custom-tests${batch ? `?batch=${batch}` : ''}`));
+  const prep = useApi<TeachPrepOverview>(on(`/teach/prep/overview${batch ? `?batch=${batch}` : ''}`));
   const explicitTab = params.get('tab') as Tab | null;
-  const tab: Tab = explicitTab === 'custom' || explicitTab === 'cet'
+  const tab: Tab = explicitTab === 'custom' || explicitTab === 'cet' || explicitTab === 'prep'
     ? explicitTab
     : custom.data && custom.data.tests.length === 0 && cet.data && cet.data.students.some((s) => s.papers.length > 0 || s.met > 0)
       ? 'cet'
@@ -88,6 +89,22 @@ export default function Tests() {
           <BarChart3 size={15} aria-hidden />
           IMU-CET analytics
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('prep')}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[13.5px] font-semibold transition-colors',
+            tab === 'prep' ? 'border-accent bg-accent text-accent-on' : 'border-border bg-surface text-calm hover:border-border-strong hover:text-white',
+          )}
+        >
+          <Brain size={15} aria-hidden />
+          16PF &amp; Essays
+          {prep.data && (prep.data.psychometric.length + prep.data.essays.length) > 0 && (
+            <span className={cn('tnum rounded-full px-1.5 py-0.5 text-[11px]', tab === 'prep' ? 'bg-black/20 text-accent-on' : 'bg-primary text-calm')}>
+              {prep.data.psychometric.length + prep.data.essays.length}
+            </span>
+          )}
+        </button>
       </div>
 
       {tab === 'custom' ? (
@@ -98,8 +115,10 @@ export default function Tests() {
             onChanged={() => void custom.reload()}
           />
         )
-      ) : (
+      ) : tab === 'cet' ? (
         pending(cet) ?? <CetContent d={cet.data!} />
+      ) : (
+        pending(prep) ?? <PrepContent d={prep.data!} />
       )}
 
       <CreateTestModal
@@ -108,7 +127,7 @@ export default function Tests() {
         onClose={() => setCreating(false)}
         onCreated={() => { setCreating(false); setTab('custom'); void custom.reload(); }}
       />
-      <Stale problem={tab === 'custom' ? (custom.data ? custom.problem : null) : (cet.data ? cet.problem : null)} />
+      <Stale problem={tab === 'custom' ? (custom.data ? custom.problem : null) : tab === 'cet' ? (cet.data ? cet.problem : null) : (prep.data ? prep.problem : null)} />
     </Shell>
   );
 }
@@ -233,6 +252,7 @@ function CreateTestModal({ open, batches, onClose, onCreated }: { open: boolean;
   const [wrong, setWrong] = useState('0.25');
   const [dueOn, setDueOn] = useState('');
   const [publishNow, setPublishNow] = useState(true);
+  const [proctored, setProctored] = useState(true);
 
   // Question builder state
   const [mode, setMode] = useState<'auto' | 'pool' | 'write'>('auto');
@@ -292,6 +312,7 @@ function CreateTestModal({ open, batches, onClose, onCreated }: { open: boolean;
         wrong: Number(wrong),
         status: publishNow ? 'live' : 'draft',
         dueOn: dueOn || null,
+        proctored,
         questions: selected,
         autoDraw: autoTotal > 0 ? autoCounts : undefined,
       });
@@ -468,10 +489,16 @@ function CreateTestModal({ open, batches, onClose, onCreated }: { open: boolean;
           )}
         </div>
 
-        <label className="flex items-center gap-2 text-[13.5px] text-white">
-          <input type="checkbox" checked={publishNow} onChange={(e) => setPublishNow(e.target.checked)} className="h-4 w-4 accent-white" />
-          Publish live immediately so students can take it now
-        </label>
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-[13.5px] text-white">
+            <input type="checkbox" checked={publishNow} onChange={(e) => setPublishNow(e.target.checked)} className="h-4 w-4 accent-white" />
+            Publish live immediately so students can take it now
+          </label>
+          <label className="flex items-center gap-2 text-[13.5px] text-calm">
+            <input type="checkbox" checked={proctored} onChange={(e) => setProctored(e.target.checked)} className="h-4 w-4 accent-white" />
+            Track CBT fair-play telemetry (tab switches, focus loss &amp; fullscreen exits)
+          </label>
+        </div>
 
         <Wrong>{save.problem}</Wrong>
         <div className="flex justify-end gap-2">
@@ -635,6 +662,113 @@ function CetContent({ d }: { d: TeachCet }) {
           </div>
         </div>
       </Section>
+    </>
+  );
+}
+
+function PrepContent({ d }: { d: TeachPrepOverview }) {
+  const { on } = useInstitute();
+  const hasAny = d.psychometric.length > 0 || d.essays.length > 0;
+  const flagged16pf = d.psychometric.filter((p) => p.desirabilityFlag || (p.consistency !== null && p.consistency < 65)).length;
+  const avgEssayScore = d.essays.length ? Math.round(d.essays.reduce((s, e) => s + e.score, 0) / d.essays.length) : null;
+  const pastedEssays = d.essays.filter((e) => e.pasted).length;
+  return (
+    <>
+      <div className="settle settle-1 mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard label="Psychometric runs" value={d.psychometric.length} badge="16PF & SJT" tone="violet" note="Completed assessments" />
+        <KpiCard
+          label="Flagged 16PF"
+          value={flagged16pf}
+          badge="Validity"
+          tone={flagged16pf > 0 ? 'amber' : 'emerald'}
+          note="Low consistency or faking-good"
+        />
+        <KpiCard label="Essays submitted" value={d.essays.length} badge="300-word" tone="emerald" note="AI & rubric graded" />
+        <KpiCard
+          label="Essay average"
+          value={avgEssayScore === null ? '—' : `${avgEssayScore}%`}
+          badge="Writing"
+          tone={avgEssayScore !== null && avgEssayScore >= 70 ? 'emerald' : 'blue'}
+          note={pastedEssays > 0 ? `${pastedEssays} with paste alert` : 'No paste flags'}
+        />
+      </div>
+
+      {!hasAny ? (
+        <div className="mt-6 rounded-[16px] border border-dashed border-border bg-surface p-8 text-center">
+          <IconTile icon={Brain} tone="violet" size="lg" className="mx-auto" />
+          <h2 className="mt-3 text-[16px] font-semibold text-white">No psychometric or essay attempts yet</h2>
+          <p className="mx-auto mt-1 max-w-[48ch] text-[13.5px] text-calm">
+            Students can take the 16PF maritime personality check, Shipboard SJT, and timed 300-word sponsorship essays from their Written test tab.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <Section className="mt-0" title="Recent 16PF & SJT runs" note="Watch for consistency or faking-good flags before Anglo-Eastern or SIMS screening.">
+            <div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+              {d.psychometric.length > 0 ? (
+                <ul className="divide-y divide-border">
+                  {d.psychometric.map((p) => {
+                    const flagged = p.desirabilityFlag || (p.consistency !== null && p.consistency < 65);
+                    return (
+                      <li key={p.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {p.memberId ? (
+                              <Link to={on(`/teach/students/${p.memberId}`)} className="text-[14px] font-semibold text-white underline-offset-4 hover:underline">{p.studentName}</Link>
+                            ) : (
+                              <span className="text-[14px] font-semibold text-white">{p.studentName}</span>
+                            )}
+                            <Pill tone={p.kind === '16pf' ? 'violet' : 'cyan'}>{p.kind === '16pf' ? '16PF' : 'SJT'}</Pill>
+                            {flagged && <Pill tone="amber" icon={AlertTriangle}>Check validity</Pill>}
+                          </div>
+                          <p className="mt-0.5 text-[12.5px] text-calm">{p.summary}</p>
+                          <p className="mt-0.5 text-[11.5px] text-calm-faint">{day(p.createdAt)}</p>
+                        </div>
+                        <span className="tnum shrink-0 text-[15px] font-bold text-white">{p.overall}%</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="p-5"><Quiet>No psychometric attempts yet.</Quiet></div>
+              )}
+            </div>
+          </Section>
+
+          <Section className="mt-0" title="Recent 300-word essays" note="AI-graded on maritime authenticity, structure, grammar, and word target.">
+            <div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+              {d.essays.length > 0 ? (
+                <ul className="divide-y divide-border">
+                  {d.essays.map((e) => (
+                    <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {e.memberId ? (
+                            <Link to={on(`/teach/students/${e.memberId}`)} className="text-[14px] font-semibold text-white underline-offset-4 hover:underline">{e.studentName}</Link>
+                          ) : (
+                            <span className="text-[14px] font-semibold text-white">{e.studentName}</span>
+                          )}
+                          <Pill tone="slate" icon={PenLine} className="tnum">{e.wordCount}w</Pill>
+                          {e.pasted ? (
+                            <Pill tone="amber" icon={AlertTriangle}>Pasted</Pill>
+                          ) : (
+                            <Pill tone="emerald" icon={ShieldCheck}>Typed</Pill>
+                          )}
+                        </div>
+                        <p className="mt-0.5 line-clamp-2 text-[12.5px] text-calm">{e.promptTitle}</p>
+                        <p className="mt-0.5 text-[11.5px] text-calm-faint">{day(e.createdAt)}</p>
+                      </div>
+                      <span className="tnum shrink-0 text-[15px] font-bold text-white">{e.score}%</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="p-5"><Quiet>No essay submissions yet.</Quiet></div>
+              )}
+            </div>
+          </Section>
+        </div>
+      )}
     </>
   );
 }

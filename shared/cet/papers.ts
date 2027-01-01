@@ -14,6 +14,11 @@ export const SUBJECT_NAME: Record<Subject, string> = {
   physics: 'Physics', maths: 'Mathematics', chemistry: 'Chemistry', english: 'English', gk: 'General knowledge', aptitude: 'Aptitude',
 };
 
+export interface PaperSection {
+  subject: Subject;
+  minutes: number;
+}
+
 export interface Paper {
   id: string;
   name: string;
@@ -21,6 +26,8 @@ export interface Paper {
   company?: string;
   counts: Partial<Record<Subject, number>>;
   minutes: number;
+  /** Optional per-subject recommended/sectional time budgets (e.g. Great Eastern 5-part clock). */
+  sections?: readonly PaperSection[];
   /** Taken off for a wrong answer. A right one is worth 1. */
   wrong: number;
   basis: 'official' | 'reported' | 'ours';
@@ -57,7 +64,14 @@ export const PAPERS: readonly Paper[] = [
   {
     id: 'great-eastern', name: 'Great Eastern style test', company: 'great-eastern', minutes: 125, wrong: 0, basis: 'reported',
     counts: { aptitude: 24, maths: 20, chemistry: 18, english: 25, physics: 15 },
-    note: 'Candidates report five parts, each with a clock of its own: logic 35 minutes, maths 30, chemistry 15, English 25, physics 15. Here one clock runs for all of them, with five minutes to change over.',
+    sections: [
+      { subject: 'aptitude', minutes: 35 },
+      { subject: 'maths', minutes: 30 },
+      { subject: 'chemistry', minutes: 15 },
+      { subject: 'english', minutes: 25 },
+      { subject: 'physics', minutes: 15 },
+    ],
+    note: 'Candidates report five parts, each with a clock of its own: logic 35 minutes, maths 30, chemistry 15, English 25, physics 15. Sectional pacing timers guide each part alongside the overall clock.',
   },
   {
     id: 'fleet', name: 'Fleet Management style test', company: 'fleet', minutes: 30, wrong: 0.5, basis: 'reported',
@@ -72,7 +86,15 @@ export const PAPERS: readonly Paper[] = [
   {
     id: 'anglo-eastern', name: 'Anglo-Eastern style test', company: 'anglo-eastern', minutes: 120, wrong: 0.25, basis: 'reported',
     counts: { physics: 25, maths: 25, chemistry: 15, english: 15, gk: 10, aptitude: 10 },
-    note: 'Candidates report 100 Class 12 questions in two hours across PCM, English, general knowledge and aptitude, with negative marking. The exact subject split is ours.',
+    sections: [
+      { subject: 'physics', minutes: 30 },
+      { subject: 'maths', minutes: 30 },
+      { subject: 'chemistry', minutes: 15 },
+      { subject: 'english', minutes: 20 },
+      { subject: 'gk', minutes: 10 },
+      { subject: 'aptitude', minutes: 15 },
+    ],
+    note: 'Candidates report 100 Class 12 questions in two hours across PCM, English, general knowledge and aptitude, with negative marking. Sectional pace budgets are shown per subject.',
   },
   {
     id: 'bsm-torm-pcm', name: 'BSM / TORM Technical-PCM Mock', minutes: 90, wrong: 0.25, basis: 'ours',

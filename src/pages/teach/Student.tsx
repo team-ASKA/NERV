@@ -1,7 +1,8 @@
 /** One student: what they need now, KPIs, round & delivery analytics, interviews, topics, and record. */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, ChevronDown, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Brain, Calendar, ChevronDown, PenLine, ShieldAlert } from 'lucide-react';
+import { CURATED_DRIVES, TRACK_LABELS } from '../../../shared/drives';
 import type { ActionResult, StudentDetail } from '../../../shared/views';
 import { api } from '../../api/client';
 import { useAction, useApi, type Answer } from '../../api/useApi';
@@ -277,6 +278,83 @@ function Content({ d, answer }: { d: StudentDetail; answer: Answer<StudentDetail
                 </li>
               ))}
             </ul>
+          </div>
+        </Section>
+      )}
+
+      {d.prep && (d.prep.psychometric.length > 0 || d.prep.essays.length > 0 || d.prep.drives.length > 0) && (
+        <Section title="Psychometric, essays & sponsorship drives" note="16PF/SJT runs, 300-word essays, and shipping intakes this student is tracking.">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+                <Brain size={15} className="text-[rgb(var(--hue-violet))]" aria-hidden />
+                16PF &amp; SJT ({d.prep.psychometric.length})
+              </div>
+              {d.prep.psychometric.length > 0 ? (
+                <ul className="mt-3 divide-y divide-border">
+                  {d.prep.psychometric.slice(0, 5).map((p) => {
+                    const flagged = p.desirabilityFlag || (p.consistency !== null && p.consistency < 65);
+                    return (
+                      <li key={p.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 text-[13px] font-medium text-white">
+                            {p.kind === '16pf' ? '16PF Profile' : 'Shipboard SJT'}
+                            {flagged && <Pill tone="amber">Flag</Pill>}
+                          </span>
+                          <span className="block text-[11.5px] text-calm">{day(p.createdAt)}</span>
+                        </span>
+                        <span className="tnum text-[14px] font-bold text-white">{p.overall}%</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="mt-2 text-[13px] text-calm-faint">None taken yet.</p>}
+            </div>
+
+            <div className="rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+                <PenLine size={15} className="text-[rgb(var(--hue-emerald))]" aria-hidden />
+                300-word essays ({d.prep.essays.length})
+              </div>
+              {d.prep.essays.length > 0 ? (
+                <ul className="mt-3 divide-y divide-border">
+                  {d.prep.essays.slice(0, 5).map((e) => (
+                    <li key={e.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-medium text-white">{e.promptTitle}</span>
+                        <span className="tnum flex items-center gap-1.5 text-[11.5px] text-calm">
+                          {e.wordCount}w · {day(e.createdAt)}
+                          {e.pasted && <Pill tone="amber">Pasted</Pill>}
+                        </span>
+                      </span>
+                      <span className="tnum text-[14px] font-bold text-white">{e.score}%</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-[13px] text-calm-faint">No essays yet.</p>}
+            </div>
+
+            <div className="rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+                <Calendar size={15} className="text-[rgb(var(--hue-cyan))]" aria-hidden />
+                Tracked drives ({d.prep.drives.length})
+              </div>
+              {d.prep.drives.length > 0 ? (
+                <ul className="mt-3 divide-y divide-border">
+                  {d.prep.drives.slice(0, 6).map((dr) => {
+                    const label = CURATED_DRIVES.find((c) => c.key === dr.driveKey)?.companyName ?? (dr.driveKey.startsWith('inst:') ? 'Institute drive' : dr.driveKey);
+                    return (
+                      <li key={dr.driveKey} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                        <span className="truncate text-[13px] font-medium text-white">{label}</span>
+                        <Pill tone={dr.status === 'selected' ? 'emerald' : dr.status === 'interview_scheduled' || dr.status === 'test_done' ? 'violet' : dr.status === 'applied' ? 'blue' : 'slate'}>
+                          {TRACK_LABELS[dr.status]}
+                        </Pill>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="mt-2 text-[13px] text-calm-faint">Not tracking any drives yet.</p>}
+            </div>
           </div>
         </Section>
       )}

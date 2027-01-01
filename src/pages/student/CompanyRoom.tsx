@@ -1,6 +1,6 @@
 /** One company's room: pastel hero card, known facts as clean pill-badged rows, and the way in. */
 import { useParams } from 'react-router';
-import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Brain, Calendar, ExternalLink, PenLine, ShieldCheck } from 'lucide-react';
 import { COMPANIES_CHECKED, companyById, type Basis, type Fact } from '../../../shared/companies';
 import { Shell } from '../../components/Shell';
 import { LinkButton, PageTitle, Section, Wrong, day } from '../../components/parts';
@@ -38,9 +38,12 @@ export default function CompanyRoom() {
           </div>
           <BannerArt kind="companies" className="relative z-10 hidden h-[86px] w-[86px] shrink-0 sm:block" />
         </div>
-        <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-7">
+        <div className="flex flex-wrap items-center gap-2.5 px-5 py-4 sm:px-7">
           <Button size="lg" loading={go.busy} rightIcon={<ArrowRight size={16} aria-hidden />} onClick={() => go.start({ kind: 'panel', company: c.id })}>Start this interview</Button>
           <LinkButton size="lg" variant="secondary" to="/form">Look at my form</LinkButton>
+          <LinkButton size="sm" variant="ghost" to="/test/psychometric" leftIcon={<Brain size={14} aria-hidden />}>16PF &amp; SJT</LinkButton>
+          <LinkButton size="sm" variant="ghost" to={`/test/essay?company=${encodeURIComponent(c.id)}`} leftIcon={<PenLine size={14} aria-hidden />}>300-word essay</LinkButton>
+          <LinkButton size="sm" variant="ghost" to="/drives" leftIcon={<Calendar size={14} aria-hidden />}>Intake dates</LinkButton>
         </div>
       </div>
       <Wrong className="mt-3">{go.problem}</Wrong>

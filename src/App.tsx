@@ -36,6 +36,9 @@ const TestHome = page(() => import('./pages/test/Home'));
 const TestTopic = page(() => import('./pages/test/Topic'));
 const Sit = page(() => import('./pages/test/Sit'));
 const CustomSit = page(() => import('./pages/test/CustomSit'));
+const Psychometric = page(() => import('./pages/test/Psychometric'));
+const Essay = page(() => import('./pages/test/Essay'));
+const Drives = page(() => import('./pages/student/Drives'));
 const Interview = page(() => import('./pages/interview/Interview'));
 
 const Overview = page(() => import('./pages/teach/Overview'));
@@ -48,6 +51,7 @@ const TeachCurriculum = page(() => import('./pages/teach/Curriculum'));
 const Work = page(() => import('./pages/teach/Work'));
 const Staff = page(() => import('./pages/teach/Staff'));
 const TeachAsked = page(() => import('./pages/teach/Asked'));
+const TeachDrives = page(() => import('./pages/teach/Drives'));
 const Tests = page(() => import('./pages/teach/Tests'));
 const CustomTestDetail = page(() => import('./pages/teach/CustomTestDetail'));
 const TestReport = page(() => import('./pages/teach/TestReport'));
@@ -63,8 +67,8 @@ const Health = page(() => import('./pages/admin/Health'));
 const Usage = page(() => import('./pages/admin/Usage'));
 const Log = page(() => import('./pages/admin/Log'));
 
-const STUDENT = [Course, Lesson, Training, Practice, Reports, Report, Progress, Interviews, Interview, CompanyRoom, Form, Asked, TestHome, TestTopic, Sit, More, Help];
-const STAFF = [Students, Student, TeachReport, Batches, Batch, Work, Tests, TestReport];
+const STUDENT = [Course, Lesson, Training, Practice, Reports, Report, Progress, Interviews, Interview, CompanyRoom, Form, Asked, Drives, TestHome, TestTopic, Sit, Psychometric, Essay, More, Help];
+const STAFF = [Students, Student, TeachReport, Batches, Batch, Work, Tests, TestReport, TeachDrives];
 const ADMIN = [Questions, TestQuestions, Lessons, People, Health];
 
 /** What they will most likely open next is fetched once the page they are waiting for is there. */
@@ -136,6 +140,9 @@ export default function App() {
                   <Route path="/test" element={<TestHome />} />
                   <Route path="/test/topics/:id" element={<TestTopic />} />
                   <Route path="/test/custom/:id" element={<CustomSit />} />
+                  <Route path="/test/psychometric" element={<Psychometric />} />
+                  <Route path="/test/essay" element={<Essay />} />
+                  <Route path="/drives" element={<Drives />} />
                   <Route path="/interviews" element={<Interviews />} />
                   <Route path="/rooms" element={<Navigate to="/interviews#companies" replace />} />
                   <Route path="/rooms/:id" element={<CompanyRoom />} />
@@ -156,6 +163,7 @@ export default function App() {
                   <Route path="/teach/tests/custom/:id" element={<CustomTestDetail />} />
                   <Route path="/teach/tests/:id" element={<TestReport />} />
                   <Route path="/teach/asked" element={<TeachAsked />} />
+                  <Route path="/teach/drives" element={<TeachDrives />} />
                   <Route path="/teach/staff" element={<Staff />} />
                   <Route path="/teach/institute" element={<Institute />} />
                 </Route>

@@ -15,11 +15,16 @@ import type * as V from '../../shared/views.js';
 
 const WEEK_OF = new Map(CET_WEEKS.flatMap((w) => w.topics.map((t) => [t, w.week] as const)));
 /** What a list shows of an attempt. */
-export const pastView = (a: Pick<AttemptRow, 'id' | 'what' | 'kind' | 'finished_at' | 'started_at' | 'percent' | 'size' | 'answered'> & { marks: number | null }): V.CetPast => ({
-  id: a.id, what: a.what, name: nameOf(a.what), kind: a.kind, date: a.finished_at ?? a.started_at, percent: a.percent, marks: a.marks, size: a.size, answered: a.answered,
+export const pastView = (a: Pick<AttemptRow, 'id' | 'what' | 'kind' | 'finished_at' | 'started_at' | 'percent' | 'size' | 'answered' | 'fair_play'> & { marks: number | null }): V.CetPast => ({
+  id: a.id, what: a.what, name: nameOf(a.what), kind: a.kind, date: a.finished_at ?? a.started_at, percent: a.percent, marks: a.marks, size: a.size, answered: a.answered, fairPlay: a.fair_play ?? null,
 });
-export const PAST = sql`id, user_id, what, kind, started_at, finished_at, percent, size, answered, (result->>'marks')::float8 as marks`;
+export const PAST = sql`id, user_id, what, kind, started_at, finished_at, percent, size, answered, fair_play, (result->>'marks')::float8 as marks`;
 const Choice = Type.Integer({ minimum: 0, maximum: 3 });
+const FairPlayInput = Type.Object({
+  tabSwitches: Type.Integer({ minimum: 0, maximum: 500 }),
+  focusLosses: Type.Integer({ minimum: 0, maximum: 500 }),
+  fullscreenExits: Type.Integer({ minimum: 0, maximum: 500 }),
+});
 
 export function cetRoutes(app: App, s: Services): void {
   const { db, cet } = s;
@@ -56,7 +61,7 @@ export function cetRoutes(app: App, s: Services): void {
         return { week: w.week, title: w.title, topics: [...w.topics], test: { what, name: nameOf(what) } };
       }),
       papers: PAPERS.map((p) => ({
-        id: p.id, name: p.name, company: p.company ?? null, minutes: p.minutes, wrong: p.wrong, basis: p.basis, note: p.note, counts: p.counts, questions: sizeOf(p),
+        id: p.id, name: p.name, company: p.company ?? null, minutes: p.minutes, wrong: p.wrong, basis: p.basis, note: p.note, counts: p.counts, ...(p.sections ? { sections: p.sections } : {}), questions: sizeOf(p),
         ready: canFill(pool, p.counts), best: by.get(p.id)?.best ?? null, tries: by.get(p.id)?.tries ?? 0,
       })),
       subjects: SUBJECTS.map((x) => ({ id: x, name: SUBJECT_NAME[x], ready: canFill(pool, { [x]: SUBJECT_TEST.questions }), best: by.get(`subject:${x}`)?.best ?? null })),
@@ -90,18 +95,21 @@ export function cetRoutes(app: App, s: Services): void {
 
   app.put('/cet/attempts/:id/answers', {
     config: { gate: 'learner', limit: 'testAnswer' },
-    schema: { params: IdParams, body: Type.Object({ rev: Type.Integer({ minimum: 1, maximum: 1_000_000 }), answers: Type.String({ pattern: '^[0-3-]{1,200}$' }) }) },
-  }, async (req) => cet.save(who(req).user.id, req.params.id, req.body.rev, readAnswers(req.body.answers)));
+    schema: { params: IdParams, body: Type.Object({ rev: Type.Integer({ minimum: 1, maximum: 1_000_000 }), answers: Type.String({ pattern: '^[0-3-]{1,200}$' }), fairPlay: Maybe(FairPlayInput) }) },
+  }, async (req) => cet.save(who(req).user.id, req.params.id, req.body.rev, readAnswers(req.body.answers), req.body.fairPlay));
 
   app.post('/cet/attempts/:id/check', {
     config: { gate: 'learner', limit: 'testAnswer' },
     schema: { params: IdParams, body: Type.Object({ n: Type.Integer({ minimum: 0, maximum: 199 }), choice: Choice }) },
   }, async (req): Promise<V.CetChecked> => cet.check(who(req).user.id, req.params.id, req.body.n, req.body.choice));
 
-  app.post('/cet/attempts/:id/finish', { config: { gate: 'account' }, schema: { params: IdParams } }, async (req) => {
+  app.post('/cet/attempts/:id/finish', {
+    config: { gate: 'account' },
+    schema: { params: IdParams, body: Type.Optional(Type.Object({ fairPlay: Maybe(FairPlayInput) })) },
+  }, async (req) => {
     const uid = who(req).user.id;
     await cet.own(uid, req.params.id);
-    await cet.finish(uid, req.params.id);
+    await cet.finish(uid, req.params.id, req.body?.fairPlay);
     return { done: true };
   });
 }

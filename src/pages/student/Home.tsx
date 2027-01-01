@@ -6,6 +6,7 @@ import {
   BookOpen,
   BrainCircuit,
   Building2,
+  Calendar,
   Check,
   Clock,
   FilePenLine,
@@ -245,7 +246,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
 
       {/* Visual card grid: Explore */}
       <Section title="Explore">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link to="/course" className="block focus-visible:outline-none">
             <VisualCard
               tone="blue"
@@ -253,7 +254,7 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
               badge={data.week ? `W${data.week.number}` : '13 weeks'}
               badgeIcon={BookOpen}
               title={data.week ? sentence(data.week.title) : 'Course & Library'}
-              detail={data.resourcesCount > 0 ? `${data.resourcesCount} PDFs & resources` : 'Lessons & curriculum'}
+              detail={data.resourcesCount > 0 ? `${data.resourcesCount} PDFs, notes & DPPs` : 'Lessons, notes & DPPs'}
               footer={theme.length > 0 ? <SegmentedBar value={strong} max={theme.length} segments={Math.min(8, theme.length)} tone="blue" label="This week's mastery" /> : undefined}
             />
           </Link>
@@ -261,16 +262,26 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
             <VisualCard
               tone="amber"
               art="companies"
-              badge="Panels"
+              badge="23 panels"
               badgeIcon={Building2}
               title="Company rooms"
               detail="Sponsorship panel mocks"
             />
           </Link>
+          <Link to="/drives" className="block focus-visible:outline-none">
+            <VisualCard
+              tone="emerald"
+              art="form"
+              badge="Live intakes"
+              badgeIcon={Calendar}
+              title="Sponsorship drives"
+              detail="Deadlines & form tracker"
+            />
+          </Link>
           {data.history.length > 0 && !data.formFilled ? (
             <Link to="/form" className="block focus-visible:outline-none">
               <VisualCard
-                tone="emerald"
+                tone="violet"
                 art="form"
                 badge="3 min"
                 badgeIcon={UserRound}
@@ -283,10 +294,10 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
               <VisualCard
                 tone="cyan"
                 art="written"
-                badge="IMU-CET"
+                badge="CET · 16PF"
                 badgeIcon={FilePenLine}
-                title="Written tests"
-                detail="Papers, subjects & teacher tests"
+                title="Written & 16PF"
+                detail="Papers, 16PF & essays"
               />
             </Link>
           )}

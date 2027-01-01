@@ -10,7 +10,7 @@ import { COURSE_WEEKS, topicById } from '../../../shared/learning.js';
 import { IdParams, InstituteQuery, Maybe, Text, Uuid } from '../schemas.js';
 import type * as V from '../../../shared/views.js';
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
   'application/pdf',
   'application/epub+zip',
@@ -35,6 +35,7 @@ const ResourceKindSchema = Type.Union([
   Type.Literal('pdf'),
   Type.Literal('question_bank'),
   Type.Literal('notes'),
+  Type.Literal('dpp'),
   Type.Literal('link'),
 ]);
 
@@ -57,6 +58,7 @@ const QuestionInput = Type.Object({
   options: Type.Array(Text(300, 1), { minItems: 4, maxItems: 4 }),
   answer: Type.Integer({ minimum: 0, maximum: 3 }),
   solution: Maybe(Text(1_200)),
+  imageUrl: Maybe(Type.Union([Text(600), Type.Null()])),
 });
 
 export interface CurriculumRow {
@@ -75,6 +77,9 @@ export interface ResourceRow {
   batch_name?: string | null;
   week: number | null;
   kind: V.ResourceKind;
+  subject?: V.BankSubject;
+  chapter?: string;
+  download_locked?: boolean;
   title: string;
   description: string;
   url: string | null;
@@ -82,6 +87,8 @@ export interface ResourceRow {
   mime_type: string | null;
   file_size: number | null;
   has_file?: boolean;
+  completed?: boolean;
+  completed_count?: number;
   author_id: string | null;
   author_name: string;
   created_at: string;
@@ -96,6 +103,7 @@ interface BankRow {
   options: [string, string, string, string];
   answer: 0 | 1 | 2 | 3;
   solution: string;
+  image_url?: string | null;
   author_id: string | null;
   author_name: string;
   created_at: string;
@@ -104,6 +112,9 @@ interface BankRow {
 export const resourceView = (r: ResourceRow): V.ResourceItem => ({
   id: r.id,
   kind: r.kind,
+  subject: r.subject ?? 'general',
+  chapter: r.chapter ?? '',
+  downloadLocked: Boolean(r.download_locked),
   title: r.title,
   description: r.description,
   week: r.week,
@@ -116,6 +127,8 @@ export const resourceView = (r: ResourceRow): V.ResourceItem => ({
   fileSize: r.file_size,
   author: r.author_name,
   createdAt: r.created_at,
+  ...(r.completed !== undefined ? { completed: Boolean(r.completed) } : {}),
+  ...(r.completed_count !== undefined ? { completedCount: Number(r.completed_count) } : {}),
 });
 
 export async function mergedCurriculum(db: Db, instituteId: string): Promise<V.CurriculumWeekItem[]> {
@@ -193,7 +206,7 @@ function decodeUpload(file: { name: string; mimeType: string; dataBase64: string
   }
   const bytes = Buffer.from(cleanB64, 'base64');
   if (!bytes.length) throw invalid('The uploaded file is empty.', 'file');
-  if (bytes.length > MAX_FILE_BYTES) throw invalid('Files must be 10 MB or smaller.', 'file');
+  if (bytes.length > MAX_FILE_BYTES) throw invalid('Files must be 20 MB or smaller.', 'file');
   if (mimeType === 'application/pdf' && bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
     throw invalid('That file is not a valid PDF document.', 'file');
   }
@@ -217,15 +230,16 @@ export function curriculumRoutes(app: App, s: Services): void {
     const [weeks, resources, bank] = await Promise.all([
       mergedCurriculum(db, scope.instituteId),
       db.many<ResourceRow>(sql`
-        select r.id, r.institute_id, r.batch_id, b.name as batch_name, r.week, r.kind, r.title, r.description,
-               r.url, r.file_name, r.mime_type, r.file_size, (r.file_data is not null) as has_file,
+        select r.id, r.institute_id, r.batch_id, b.name as batch_name, r.week, r.kind, r.subject, r.chapter, r.download_locked,
+               r.title, r.description, r.url, r.file_name, r.mime_type, r.file_size, (r.file_data is not null) as has_file,
+               (select count(*)::int from resource_progress p where p.resource_id = r.id) as completed_count,
                r.author_id, r.author_name, r.created_at
           from institute_resources r left join batches b on b.id = r.batch_id
          where r.institute_id = ${scope.instituteId}
            ${scope.batches ? sql`and (r.batch_id is null or r.batch_id = any(${scope.batches}::uuid[]))` : sql``}
-         order by r.created_at desc limit 200`),
+         order by r.subject, r.chapter, r.created_at desc limit 250`),
       db.many<BankRow>(sql`
-        select id, subject, topic, level, text, options, answer, solution, author_id, author_name, created_at
+        select id, subject, topic, level, text, options, answer, solution, image_url, author_id, author_name, created_at
           from institute_question_bank
          where institute_id = ${scope.instituteId}
          order by created_at desc limit 500`),
@@ -235,7 +249,7 @@ export function curriculumRoutes(app: App, s: Services): void {
       resources: resources.map(resourceView),
       bank: bank.map((q) => ({
         id: q.id, subject: q.subject, topic: q.topic, level: q.level, text: q.text,
-        options: q.options, answer: q.answer, solution: q.solution, author: q.author_name, createdAt: q.created_at,
+        options: q.options, answer: q.answer, solution: q.solution, imageUrl: q.image_url ?? null, author: q.author_name, createdAt: q.created_at,
       })),
       canEditAll: scope.batches === null,
     };
@@ -299,11 +313,14 @@ export function curriculumRoutes(app: App, s: Services): void {
 
   app.post('/teach/resources', {
     config: write,
-    bodyLimit: 15 * 1024 * 1024,
+    bodyLimit: 28 * 1024 * 1024,
     schema: {
       querystring: InstituteQuery,
       body: Type.Object({
         kind: ResourceKindSchema,
+        subject: Maybe(BankSubjectSchema),
+        chapter: Maybe(Text(140)),
+        downloadLocked: Maybe(Type.Boolean()),
         title: Text(180, 1),
         description: Maybe(Text(1_500)),
         week: Maybe(Type.Union([Type.Integer({ minimum: 1, maximum: 26 }), Type.Null()])),
@@ -330,16 +347,59 @@ export function curriculumRoutes(app: App, s: Services): void {
     const authorName = c.member?.name || c.user.name || 'Your institute';
     const row = await db.one<ResourceRow>(sql`
       insert into institute_resources (
-        institute_id, batch_id, week, kind, title, description, url,
+        institute_id, batch_id, week, kind, subject, chapter, download_locked, title, description, url,
         file_name, mime_type, file_size, file_data, author_id, author_name
       ) values (
-        ${scope.instituteId}, ${b.batchId ?? null}, ${b.week ?? null}, ${b.kind}, ${title}, ${block(b.description ?? '', 1_500)}, ${url},
+        ${scope.instituteId}, ${b.batchId ?? null}, ${b.week ?? null}, ${b.kind}, ${b.subject ?? 'general'}, ${line(b.chapter ?? '', 140)}, ${Boolean(b.downloadLocked)}, ${title}, ${block(b.description ?? '', 1_500)}, ${url},
         ${uploaded?.name ?? null}, ${uploaded?.mimeType ?? null}, ${uploaded?.size ?? null}, ${uploaded?.bytes ?? null}, ${c.user.id}, ${authorName}
       )
-      returning id, institute_id, batch_id, week, kind, title, description, url, file_name, mime_type, file_size, (file_data is not null) as has_file, author_id, author_name, created_at`);
-    await audit(db, req, { action: 'resource.created', instituteId: scope.instituteId, detail: { kind: b.kind, title } });
+      returning id, institute_id, batch_id, week, kind, subject, chapter, download_locked, title, description, url, file_name, mime_type, file_size, (file_data is not null) as has_file, author_id, author_name, created_at`);
+    await audit(db, req, { action: 'resource.created', instituteId: scope.instituteId, detail: { kind: b.kind, title, downloadLocked: Boolean(b.downloadLocked) } });
     reply.status(201);
     return { resource: resourceView(row!) };
+  });
+
+  app.patch('/teach/resources/:id', {
+    config: write,
+    schema: {
+      params: IdParams,
+      querystring: InstituteQuery,
+      body: Type.Object({
+        kind: Maybe(ResourceKindSchema),
+        subject: Maybe(BankSubjectSchema),
+        chapter: Maybe(Text(140)),
+        downloadLocked: Maybe(Type.Boolean()),
+        title: Maybe(Text(180, 1)),
+        description: Maybe(Text(1_500)),
+        week: Maybe(Type.Union([Type.Integer({ minimum: 1, maximum: 26 }), Type.Null()])),
+      }),
+    },
+  }, async (req): Promise<{ resource: V.ResourceItem }> => {
+    const scope = await scopeOf(db, req);
+    const existing = await db.one<ResourceRow>(sql`
+      select id, institute_id, batch_id, week, kind, subject, chapter, download_locked, title, description, url,
+             file_name, mime_type, file_size, (file_data is not null) as has_file, author_id, author_name, created_at
+        from institute_resources
+       where id = ${req.params.id} and institute_id = ${scope.instituteId}`);
+    if (!existing) throw notFound('That resource');
+    if (scope.batches && existing.author_id !== who(req).user.id && !(existing.batch_id && scope.batches.includes(existing.batch_id))) {
+      throw forbidden('Only staff with access to this batch or the owner can edit it.');
+    }
+    const b = req.body;
+    const title = b.title === undefined ? existing.title : line(b.title, 180) || existing.title;
+    const updated = await db.one<ResourceRow>(sql`
+      update institute_resources
+         set kind = ${b.kind ?? existing.kind},
+             subject = ${b.subject ?? existing.subject ?? 'general'},
+             chapter = ${b.chapter === undefined ? existing.chapter ?? '' : line(b.chapter, 140)},
+             download_locked = ${b.downloadLocked === undefined ? Boolean(existing.download_locked) : b.downloadLocked},
+             title = ${title},
+             description = ${b.description === undefined ? existing.description : block(b.description, 1_500)},
+             week = ${b.week === undefined ? existing.week : b.week}
+       where id = ${existing.id}
+      returning id, institute_id, batch_id, week, kind, subject, chapter, download_locked, title, description, url, file_name, mime_type, file_size, (file_data is not null) as has_file, author_id, author_name, created_at`);
+    await audit(db, req, { action: 'resource.updated', instituteId: scope.instituteId, detail: { title } });
+    return { resource: resourceView(updated!) };
   });
 
   app.get('/teach/resources/:id/file', {
@@ -356,6 +416,8 @@ export function curriculumRoutes(app: App, s: Services): void {
       .header('content-type', row.mime_type || 'application/octet-stream')
       .header('content-disposition', `inline; filename="${safeFileName(row.file_name || 'resource')}"`)
       .header('x-content-type-options', 'nosniff')
+      .header('x-frame-options', 'SAMEORIGIN')
+      .header('content-security-policy', "default-src 'none'; frame-ancestors 'self'; object-src 'self'")
       .header('cache-control', 'private, no-store');
     return reply.send(row.file_data);
   });
@@ -381,10 +443,11 @@ export function curriculumRoutes(app: App, s: Services): void {
 
   app.post('/teach/question-bank', {
     config: write,
+    bodyLimit: 2 * 1024 * 1024,
     schema: {
       querystring: InstituteQuery,
       body: Type.Object({
-        questions: Type.Array(QuestionInput, { minItems: 1, maxItems: 100 }),
+        questions: Type.Array(QuestionInput, { minItems: 1, maxItems: 200 }),
       }),
     },
   }, async (req, reply): Promise<{ questions: V.BankQuestionItem[] }> => {
@@ -397,13 +460,14 @@ export function curriculumRoutes(app: App, s: Services): void {
       const opts = q.options.map((o) => line(o, 300));
       if (!text || opts.some((o) => !o)) throw invalid('Every question needs text and four options.', 'questions');
       if (new Set(opts.map((o) => o.toLowerCase())).size < 4) throw invalid('The four options for a question must be different.', 'questions');
+      const imgUrl = q.imageUrl ? safeUrl(q.imageUrl) : null;
       const row = await db.one<BankRow>(sql`
-        insert into institute_question_bank (institute_id, subject, topic, level, text, options, answer, solution, author_id, author_name)
-        values (${scope.instituteId}, ${q.subject}, ${line(q.topic ?? '', 120)}, ${q.level ?? 2}, ${text}, ${json(opts)}, ${q.answer}, ${block(q.solution ?? '', 1_200)}, ${c.user.id}, ${authorName})
-        returning id, subject, topic, level, text, options, answer, solution, author_id, author_name, created_at`);
+        insert into institute_question_bank (institute_id, subject, topic, level, text, options, answer, solution, image_url, author_id, author_name)
+        values (${scope.instituteId}, ${q.subject}, ${line(q.topic ?? '', 120)}, ${q.level ?? 2}, ${text}, ${json(opts)}, ${q.answer}, ${block(q.solution ?? '', 1_200)}, ${imgUrl}, ${c.user.id}, ${authorName})
+        returning id, subject, topic, level, text, options, answer, solution, image_url, author_id, author_name, created_at`);
       inserted.push({
         id: row!.id, subject: row!.subject, topic: row!.topic, level: row!.level, text: row!.text,
-        options: row!.options, answer: row!.answer, solution: row!.solution, author: row!.author_name, createdAt: row!.created_at,
+        options: row!.options, answer: row!.answer, solution: row!.solution, imageUrl: row!.image_url ?? null, author: row!.author_name, createdAt: row!.created_at,
       });
     }
     await audit(db, req, { action: 'question_bank.added', instituteId: scope.instituteId, detail: { count: inserted.length } });

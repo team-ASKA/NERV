@@ -3,23 +3,31 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   BookMarked,
   BookOpen,
+  ClipboardCheck,
   Download,
   ExternalLink,
+  Eye,
   FileQuestion,
+  FileSpreadsheet,
   FileText,
   Library,
   Link2,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
   Search,
   Trash2,
+  Unlock,
   Upload,
 } from 'lucide-react';
+import { parseCsv } from '../../../shared/csv';
 import { TOPICS } from '../../../shared/learning';
 import type { BankQuestionItem, BankSubject, CurriculumTopicRef, CurriculumWeekItem, ResourceItem, ResourceKind, TeachCurriculumView } from '../../../shared/views';
 import { api, words } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
+import { MathText, QuestionMedia } from '../../components/MathText';
+import { ResourceViewerModal } from '../../components/ResourceViewerModal';
 import { Shell } from '../../components/Shell';
 import { PageTitle, Stale, Wrong, day, pending, sentence } from '../../components/parts';
 import { ArtIcon, IconTile, Pill, ROUND_META, type Tone } from '../../components/visual';
@@ -38,6 +46,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const KIND_META: Record<ResourceKind, { label: string; tone: Tone; icon: typeof FileText }> = {
+  dpp: { label: 'DPP', tone: 'emerald', icon: ClipboardCheck },
   pdf: { label: 'PDF', tone: 'rose', icon: FileText },
   ebook: { label: 'Ebook', tone: 'violet', icon: BookMarked },
   question_bank: { label: 'Question Bank', tone: 'amber', icon: FileQuestion },
@@ -98,7 +107,7 @@ export default function Curriculum() {
             )}
             {tab === 'bank' && (
               <>
-                <Button variant="secondary" leftIcon={<Upload size={15} />} onClick={() => setBulkImport(true)}>Bulk paste</Button>
+                <Button variant="secondary" leftIcon={<FileSpreadsheet size={15} />} onClick={() => setBulkImport(true)}>Bulk CSV / paste</Button>
                 <Button leftIcon={<Plus size={15} />} onClick={() => setAddingQuestion(true)}>Add question</Button>
               </>
             )}
@@ -365,10 +374,24 @@ function WeekEditorModal({ week, onClose, onSaved }: { week: CurriculumWeekItem;
 function ResourcesTab({ resources, onAdd, onChanged }: { resources: ResourceItem[]; onAdd: () => void; onChanged: () => void }) {
   const { on } = useInstitute();
   const [kind, setKind] = useState<ResourceKind | 'all'>('all');
+  const [subject, setSubject] = useState<BankSubject | 'all'>('all');
+  const [preview, setPreview] = useState<ResourceItem | null>(null);
   const ask = useConfirm();
   const toast = useToast();
 
-  const shown = kind === 'all' ? resources : resources.filter((r) => r.kind === kind);
+  const shown = resources.filter(
+    (r) => (kind === 'all' || r.kind === kind) && (subject === 'all' || (r.subject || 'general') === subject),
+  );
+
+  const toggleLock = async (r: ResourceItem) => {
+    try {
+      await api.patch(on(`/teach/resources/${r.id}`), { downloadLocked: !r.downloadLocked });
+      toast.success(r.downloadLocked ? 'Download lock turned off.' : 'Download lock enabled (watermarked view-only).');
+      onChanged();
+    } catch (err) {
+      toast.error(words(err));
+    }
+  };
 
   const remove = async (r: ResourceItem) => {
     const ok = await ask({ title: `Delete "${r.title}"?`, body: 'Students will no longer be able to open or download this resource.', action: 'Delete', cancel: 'Keep' });
@@ -385,7 +408,7 @@ function ResourcesTab({ resources, onAdd, onChanged }: { resources: ResourceItem
   return (
     <div className="mt-5">
       <div className="flex flex-wrap items-center gap-1.5">
-        {(['all', 'pdf', 'ebook', 'question_bank', 'notes', 'link'] as const).map((k) => (
+        {(['all', 'dpp', 'notes', 'pdf', 'ebook', 'question_bank', 'link'] as const).map((k) => (
           <button
             key={k}
             type="button"
@@ -398,39 +421,73 @@ function ResourcesTab({ resources, onAdd, onChanged }: { resources: ResourceItem
             {k === 'all' ? 'All' : KIND_META[k].label} · {k === 'all' ? resources.length : resources.filter((r) => r.kind === k).length}
           </button>
         ))}
+        <Select value={subject} onChange={(e) => setSubject(e.target.value as BankSubject | 'all')} className="ml-auto w-44">
+          <option value="all">All subjects</option>
+          {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </Select>
       </div>
 
       {shown.length ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((r) => {
-            const m = KIND_META[r.kind];
+            const m = KIND_META[r.kind] ?? KIND_META.pdf;
             const href = r.hasFile ? on(`/api/v1/teach/resources/${r.id}/file`) : r.url || '#';
             return (
               <div key={r.id} className="flex flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
                 <div className="flex items-start justify-between gap-2">
                   <IconTile icon={m.icon} tone={m.tone} size="sm" />
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
                     <Pill tone={m.tone}>{m.label}</Pill>
+                    {r.downloadLocked && <Pill tone="amber" icon={Lock}>Locked</Pill>}
                     {r.week && <Pill tone="slate" className="tnum">W{r.week}</Pill>}
                     {r.batchName && <Pill tone="slate">{r.batchName}</Pill>}
                   </div>
                 </div>
                 <h3 className="mt-3 text-[15px] font-semibold leading-snug text-white">{r.title}</h3>
+                <p className="mt-0.5 text-[12px] text-calm-faint">
+                  {SUBJECTS.find((s) => s.id === r.subject)?.label ?? 'General'}
+                  {r.chapter ? ` · ${r.chapter}` : ''}
+                  {typeof r.completedCount === 'number' && r.completedCount > 0 ? ` · ${r.completedCount} done` : ''}
+                </p>
                 {r.description && <p className="mt-1 line-clamp-2 text-[12.5px] text-calm">{r.description}</p>}
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
                   <span className="tnum truncate text-[11.5px] text-calm-faint">
                     {r.hasFile ? `${formatSize(r.fileSize)} · ${day(r.createdAt)}` : `${r.author} · ${day(r.createdAt)}`}
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-primary px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-white/10"
-                    >
-                      {r.hasFile ? <Download size={12} /> : <ExternalLink size={12} />}
-                      Open
-                    </a>
+                  <div className="flex items-center gap-1">
+                    {r.hasFile && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleLock(r)}
+                        title={r.downloadLocked ? 'Unlock downloads' : 'Lock downloads (watermarked view-only)'}
+                        className={cn(
+                          'rounded-lg p-1.5 transition-colors hover:bg-primary',
+                          r.downloadLocked ? 'text-[rgb(var(--hue-amber))]' : 'text-calm hover:text-white',
+                        )}
+                      >
+                        {r.downloadLocked ? <Lock size={14} /> : <Unlock size={14} />}
+                      </button>
+                    )}
+                    {r.hasFile ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreview(r)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-primary px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-white/10"
+                      >
+                        <Eye size={12} />
+                        Preview
+                      </button>
+                    ) : (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-primary px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-white/10"
+                      >
+                        <ExternalLink size={12} />
+                        Open
+                      </a>
+                    )}
                     <button type="button" onClick={() => void remove(r)} className="rounded-lg p-1.5 text-calm hover:bg-primary hover:text-warning" aria-label={`Delete ${r.title}`}>
                       <Trash2 size={14} />
                     </button>
@@ -444,10 +501,16 @@ function ResourcesTab({ resources, onAdd, onChanged }: { resources: ResourceItem
         <div className="art-stage mt-6 rounded-[18px] border border-dashed p-10 text-center">
           <ArtIcon kind="library" size="xl" className="mx-auto" />
           <p className="mt-3 text-[15px] font-semibold text-white">No resources uploaded yet</p>
-          <p className="mt-1 text-[13px] text-calm">Upload PDFs, ebooks, question bank files, or study links for your students.</p>
+          <p className="mt-1 text-[13px] text-calm">Upload chapter-wise PDF notes, DPPs, ebooks, or question banks with optional watermark download lock.</p>
           <Button className="mt-4" leftIcon={<Upload size={15} />} onClick={onAdd}>Add first resource</Button>
         </div>
       )}
+
+      <ResourceViewerModal
+        resource={preview}
+        fileUrl={preview?.hasFile ? on(`/api/v1/teach/resources/${preview.id}/file`) : null}
+        onClose={() => setPreview(null)}
+      />
     </div>
   );
 }
@@ -456,7 +519,10 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
   const { on } = useInstitute();
   const toast = useToast();
   const save = useAction();
-  const [kind, setKind] = useState<ResourceKind>('pdf');
+  const [kind, setKind] = useState<ResourceKind>('dpp');
+  const [subject, setSubject] = useState<BankSubject>('physics');
+  const [chapter, setChapter] = useState('');
+  const [downloadLocked, setDownloadLocked] = useState(true);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [week, setWeek] = useState('');
@@ -469,8 +535,8 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
     setFileErr(null);
     const f = e.target.files?.[0];
     if (!f) return setFile(null);
-    if (f.size > 10 * 1024 * 1024) {
-      setFileErr('Files must be 10 MB or smaller.');
+    if (f.size > 20 * 1024 * 1024) {
+      setFileErr('Files must be 20 MB or smaller.');
       return;
     }
     const reader = new FileReader();
@@ -489,6 +555,9 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
     void save.run(async () => {
       await api.post(on('/teach/resources'), {
         kind,
+        subject,
+        chapter,
+        downloadLocked,
         title,
         description,
         week: week ? Number(week) : null,
@@ -498,6 +567,7 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
       });
       toast.success('Resource added.');
       setTitle('');
+      setChapter('');
       setDescription('');
       setUrl('');
       setFile(null);
@@ -506,17 +576,29 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Add resource">
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open={open} onClose={onClose} title="Add chapter resource or DPP">
+      <form onSubmit={submit} className="space-y-3.5">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Type">
             <Select value={kind} onChange={(e) => setKind(e.target.value as ResourceKind)}>
+              <option value="dpp">DPP (Daily Practice Problem)</option>
+              <option value="notes">Chapter Study Notes</option>
               <option value="pdf">PDF Document</option>
               <option value="ebook">Ebook (PDF / EPUB)</option>
               <option value="question_bank">Question Bank</option>
-              <option value="notes">Study Notes</option>
               <option value="link">Web Link</option>
             </Select>
+          </Field>
+          <Field label="Subject folder">
+            <Select value={subject} onChange={(e) => setSubject(e.target.value as BankSubject)}>
+              {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </Select>
+          </Field>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Chapter / module (optional)">
+            <Input value={chapter} onChange={(e) => setChapter(e.target.value)} placeholder="e.g. Ch 3 · Electrostatics" maxLength={140} />
           </Field>
           <Field label="Week (optional)">
             <Select value={week} onChange={(e) => setWeek(e.target.value)}>
@@ -527,7 +609,7 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
         </div>
 
         <Field label="Title">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. IMU-CET Physics Formula Handbook" required maxLength={180} />
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Electrostatics DPP #4 (25 PYQs)" required maxLength={180} />
         </Field>
 
         <Field label="Short note (optional)">
@@ -540,7 +622,7 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
           </Field>
         )}
 
-        <Field label="Upload file (PDF, EPUB, DOCX, TXT, CSV, JSON — max 10 MB)">
+        <Field label="Upload file (PDF, EPUB, DOCX, TXT, CSV, JSON — max 20 MB)">
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-border-strong bg-primary/50 px-4 py-3 text-[13.5px] text-calm hover:border-white/40 hover:text-white">
             <span className="flex items-center gap-2 truncate">
               <Upload size={16} />
@@ -550,6 +632,14 @@ function ResourceModal({ open, batches, onClose, onSaved }: { open: boolean; bat
           </label>
           {fileErr && <p className="mt-1 text-[12.5px] text-warning">{fileErr}</p>}
         </Field>
+
+        <label className="flex items-start gap-2.5 rounded-xl border border-border bg-primary/40 px-3.5 py-2.5 text-[13px] text-white">
+          <input type="checkbox" checked={downloadLocked} onChange={(e) => setDownloadLocked(e.target.checked)} className="mt-0.5 h-4 w-4 accent-white" />
+          <span>
+            <span className="block font-medium">Protect with student watermark & lock downloads</span>
+            <span className="block text-[12px] text-calm">Opens inside NERV’s watermarked viewer with download & print shortcuts hidden.</span>
+          </span>
+        </label>
 
         <Field label="Or paste an external URL (https://...)">
           <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." />
@@ -613,15 +703,16 @@ function BankTab({ questions, onAdd, onBulk, onChanged }: { questions: BankQuest
                   <Trash2 size={14} />
                 </button>
               </div>
-              <p className="mt-2.5 whitespace-pre-line text-[14.5px] font-medium text-white">{q.text}</p>
+              <p className="mt-2.5 whitespace-pre-line text-[14.5px] font-medium text-white"><MathText text={q.text} /></p>
+              <QuestionMedia imageUrl={q.imageUrl} />
               <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
                 {q.options.map((opt, idx) => (
                   <div key={idx} className={cn('rounded-lg border px-2.5 py-1.5 text-[13px]', idx === q.answer ? 'border-[rgb(var(--edge-emerald))] bg-[rgb(var(--tint-emerald))]/45 text-white font-medium' : 'border-border bg-primary/30 text-calm')}>
-                    {String.fromCharCode(65 + idx)}. {opt}
+                    {String.fromCharCode(65 + idx)}. <MathText text={opt} />
                   </div>
                 ))}
               </div>
-              {q.solution && <p className="mt-2 text-[12.5px] text-calm">Solution: {q.solution}</p>}
+              {q.solution && <p className="mt-2 text-[12.5px] text-calm">Solution: <MathText text={q.solution} /></p>}
             </li>
           ))}
         </ul>
@@ -648,6 +739,7 @@ function QuestionModal({ open, onClose, onSaved }: { open: boolean; onClose: () 
   const [topic, setTopic] = useState('');
   const [level, setLevel] = useState(2);
   const [text, setText] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [opts, setOpts] = useState<[string, string, string, string]>(['', '', '', '']);
   const [answer, setAnswer] = useState(0);
   const [solution, setSolution] = useState('');
@@ -656,10 +748,11 @@ function QuestionModal({ open, onClose, onSaved }: { open: boolean; onClose: () 
     e.preventDefault();
     void save.run(async () => {
       await api.post(on('/teach/question-bank'), {
-        questions: [{ subject, topic, level, text, options: opts, answer, solution }],
+        questions: [{ subject, topic, level, text, options: opts, answer, solution, imageUrl: imageUrl.trim() || null }],
       });
       toast.success('Question saved to bank.');
       setText('');
+      setImageUrl('');
       setOpts(['', '', '', '']);
       setSolution('');
       onSaved();
@@ -686,8 +779,17 @@ function QuestionModal({ open, onClose, onSaved }: { open: boolean; onClose: () 
             </Select>
           </Field>
         </div>
-        <Field label="Question">
+        <Field label="Question (supports LaTeX math like $F = \\frac{mv^2}{r}$)">
           <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} required placeholder="Enter the question text..." />
+        </Field>
+        {text.includes('$') && (
+          <div className="rounded-lg border border-border bg-primary/40 px-3 py-2 text-[13.5px] text-white">
+            <span className="mr-2 text-[11px] uppercase text-calm">Preview:</span>
+            <MathText text={text} />
+          </div>
+        )}
+        <Field label="Diagram image URL (optional https://...)">
+          <Input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." />
         </Field>
         <div className="grid gap-2 sm:grid-cols-2">
           {opts.map((v, i) => (
@@ -708,7 +810,7 @@ function QuestionModal({ open, onClose, onSaved }: { open: boolean; onClose: () 
             <option value="3">Option D</option>
           </Select>
         </Field>
-        <Field label="Solution / explanation">
+        <Field label="Solution / explanation (supports $...$ math)">
           <Textarea rows={2} value={solution} onChange={(e) => setSolution(e.target.value)} placeholder="Brief explanation shown after submission..." />
         </Field>
         <Wrong>{save.problem}</Wrong>
@@ -721,76 +823,229 @@ function QuestionModal({ open, onClose, onSaved }: { open: boolean; onClose: () 
   );
 }
 
+const VALID_SUBJECTS = new Set<string>(SUBJECTS.map((s) => s.id));
+const CSV_TEMPLATE = [
+  'subject,topic,level,question,option_a,option_b,option_c,option_d,answer,solution',
+  'physics,Kinematics,2,"A car accelerates from rest at $2\\text{ m/s}^2$ for 5 s. Distance covered is?",10 m,25 m,50 m,20 m,B,"$s = \\frac{1}{2}at^2 = \\frac{1}{2}(2)(25) = 25$ m."',
+  'maths,Trigonometry,1,"Value of $\\sin^2 30^\\circ + \\cos^2 30^\\circ$ is?",0,1,0.5,2,B,"Fundamental identity $\\sin^2\\theta + \\cos^2\\theta = 1$."',
+].join('\n');
+
 function BulkQuestionModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const { on } = useInstitute();
   const toast = useToast();
   const save = useAction();
+  const [mode, setMode] = useState<'csv' | 'paste'>('csv');
   const [subject, setSubject] = useState<BankSubject>('physics');
   const [topic, setTopic] = useState('');
   const [raw, setRaw] = useState('');
+  const [csvName, setCsvName] = useState<string | null>(null);
+  const [csvRows, setCsvRows] = useState<Array<{ subject: BankSubject; topic: string; level: number; text: string; options: [string, string, string, string]; answer: number; solution: string }>>([]);
   const [parseErr, setParseErr] = useState<string | null>(null);
+
+  const downloadTemplate = () => {
+    const blob = new Blob([CSV_TEMPLATE], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'nerv-questions-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const onCsvFile = (e: ChangeEvent<HTMLInputElement>) => {
+    setParseErr(null);
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setCsvName(f.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const rows = parseCsv(content);
+      if (rows.length < 2) {
+        setParseErr('CSV file needs a header row and at least one question row.');
+        setCsvRows([]);
+        return;
+      }
+      const header = rows[0]!.map((h) => h.trim().toLowerCase());
+      const col = (names: string[]) => header.findIndex((h) => names.includes(h));
+      const iSub = col(['subject']);
+      const iTop = col(['topic', 'chapter']);
+      const iLvl = col(['level', 'difficulty']);
+      const iQ = col(['question', 'text', 'q']);
+      const iA = col(['option_a', 'a', 'opt_a', 'option1']);
+      const iB = col(['option_b', 'b', 'opt_b', 'option2']);
+      const iC = col(['option_c', 'c', 'opt_c', 'option3']);
+      const iD = col(['option_d', 'd', 'opt_d', 'option4']);
+      const iAns = col(['answer', 'correct', 'right']);
+      const iSol = col(['solution', 'explanation']);
+      if (iQ < 0 || iA < 0 || iB < 0 || iC < 0 || iD < 0 || iAns < 0) {
+        setParseErr('Missing required columns. Download the template CSV for exact headers (question, option_a..d, answer).');
+        setCsvRows([]);
+        return;
+      }
+      const parsed: typeof csvRows = [];
+      for (let r = 1; r < rows.length; r++) {
+        const line = rows[r]!;
+        const qText = (line[iQ] ?? '').trim();
+        if (!qText) continue;
+        const opts: [string, string, string, string] = [
+          (line[iA] ?? '').trim(),
+          (line[iB] ?? '').trim(),
+          (line[iC] ?? '').trim(),
+          (line[iD] ?? '').trim(),
+        ];
+        if (opts.some((o) => !o)) {
+          setParseErr(`Row ${r + 1}: all four options are required.`);
+          return;
+        }
+        const key = (line[iAns] ?? '').trim().toUpperCase();
+        const ans = ['A', '1'].includes(key) ? 0 : ['B', '2'].includes(key) ? 1 : ['C', '3'].includes(key) ? 2 : ['D', '4'].includes(key) ? 3 : -1;
+        if (ans < 0) {
+          setParseErr(`Row ${r + 1}: answer must be A, B, C, D or 1-4.`);
+          return;
+        }
+        const rawSub = (iSub >= 0 ? line[iSub] ?? '' : '').trim().toLowerCase();
+        const subj = (VALID_SUBJECTS.has(rawSub) ? rawSub : subject) as BankSubject;
+        const lvlNum = iLvl >= 0 ? Number(line[iLvl]) : 2;
+        parsed.push({
+          subject: subj,
+          topic: (iTop >= 0 ? line[iTop] ?? '' : '').trim() || topic,
+          level: lvlNum >= 1 && lvlNum <= 3 ? Math.round(lvlNum) : 2,
+          text: qText,
+          options: opts,
+          answer: ans,
+          solution: iSol >= 0 ? (line[iSol] ?? '').trim() : '',
+        });
+      }
+      if (!parsed.length) {
+        setParseErr('No valid questions found in that CSV file.');
+        return;
+      }
+      if (parsed.length > 200) {
+        setParseErr('Import up to 200 questions per CSV file.');
+        return;
+      }
+      setCsvRows(parsed);
+    };
+    reader.readAsText(f);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setParseErr(null);
-    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const parsed: Array<{ subject: BankSubject; topic: string; level: number; text: string; options: [string, string, string, string]; answer: number; solution: string }> = [];
-    for (let i = 0; i < lines.length; i++) {
-      const parts = lines[i]!.split('|').map((p) => p.trim());
-      if (parts.length < 6) {
-        setParseErr(`Line ${i + 1}: expected "Question | Opt A | Opt B | Opt C | Opt D | A/B/C/D | Optional solution".`);
-        return;
+    let parsed = csvRows;
+    if (mode === 'paste') {
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      parsed = [];
+      for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i]!.split('|').map((p) => p.trim());
+        if (parts.length < 6) {
+          setParseErr(`Line ${i + 1}: expected "Question | Opt A | Opt B | Opt C | Opt D | A/B/C/D | Optional solution".`);
+          return;
+        }
+        const key = parts[5]!.toUpperCase();
+        const idx = ['A', '1'].includes(key) ? 0 : ['B', '2'].includes(key) ? 1 : ['C', '3'].includes(key) ? 2 : ['D', '4'].includes(key) ? 3 : -1;
+        if (idx < 0) {
+          setParseErr(`Line ${i + 1}: answer column must be A, B, C, D or 1-4.`);
+          return;
+        }
+        parsed.push({
+          subject,
+          topic,
+          level: 2,
+          text: parts[0]!,
+          options: [parts[1]!, parts[2]!, parts[3]!, parts[4]!],
+          answer: idx,
+          solution: parts[6] ?? '',
+        });
       }
-      const key = parts[5]!.toUpperCase();
-      const idx = ['A', '1'].includes(key) ? 0 : ['B', '2'].includes(key) ? 1 : ['C', '3'].includes(key) ? 2 : ['D', '4'].includes(key) ? 3 : -1;
-      if (idx < 0) {
-        setParseErr(`Line ${i + 1}: answer column must be A, B, C, D or 1-4.`);
-        return;
-      }
-      parsed.push({
-        subject,
-        topic,
-        level: 2,
-        text: parts[0]!,
-        options: [parts[1]!, parts[2]!, parts[3]!, parts[4]!],
-        answer: idx,
-        solution: parts[6] ?? '',
-      });
     }
-    if (!parsed.length) return setParseErr('Paste at least one question line.');
+    if (!parsed.length) return setParseErr(mode === 'csv' ? 'Upload a CSV file first.' : 'Paste at least one question line.');
     void save.run(async () => {
       await api.post(on('/teach/question-bank'), { questions: parsed });
-      toast.success(`Added ${parsed.length} questions.`);
+      toast.success(`Imported ${parsed.length} questions.`);
       setRaw('');
+      setCsvRows([]);
+      setCsvName(null);
       onSaved();
     });
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Bulk paste questions">
+    <Modal open={open} onClose={onClose} title="Bulk upload questions (CSV / Excel or paste)">
       <form onSubmit={submit} className="space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMode('csv')}
+              className={cn('rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold', mode === 'csv' ? 'border-accent bg-accent text-accent-on' : 'border-border bg-primary text-calm hover:text-white')}
+            >
+              CSV / Excel file
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('paste')}
+              className={cn('rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold', mode === 'paste' ? 'border-accent bg-accent text-accent-on' : 'border-border bg-primary text-calm hover:text-white')}
+            >
+              Quick pipe paste
+            </button>
+          </div>
+          <button type="button" onClick={downloadTemplate} className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent hover:underline">
+            <Download size={13} />
+            CSV template
+          </button>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Subject">
+          <Field label="Default subject">
             <Select value={subject} onChange={(e) => setSubject(e.target.value as BankSubject)}>
               {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </Select>
           </Field>
-          <Field label="Topic tag (optional)">
+          <Field label="Default topic tag (optional)">
             <Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Kinematics" />
           </Field>
         </div>
-        <Field label="One question per line: Question | A | B | C | D | Right (A-D) | Solution">
-          <Textarea
-            rows={7}
-            value={raw}
-            onChange={(e) => setRaw(e.target.value)}
-            placeholder={'SI unit of pressure is? | Newton | Pascal | Joule | Watt | B | Pressure is force per unit area (N/m^2 = Pa).'}
-          />
-        </Field>
+
+        {mode === 'csv' ? (
+          <div className="space-y-2.5">
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-border-strong bg-primary/50 px-4 py-4 text-[13.5px] text-calm hover:border-white/40 hover:text-white">
+              <span className="flex items-center gap-2 truncate">
+                <FileSpreadsheet size={16} />
+                {csvName ? `${csvName} (${csvRows.length} ready)` : 'Choose .csv file (export from Excel / Sheets)'}
+              </span>
+              <input type="file" accept=".csv,text/csv" onChange={onCsvFile} className="sr-only" />
+            </label>
+            {csvRows.length > 0 && (
+              <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-primary/40 p-3 text-[12px]">
+                <p className="mb-1.5 font-semibold text-white">Preview ({csvRows.length} questions ready):</p>
+                <ul className="space-y-1 text-calm">
+                  {csvRows.slice(0, 5).map((q, i) => (
+                    <li key={i} className="truncate">
+                      <span className="text-calm-faint">{i + 1}. [{q.subject}]</span> <MathText text={q.text} />
+                    </li>
+                  ))}
+                  {csvRows.length > 5 && <li className="text-calm-faint">...and {csvRows.length - 5} more</li>}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : (
+          <Field label="One question per line: Question | A | B | C | D | Right (A-D) | Solution">
+            <Textarea
+              rows={7}
+              value={raw}
+              onChange={(e) => setRaw(e.target.value)}
+              placeholder={'SI unit of pressure is? | Newton | Pascal | Joule | Watt | B | Pressure is force per unit area ($N/m^2 = Pa$).'}
+            />
+          </Field>
+        )}
+
         <Wrong>{parseErr ?? save.problem}</Wrong>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={save.busy}>Import questions</Button>
+          <Button type="submit" loading={save.busy}>Import {mode === 'csv' && csvRows.length ? `${csvRows.length} ` : ''}questions</Button>
         </div>
       </form>
     </Modal>
