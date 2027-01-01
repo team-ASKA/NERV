@@ -8,6 +8,7 @@ describe('patience', () => {
   });
   it('answers a finished thought quickly', () => {
     expect(patience('The ship floats because it displaces water equal to its own weight, so the upthrust balances the weight.')).toBeLessThanOrEqual(700);
+    expect(patience('जहाज इसलिए तैरता है क्योंकि वह अपने वजन के बराबर पानी हटाता है और उत्प्लावन बल उसे ऊपर रखता है।')).toBeLessThanOrEqual(700);
     expect(patience("I don't know, sir.")).toBeLessThanOrEqual(600);
     expect(patience("That's all, sir.")).toBeLessThanOrEqual(600);
   });
@@ -62,11 +63,11 @@ describe('the running transcript', () => {
 
 describe('what was said', () => {
   it('spots a request to repeat, not an answer about repeating', () => {
-    for (const t of ['Could you repeat that?', 'Sorry sir, I did not hear the question.', 'phir se boliye', 'Can you say that again please']) expect(isRepeatRequest(t), t).toBe(true);
+    for (const t of ['Could you repeat that?', 'Sorry sir, I did not hear the question.', 'phir se boliye', 'फिर से बोलिए', 'Can you say that again please']) expect(isRepeatRequest(t), t).toBe(true);
     for (const t of ['I would say that safety comes first.', 'I repeat the drill every week so that everyone on board knows their muster station and duties well.', '']) expect(isRepeatRequest(t), t).toBe(false);
   });
   it('tells a nod from an answer', () => {
-    for (const t of ['Okay sir.', 'Yes.', 'Hmm', 'Haan ji']) expect(isNod(t), t).toBe(true);
+    for (const t of ['Okay sir.', 'Yes.', 'Hmm', 'Haan ji', 'हाँ जी']) expect(isNod(t), t).toBe(true);
     for (const t of ['Yes, because of upthrust', 'No', 'Archimedes', '']) expect(isNod(t), t).toBe(false);
   });
   it('drops our own question coming back through the speakers', () => {

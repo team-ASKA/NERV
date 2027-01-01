@@ -59,6 +59,12 @@ export interface AiConfig {
   otherLiveModel: string;
   geminiKey: string;
   geminiModel: string;
+  /** Sarvam AI key: when set, Sarvam Bulbul speaks with Indian voices and Saaras hears English, Hindi & Hinglish. */
+  sarvamKey: string;
+  sarvamTtsModel: string;
+  sarvamSttModel: string;
+  /** Sarvam Bulbul speaker names for the three panelists. */
+  sarvamVoices: Record<Panelist, string>;
   /** Amazon Polly's names for the three on the panel. */
   voices: Record<Panelist, Voice>;
   /** Requests a minute allowed by each provider account. 0 means not limited here. */
@@ -72,7 +78,7 @@ export interface Voice {
   engine: string;
 }
 
-export type Provider = 'bedrock' | 'other' | 'gemini' | 'polly' | 'transcribe';
+export type Provider = 'bedrock' | 'other' | 'gemini' | 'polly' | 'transcribe' | 'sarvam';
 
 export class ConfigError extends Error {
   constructor(readonly problems: string[]) {
@@ -164,6 +170,11 @@ export function loadConfig(env: Env = process.env): Config {
     return { name: m?.[1] ?? '', engine: m?.[2] ?? '' };
   };
 
+  const sarvamTtsModel = s('SARVAM_TTS_MODEL', 'bulbul:v4-flash');
+  const sarvamDefaults = sarvamTtsModel === 'bulbul:v3'
+    ? { hr: 'priya', captain: 'aditya', chief: 'roopa' }
+    : { hr: 'simran_enhi_companion', captain: 'shubh_enhi_banking', chief: 'shalini_enhi_customer' };
+
   const smtpUrl = s('SMTP_URL') || null;
   if (smtpUrl && !/^smtps?:\/\//.test(smtpUrl)) problems.push('SMTP_URL must look like smtps://user:password@mail.example.com:465');
   if (smtpUrl && !s('MAIL_FROM')) problems.push('MAIL_FROM is needed with SMTP_URL. Example: NERV <no-reply@example.com>');
@@ -203,6 +214,14 @@ export function loadConfig(env: Env = process.env): Config {
       otherLiveModel: s('LLM_LIVE_MODEL', s('LLM_MODEL')),
       geminiKey: s('GEMINI_API_KEY'),
       geminiModel: s('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+      sarvamKey: s('SARVAM_API_KEY'),
+      sarvamTtsModel,
+      sarvamSttModel: s('SARVAM_STT_MODEL', 'saaras:v4'),
+      sarvamVoices: {
+        hr: s('SARVAM_VOICE_HR', s('SARVAM_TTS_SPEAKER', sarvamDefaults.hr)),
+        captain: s('SARVAM_VOICE_CAPTAIN', sarvamDefaults.captain),
+        chief: s('SARVAM_VOICE_CHIEF', sarvamDefaults.chief),
+      },
       voices: { hr: voice('POLLY_VOICE', 'Kajal:neural'), captain: voice('POLLY_VOICE_CAPTAIN', 'Arjun:generative'), chief: voice('POLLY_VOICE_CHIEF', 'Kiara:generative') },
       rpm: {
         bedrock: int('BEDROCK_RPM', 0, 0, 100_000),
@@ -210,12 +229,13 @@ export function loadConfig(env: Env = process.env): Config {
         gemini: int('GEMINI_RPM', 0, 0, 100_000),
         polly: int('POLLY_RPM', 0, 0, 100_000),
         transcribe: int('TRANSCRIBE_RPM', 0, 0, 100_000),
+        sarvam: int('SARVAM_RPM', 0, 0, 100_000),
       },
       dailyLimit: int('AI_DAILY_LIMIT', 1_000, 0, 1_000_000),
     },
   };
   for (const name of Object.keys(env)) {
-    if (/^VITE_.*(SECRET|PASSWORD|AWS|GEMINI|LLM|DATABASE)/.test(name) && s(name)) problems.push(`${name} would be compiled into the public page. Remove it.`);
+    if (/^VITE_.*(SECRET|PASSWORD|AWS|GEMINI|LLM|SARVAM|DATABASE)/.test(name) && s(name)) problems.push(`${name} would be compiled into the public page. Remove it.`);
   }
   if (problems.length) throw new ConfigError(problems);
   return config;

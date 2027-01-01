@@ -7,7 +7,7 @@
  * student part of their answer.
  */
 
-const words = (t: string): string[] => t.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+const words = (t: string): string[] => t.toLowerCase().match(/[\p{L}\p{M}\d']+/gu) ?? [];
 
 /** Nobody ends an answer on one of these. */
 const UNFINISHED = new Set(
@@ -60,7 +60,7 @@ export function patience(answer: string, wait = USUAL): number {
   const w = words(answer);
   if (!w.length) return 2_500;
   const last = w[w.length - 1]!;
-  if (HESITATION.test(answer.trim().replace(/[.!?]+$/, '')) || UNFINISHED.has(last)) return 2_200;
+  if (HESITATION.test(answer.trim().replace(/[.!?।]+$/, '')) || UNFINISHED.has(last)) return 2_200;
   if (isDone(answer)) return QUICKEST;
   // Two or three words are often the start of something longer.
   if (w.length < 6) return Math.round(wait * 1.9);
@@ -85,7 +85,7 @@ const isDone = (answer: string): boolean =>
  * match throws away a real answer.
  */
 const REPEAT =
-  /\b(repeat|say)\s+(that|it|the question|this|your question)(\s+(again|once more|one more time))?\b|\b(come again|one more time|once again please|(didn'?t|did not|couldn'?t|could not) (hear|catch|get) (you|that|it|the question))\b|\b(phir se|fir se|dobara|ek baar aur)\b/i;
+  /\b(repeat|say)\s+(that|it|the question|this|your question)(\s+(again|once more|one more time))?\b|\b(come again|one more time|once again please|(didn'?t|did not|couldn'?t|could not) (hear|catch|get) (you|that|it|the question))\b|\b(phir se|fir se|dobara|ek baar aur)\b|फिर से|दोबारा|एक बार और/iu;
 /** "say that" alone is not a repeat request; "say that again" is. */
 const BARE_SAY = /\bsay\s+(that|it|the question|this|your question)\b(?!\s+(again|once more|one more time))/i;
 
@@ -94,7 +94,7 @@ export function isRepeatRequest(text: string): boolean {
   return Boolean(clean) && clean.split(/\s+/).length <= 14 && REPEAT.test(clean) && !BARE_SAY.test(clean);
 }
 
-const NODS = new Set('yes yeah yep ya ok okay okey sure right hmm hm mm mhm haan ha ji sir madam maam ma\'am thank thanks you understood fine alright all good morning afternoon evening hello hi'.split(' '));
+const NODS = new Set('yes yeah yep ya ok okay okey sure right hmm hm mm mhm haan ha ji sir madam maam ma\'am thank thanks you understood fine alright all good morning afternoon evening hello hi हाँ हां जी ठीक नमस्ते'.split(' '));
 
 /** "Okay sir" said over the question is a nod, not the answer to it. */
 export function isNod(text: string): boolean {

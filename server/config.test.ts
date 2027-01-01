@@ -39,6 +39,30 @@ describe('settings of a live site', () => {
   it('refuse an address without a certificate, and a secret that would be published', () => {
     expect(problems({ ...LIVE, SITE_DOMAIN: '', PUBLIC_URL: 'http://learn.example.com' })).toEqual([expect.stringContaining('https://')]);
     expect(problems({ ...LIVE, VITE_GEMINI_API_KEY: 'AIza' })).toEqual([expect.stringContaining('VITE_GEMINI_API_KEY')]);
+    expect(problems({ ...LIVE, VITE_SARVAM_API_KEY: 'sk_test' })).toEqual([expect.stringContaining('VITE_SARVAM_API_KEY')]);
+  });
+
+  it('loads Sarvam speech settings with Indian bilingual panelist defaults', () => {
+    expect(loadConfig({ ...LIVE, SARVAM_API_KEY: 'sk_live_test' }).ai).toMatchObject({
+      sarvamKey: 'sk_live_test',
+      sarvamTtsModel: 'bulbul:v4-flash',
+      sarvamSttModel: 'saaras:v4',
+      sarvamVoices: {
+        hr: 'simran_enhi_companion',
+        captain: 'shubh_enhi_banking',
+        chief: 'shalini_enhi_customer',
+      },
+    });
+    expect(loadConfig({ ...LIVE, SARVAM_API_KEY: 'sk_live_test', SARVAM_TTS_MODEL: 'bulbul:v3' }).ai.sarvamVoices).toEqual({
+      hr: 'priya',
+      captain: 'aditya',
+      chief: 'roopa',
+    });
+    expect(loadConfig({ ...LIVE, SARVAM_API_KEY: 'sk_live_test', SARVAM_VOICE_HR: 'ishita_enhi_companion', SARVAM_VOICE_CAPTAIN: 'dev_en_conversational' }).ai.sarvamVoices).toMatchObject({
+      hr: 'ishita_enhi_companion',
+      captain: 'dev_en_conversational',
+      chief: 'shalini_enhi_customer',
+    });
   });
 
   it('name the models and voices, and take others', () => {

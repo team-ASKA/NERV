@@ -16,6 +16,7 @@ import { makeMailer, type Mailer } from './lib/mail.js';
 import { teller } from './lib/problems.js';
 import { Usage } from './lib/usage.js';
 import { Clips } from './voice/clips.js';
+import { SarvamSpeech } from './voice/sarvam.js';
 import { AmazonSpeech, type Speech } from './voice/speech.js';
 
 export interface Services {
@@ -40,7 +41,7 @@ export function makeServices(cfg: Config, db: Db, log: FastifyBaseLogger, swap: 
   const gate = new Gate(cfg.ai.rpm);
   const tell = teller(db, log);
   const model = swap.model ?? new Llm(cfg.ai, gate, usage, log, tell);
-  const speech = swap.speech ?? new AmazonSpeech(cfg.ai, gate, usage, log, tell);
+  const speech = swap.speech ?? (cfg.ai.sarvamKey ? new SarvamSpeech(cfg.ai, gate, usage, log, tell) : new AmazonSpeech(cfg.ai, gate, usage, log, tell));
   const s: Services = {
     cfg, db, log, usage, model, speech,
     limiter: swap.limiter ?? new Limiter(),

@@ -13,7 +13,7 @@ export interface AnswerQuality {
 }
 
 const NON_ANSWER =
-  /\b(i (really )?(don'?t|do not) know|no idea|not sure|i forgot|can'?t remember|cannot remember|skip (this|that)|pass on this|(mujhe )?(nahi|nahin) (pata|maloom)|(pata|maloom) (nahi|nahin))\b/i;
+  /(?:\b(?:i (?:really )?(?:don'?t|do not) know|no idea|not sure|i forgot|can'?t remember|cannot remember|skip (?:this|that)|pass on this|(?:mujhe )?(?:nahi|nahin) (?:pata|maloom)|(?:pata|maloom) (?:nahi|nahin))\b|(?:मुझे\s+)?(?:नहीं\s+(?:पता|मालूम)|(?:पता|मालूम)\s+नहीं))/iu;
 
 const FILLER = /\b(um+|uh+|er+|like|you know|basically|actually|i mean|kind of|sort of|stuff like that)\b/gi;
 
@@ -21,7 +21,7 @@ const FILLER = /\b(um+|uh+|er+|like|you know|basically|actually|i mean|kind of|s
 const POLITE = /\b(sir|ma'?am|madam|sorry|honestly?|well|okay|ok|to|be|i|i'm|am|the|this|that|it|for|of|about|have|answer|question)\b/gi;
 
 /** What turns "I'm not sure" into an attempt. */
-const ATTEMPT = /\b(but|maybe|may be|perhaps|probably|i think|i guess|it (is|may|might|could|should)|because|lekin|shayad)\b/i;
+const ATTEMPT = /(?:\b(?:but|maybe|may be|perhaps|probably|i think|i guess|it (?:is|may|might|could|should)|because|lekin|shayad)\b|लेकिन|शायद|क्योंकि|मगर)/iu;
 
 /** Signs that an answer gives a reason, a number, an order of actions or a real incident. */
 const SPECIFIC =

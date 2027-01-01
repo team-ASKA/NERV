@@ -45,6 +45,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router": "^7.18.8",
+    "sarvamai": "^1.1.25",
     "three": "^0.187.0",
     "typebox": "^1.4.13",
     "undici": "^7.30.5",

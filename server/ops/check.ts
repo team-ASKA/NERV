@@ -178,8 +178,9 @@ function slower(pcm: Buffer): Buffer {
 }
 
 /** The interviewer says a sentence and the transcriber has to understand it. */
-async function voice({ speech }: Parts): Promise<Finding[]> {
-  if (!speech.ready) return [{ name: 'Voice', state: 'fix', detail: 'AWS_REGION is not set, so the interviewer can neither speak nor hear.' }];
+async function voice({ speech, cfg }: Parts): Promise<Finding[]> {
+  if (!speech.ready) return [{ name: 'Voice', state: 'fix', detail: 'Neither SARVAM_API_KEY nor AWS_REGION is set, so the interviewer can neither speak nor hear.' }];
+  const provider = cfg.ai.sarvamKey ? `Sarvam (${cfg.ai.sarvamTtsModel} / ${cfg.ai.sarvamSttModel})` : 'Amazon';
   // Whatever failed earlier may have been put right a moment ago.
   speech.askAgain();
   await speech.warm();
@@ -197,7 +198,8 @@ async function voice({ speech }: Parts): Promise<Finding[]> {
     return [{ name: 'Speaking', state: 'fix', detail: `The voice did not answer: ${why(err)}.` }];
   }
   if (!parts.length) return [{ name: 'Speaking', state: 'fix', detail: 'The voice answered without any sound.' }];
-  out.push({ name: 'Speaking', state: first > 700 ? 'look' : 'ok', detail: `First sound after ${first} ms.${first > 700 ? ' That is slow. Is the server in another Region than AWS_REGION?' : ''}` });
+  const slowMs = cfg.ai.sarvamKey ? 1_200 : 700;
+  out.push({ name: 'Speaking', state: first > slowMs ? 'look' : 'ok', detail: `${provider}: first sound after ${first} ms.${first > slowMs ? ' That is slow.' : ''}` });
 
   const pcm = Buffer.concat([slower(Buffer.concat(parts)), Buffer.alloc(HEAR_RATE / 2)]);
   const h = speech.hear({});

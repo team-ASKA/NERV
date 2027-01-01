@@ -9,7 +9,8 @@ describe('how much an answer says', () => {
   });
 
   it('recognises non-answers in English and Hinglish', () => {
-    for (const a of ["I don't know", 'mujhe nahi pata', 'pata nahi sir', '']) expect(estimateAnswerQuality(a).label).toBe('blank');
+    for (const a of ["I don't know", 'mujhe nahi pata', 'pata nahi sir', 'मुझे नहीं पता', 'पता नहीं सर', '']) expect(estimateAnswerQuality(a).label).toBe('blank');
+    expect(estimateAnswerQuality('मुझे पक्का पता नहीं लेकिन समुद्र के पानी की डेंसिटी ज्यादा होती है').label).not.toBe('blank');
   });
 
   it('does not take doubt inside a real attempt for no answer', () => {
