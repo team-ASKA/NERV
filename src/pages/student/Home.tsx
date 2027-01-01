@@ -133,10 +133,10 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
               <span className="text-[12.5px] font-medium text-calm">Mastery</span>
               <RadialRing value={totalStrong} max={Math.max(1, data.topics.length)} size={46} stroke={5} tone="emerald" center={`${Math.round((totalStrong / Math.max(1, data.topics.length)) * 100)}%`} label="Topics mastered" />
             </div>
-            <div className="mt-2.5 flex items-center justify-between gap-1">
-              <span className="tnum text-[13px] font-semibold text-white">{totalStrong}/{data.topics.length}</span>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1">
+              <span className="tnum shrink-0 text-[13px] font-semibold text-white">{totalStrong}/{data.topics.length}</span>
               {data.mistakes > 0 && (
-                <Link to="/practice?mode=mistakes" className="tnum inline-flex items-center gap-1 rounded-full bg-[rgb(var(--tint-rose))] px-2 py-0.5 text-[11px] font-semibold text-[rgb(var(--hue-rose))]">
+                <Link to="/practice?mode=mistakes" className="tnum inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[rgb(var(--tint-rose))] px-2 py-0.5 text-[11px] font-semibold text-[rgb(var(--hue-rose))]">
                   {data.mistakes} to fix
                 </Link>
               )}
@@ -271,8 +271,8 @@ function Content({ data, home }: { data: LearnHome; home: ReturnType<typeof useA
           <Link to="/drives" className="block focus-visible:outline-none">
             <VisualCard
               tone="emerald"
-              art="form"
-              badge="Live intakes"
+              art="drives"
+              badge="Intakes"
               badgeIcon={Calendar}
               title="Sponsorship drives"
               detail="Deadlines & form tracker"
@@ -381,14 +381,14 @@ interface Mission {
 function MissionGrid({ items, busy }: { items: Mission[]; busy: boolean }) {
   const nextIdx = items.findIndex((s) => !s.done);
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
       {items.map((m, i) => {
         const isNext = i === nextIdx;
         return (
           <div
             key={m.key}
             className={cn(
-              'flex items-center gap-3.5 rounded-[14px] border p-3.5 transition-all',
+              'flex min-w-0 items-center gap-3 overflow-hidden rounded-[14px] border p-3 transition-all sm:gap-3.5 sm:p-3.5',
               m.done
                 ? 'border-border bg-primary/40 opacity-85'
                 : isNext
@@ -404,12 +404,12 @@ function MissionGrid({ items, busy }: { items: Mission[]; busy: boolean }) {
               <IconTile art={m.art} size="lg" />
             )}
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <span className={cn('truncate text-[14.5px] font-semibold', m.done ? 'text-calm line-through decoration-calm/50' : 'text-white')}>{m.label}</span>
               </div>
-              <div className="mt-0.5 flex items-center gap-2">
-                <span className="tnum text-[12px] font-medium text-calm">{m.chip}</span>
-                {m.topic && <span className="truncate text-[12px] text-calm-faint">· {m.topic}</span>}
+              <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                <span className="tnum shrink-0 whitespace-nowrap text-[12px] font-medium text-calm">{m.chip}</span>
+                {m.topic && <span className="min-w-0 truncate text-[12px] text-calm-faint">· {m.topic}</span>}
               </div>
             </div>
             {m.to ? (

@@ -349,7 +349,11 @@ export type ArtKind =
   | 'library'
   | 'bank'
   | 'safety'
-  | 'streak';
+  | 'streak'
+  | 'drives'
+  | 'psychometric'
+  | 'essay'
+  | 'sjt';
 
 const ART_SIZES = {
   xs: 'h-6 w-6 art-drop-sm',

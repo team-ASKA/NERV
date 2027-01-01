@@ -694,8 +694,8 @@ function PrepContent({ d }: { d: TeachPrepOverview }) {
       </div>
 
       {!hasAny ? (
-        <div className="mt-6 rounded-[16px] border border-dashed border-border bg-surface p-8 text-center">
-          <IconTile icon={Brain} tone="violet" size="lg" className="mx-auto" />
+        <div className="art-stage mt-6 rounded-[18px] border border-dashed p-10 text-center">
+          <ArtIcon kind="psychometric" size="xl" className="mx-auto" />
           <h2 className="mt-3 text-[16px] font-semibold text-white">No psychometric or essay attempts yet</h2>
           <p className="mx-auto mt-1 max-w-[48ch] text-[13.5px] text-calm">
             Students can take the 16PF maritime personality check, Shipboard SJT, and timed 300-word sponsorship essays from their Written test tab.

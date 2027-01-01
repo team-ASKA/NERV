@@ -1,8 +1,8 @@
 /** Teacher view of Sponsorship Drives: post exact institute drive deadlines and track the batch application funnel. */
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Calendar, ExternalLink, Plus, Trash2, Users } from 'lucide-react';
-import { COMPANIES } from '../../../shared/companies';
+import { Calendar, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { COMPANIES, companyById } from '../../../shared/companies';
 import { TRACK_LABELS, type DriveStatus, type DriveTrackStatus } from '../../../shared/drives';
 import type { TeachDrivesView } from '../../../shared/views';
 import { api, words } from '../../api/client';
@@ -10,7 +10,7 @@ import { useAction, useApi } from '../../api/useApi';
 import { PageTitle, Quiet, Section, Stale, Wrong, day, pending } from '../../components/parts';
 import { Shell } from '../../components/Shell';
 import { Button, Input, Modal, Select, Textarea, useConfirm, useToast } from '../../components/ui';
-import { Pill, TONE, type Tone } from '../../components/visual';
+import { ArtIcon, CompanyLogo, IconTile, Pill, TONE, type Tone } from '../../components/visual';
 import { cn } from '../../lib/cn';
 import { useInstitute } from '../../lib/institute';
 
@@ -109,10 +109,10 @@ export default function TeachDrives() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-[15px] border border-dashed border-border bg-surface/50 p-6 text-center">
-                <Users size={24} className="mx-auto text-calm-faint" />
-                <p className="mt-2 text-[14px] font-medium text-white">No student drive trackers yet</p>
-                <p className="mt-1 text-[12.5px] text-calm">As students mark Interested, Applied, or Selected on their Sponsorship Calendar, their funnel appears here.</p>
+              <div className="art-stage rounded-[18px] border border-dashed p-9 text-center">
+                <ArtIcon kind="drives" size="xl" className="mx-auto" />
+                <p className="mt-3 text-[15px] font-semibold text-white">No student drive trackers yet</p>
+                <p className="mx-auto mt-1 max-w-[46ch] text-[13px] text-calm">As students mark Interested, Applied, or Selected on their Sponsorship Calendar, their funnel appears here.</p>
               </div>
             )}
           </Section>
@@ -120,35 +120,45 @@ export default function TeachDrives() {
           <Section title="Your institute’s custom drive notices" note="Pinned above the curated national calendar for your students">
             {d!.custom.length ? (
               <div className="grid gap-3 md:grid-cols-2">
-                {d!.custom.map((c) => (
-                  <div key={c.id} className="flex flex-col rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Pill tone={STATUS_TONE[c.status]}>{c.status.replace('_', ' ')}</Pill>
-                        <Pill tone="slate">{c.programme}</Pill>
+                {d!.custom.map((c) => {
+                  const comp = companyById(c.companyId);
+                  return (
+                    <div key={c.id} className="flex flex-col rounded-[16px] border border-border bg-surface p-4 shadow-[var(--lift)]">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          {comp ? (
+                            <CompanyLogo id={comp.id} name={comp.name} short={comp.short} size="md" />
+                          ) : (
+                            <IconTile art="drives" size="md" />
+                          )}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Pill tone={STATUS_TONE[c.status]}>{c.status.replace('_', ' ')}</Pill>
+                            <Pill tone="slate">{c.programme}</Pill>
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => void remove(c.id, c.title)} className="rounded-lg p-1.5 text-calm hover:bg-primary hover:text-warning" aria-label={`Delete ${c.title}`}>
+                          <Trash2 size={14} />
+                        </button>
                       </div>
-                      <button type="button" onClick={() => void remove(c.id, c.title)} className="rounded-lg p-1.5 text-calm hover:bg-primary hover:text-warning" aria-label={`Delete ${c.title}`}>
-                        <Trash2 size={14} />
-                      </button>
+                      <h3 className="mt-3 text-[15px] font-semibold text-white">{c.title}</h3>
+                      <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-calm">
+                        <Calendar size={13} />
+                        {c.closesOn ? `Closes ${day(c.closesOn)}` : c.intake || 'Custom notice'}
+                        {c.examOn ? ` · Exam ${day(c.examOn)}` : ''}
+                      </p>
+                      {c.eligibility && <p className="mt-1.5 text-[12.5px] text-calm">{c.eligibility}</p>}
+                      {c.notes && <p className="mt-1 text-[12px] text-calm-faint">{c.notes}</p>}
+                      <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-[12px]">
+                        <span className="text-calm-faint">Posted by {c.author}</span>
+                        {c.applyUrl && (
+                          <a href={c.applyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
+                            Apply link <ExternalLink size={12} />
+                          </a>
+                        )}
+                      </div>
                     </div>
-                    <h3 className="mt-2.5 text-[15px] font-semibold text-white">{c.title}</h3>
-                    <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-calm">
-                      <Calendar size={13} />
-                      {c.closesOn ? `Closes ${day(c.closesOn)}` : c.intake || 'Custom notice'}
-                      {c.examOn ? ` · Exam ${day(c.examOn)}` : ''}
-                    </p>
-                    {c.eligibility && <p className="mt-1.5 text-[12.5px] text-calm">{c.eligibility}</p>}
-                    {c.notes && <p className="mt-1 text-[12px] text-calm-faint">{c.notes}</p>}
-                    <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-[12px]">
-                      <span className="text-calm-faint">Posted by {c.author}</span>
-                      {c.applyUrl && (
-                        <a href={c.applyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
-                          Apply link <ExternalLink size={12} />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <Quiet>No custom drive notices posted yet. Students still see all 16 curated national maritime sponsorship windows.</Quiet>

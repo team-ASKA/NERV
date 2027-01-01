@@ -4,7 +4,6 @@ import { Link, useLocation } from 'react-router';
 import {
   Anchor,
   ArrowRight,
-  Calendar,
   Check,
   Clock,
   Compass,
@@ -171,13 +170,13 @@ function Content({ data }: { data: LearnHome }) {
             <ArrowRight size={15} className="shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
           </Link>
           <Link to="/drives" className="group flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] transition-colors hover:border-border-strong">
-            <IconTile icon={Calendar} tone="cyan" size="lg" className="shrink-0" />
+            <ArtIcon kind="drives" size="lg" className="shrink-0 transition-transform duration-200 group-hover:scale-[1.04]" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-semibold text-white">Sponsorship drive calendar</span>
-                <Pill tone="cyan">16+ intakes</Pill>
+                <span className="text-[15px] font-semibold text-white">Sponsorship drives</span>
+                <Pill tone="slate">16+ intakes</Pill>
               </div>
-              <p className="mt-0.5 text-[13px] text-calm">Deadlines, official portals &amp; your application tracker.</p>
+              <p className="mt-0.5 text-[13px] text-calm">Deadlines, official portals and your application tracker.</p>
             </div>
             <ArrowRight size={15} className="shrink-0 text-calm transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
           </Link>

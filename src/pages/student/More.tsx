@@ -1,6 +1,6 @@
 /** Everything that does not fit at the bottom of a phone, with sculpted NERV visual cards. */
 import { Link } from 'react-router';
-import { ArrowRight, Brain, Calendar, LogOut, PenLine, Settings, type LucideIcon } from 'lucide-react';
+import { ArrowRight, LogOut, Settings, type LucideIcon } from 'lucide-react';
 import { useSession } from '../../session/SessionContext';
 import { Shell } from '../../components/Shell';
 import { PageTitle, Section } from '../../components/parts';
@@ -42,9 +42,9 @@ export default function More() {
       <Section className="mt-6" title="Learn">
         <ul className="space-y-2">
           <Card to="/course" art="course" title="Course & Library" detail="The thirteen weeks, lessons, chapter notes & DPPs" />
-          <Card to="/drives" icon={Calendar} tone="cyan" title="Sponsorship drives" detail="Live shipping intakes, official portals & your tracker" />
-          <Card to="/test/psychometric" icon={Brain} tone="violet" title="Psychometric (16PF & SJT)" detail="Personality check, consistency & shipboard scenarios" />
-          <Card to="/test/essay" icon={PenLine} tone="emerald" title="300-word essay" detail="Timed sponsorship essays with instant feedback" />
+          <Card to="/drives" art="drives" title="Sponsorship drives" detail="Live shipping intakes, official portals & your tracker" />
+          <Card to="/test/psychometric" art="psychometric" title="Psychometric (16PF & SJT)" detail="Personality check, consistency & shipboard scenarios" />
+          <Card to="/test/essay" art="essay" title="300-word essay" detail="Timed sponsorship essays with instant feedback" />
           <Card to="/form" art="form" title="Your form" detail="What the panel reads about you" />
           <Card to="/asked" art="panel" title="Real interviews" detail="Write down what a company really asked you" />
         </ul>

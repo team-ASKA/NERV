@@ -4,14 +4,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Brain,
-  CheckCircle2,
-  Compass,
-  History,
+  Clock,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import {
   PF_QUESTIONS,
@@ -23,10 +19,10 @@ import {
 import type { PsychometricAttemptView, PsychometricHome } from '../../../shared/views';
 import { api } from '../../api/client';
 import { useAction, useApi } from '../../api/useApi';
-import { PageTitle, Quiet, Section, Wrong, day, pending } from '../../components/parts';
+import { PageTitle, Quiet, Section, Stage, Wrong, day, pending } from '../../components/parts';
 import { Shell } from '../../components/Shell';
 import { Button, useToast } from '../../components/ui';
-import { IconTile, Pill, RadialRing, STAGE_GLOW, SegmentedBar } from '../../components/visual';
+import { BannerArt, IconTile, Pill, RadialRing, STAGE_GLOW, SegmentedBar } from '../../components/visual';
 import { cn } from '../../lib/cn';
 
 type Mode = 'hub' | '16pf' | 'sjt' | 'result';
@@ -62,12 +58,14 @@ export default function Psychometric() {
     setPfAnswers({});
     setPfPage(0);
     setMode('16pf');
+    window.scrollTo(0, 0);
   };
 
   const startSjt = () => {
     setSjtAnswers({});
     setSjtIndex(0);
     setMode('sjt');
+    window.scrollTo(0, 0);
   };
 
   const submit16pf = () => {
@@ -83,7 +81,7 @@ export default function Psychometric() {
       setSelected(r.attempt);
       setMode('result');
       void home.reload();
-      toast.success('16PF profile generated.');
+      toast.success('16PF profile ready.');
     });
   };
 
@@ -106,17 +104,17 @@ export default function Psychometric() {
 
   if (mode === 'result' && selected) {
     return (
-      <Shell width="read" title={selected.kind === '16pf' ? '16PF Maritime Profile' : 'Shipboard SJT Report'}>
+      <Shell width="read" title={selected.kind === '16pf' ? '16PF profile' : 'Shipboard SJT report'}>
         <PageTitle
           back={{ to: '/test', label: 'Written test' }}
-          note={`Completed ${day(selected.createdAt)} · Coaching profile (not an official pass/fail gate)`}
+          note={`Completed ${day(selected.createdAt)} · Practice profile only (not an official screening gate).`}
           actions={
             <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => setMode('hub')}>
               All psychometric tests
             </Button>
           }
         >
-          {selected.kind === '16pf' ? '16PF Maritime Personality Profile' : 'Shipboard Situational Judgement Report'}
+          {selected.kind === '16pf' ? '16PF Maritime Profile' : 'Shipboard SJT Report'}
         </PageTitle>
 
         {selected.kind === '16pf' ? (
@@ -133,12 +131,10 @@ export default function Psychometric() {
     return (
       <Shell width="read" title="16PF Maritime Profile">
         <PageTitle
-          note={`Page ${pfPage + 1} of ${pfTotalPages} · ${pfDone}/${PF_QUESTIONS.length} answered · Answer honestly — consistency & perfectionism are checked`}
-          actions={
-            <Button size="sm" variant="ghost" onClick={() => setMode('hub')}>Exit</Button>
-          }
+          note={`Page ${pfPage + 1} of ${pfTotalPages} · ${pfDone} of ${PF_QUESTIONS.length} answered. Answer honestly — consistency and over-polishing are checked.`}
+          actions={<Button size="sm" variant="ghost" onClick={() => setMode('hub')}>Exit</Button>}
         >
-          16PF Maritime Personality Inventory
+          16PF Maritime Profile
         </PageTitle>
 
         <div className="mt-4">
@@ -150,7 +146,7 @@ export default function Psychometric() {
             const globalNum = pfPage * PF_PAGE_SIZE + idx + 1;
             const val = pfAnswers[q.id];
             return (
-              <li key={q.id} className="rounded-[15px] border border-border bg-surface p-4 shadow-[var(--lift)] sm:p-5">
+              <li key={q.id} className="rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)] sm:p-5">
                 <p className="text-[14.5px] font-medium leading-[1.55] text-white sm:text-[15.5px]">
                   <span className="tnum mr-2 text-[12.5px] font-semibold text-calm-faint">{globalNum}.</span>
                   {q.text}
@@ -165,7 +161,7 @@ export default function Psychometric() {
                         aria-pressed={picked}
                         onClick={() => setPfAnswers((prev) => ({ ...prev, [q.id]: opt.v }))}
                         className={cn(
-                          'flex flex-col items-center justify-center rounded-xl border px-1.5 py-2 text-center transition-all',
+                          'flex flex-col items-center justify-center rounded-xl border px-1.5 py-2 text-center transition-colors',
                           picked
                             ? 'border-accent bg-accent text-accent-on shadow-sm'
                             : 'border-border bg-primary/50 text-calm hover:border-border-strong hover:text-white',
@@ -177,7 +173,7 @@ export default function Psychometric() {
                     );
                   })}
                 </div>
-                <div className="mt-1.5 flex justify-between text-[10.5px] text-calm-faint sm:hidden">
+                <div className="mt-1.5 flex justify-between text-[11px] text-calm-faint sm:hidden">
                   <span>Strongly disagree</span>
                   <span>Strongly agree</span>
                 </div>
@@ -193,16 +189,12 @@ export default function Psychometric() {
             Previous
           </Button>
           {pfPage < pfTotalPages - 1 ? (
-            <Button
-              disabled={!pageComplete}
-              rightIcon={<ArrowRight size={15} />}
-              onClick={() => { setPfPage((p) => p + 1); window.scrollTo(0, 0); }}
-            >
-              Next 8 statements
+            <Button disabled={!pageComplete} rightIcon={<ArrowRight size={15} />} onClick={() => { setPfPage((p) => p + 1); window.scrollTo(0, 0); }}>
+              Next 8
             </Button>
           ) : (
             <Button loading={submitAction.busy} disabled={pfDone < PF_QUESTIONS.length} onClick={submit16pf}>
-              Generate 16PF Profile
+              See my profile
             </Button>
           )}
         </div>
@@ -214,25 +206,22 @@ export default function Psychometric() {
     const sc = SJT_SCENARIOS[sjtIndex]!;
     const picked = sjtAnswers[sc.id];
     return (
-      <Shell width="read" title="Shipboard Situational Judgement Test">
+      <Shell width="read" title="Shipboard SJT">
         <PageTitle
           note={`Scenario ${sjtIndex + 1} of ${SJT_SCENARIOS.length} · ${sjtDone} answered`}
           actions={<Button size="sm" variant="ghost" onClick={() => setMode('hub')}>Exit</Button>}
         >
-          Maritime Situational Judgement (SJT)
+          Shipboard SJT
         </PageTitle>
 
         <div className="mt-4">
           <SegmentedBar value={sjtDone} max={SJT_SCENARIOS.length} segments={12} tone="blue" label="SJT progress" />
         </div>
 
-        <div className="mt-5 rounded-[18px] border border-border bg-surface p-5 shadow-[var(--lift)] sm:p-7">
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone="blue">{sc.category}</Pill>
-            <span className="tnum text-[12px] font-medium text-calm">Scenario {sjtIndex + 1}/{SJT_SCENARIOS.length}</span>
-          </div>
-          <h2 className="mt-3 font-montserrat text-[19px] font-bold text-white">{sc.title}</h2>
-          <p className="mt-2 text-[15.5px] leading-[1.6] text-white/90">{sc.situation}</p>
+        <div className="mt-5 rounded-[16px] border border-border bg-surface p-5 shadow-[var(--lift)] sm:p-7">
+          <p className="text-[12.5px] font-medium text-calm">{sc.category}</p>
+          <h2 className="mt-1 font-montserrat text-[19px] font-bold text-white">{sc.title}</h2>
+          <p className="mt-2 text-[15px] leading-[1.6] text-white/90">{sc.situation}</p>
 
           <div className="mt-5 space-y-2.5">
             {sc.options.map((opt) => {
@@ -243,10 +232,10 @@ export default function Psychometric() {
                   type="button"
                   onClick={() => setSjtAnswers((prev) => ({ ...prev, [sc.id]: opt.id }))}
                   className={cn(
-                    'flex w-full items-start gap-3 rounded-[13px] border px-4 py-3.5 text-left text-[14.5px] leading-[1.55] transition-all',
+                    'flex w-full items-start gap-3 rounded-[12px] border px-4 py-3.5 text-left text-[14.5px] leading-[1.55] transition-colors',
                     active
-                      ? 'border-accent bg-[rgb(var(--tint-violet))] text-white ring-1 ring-accent/30'
-                      : 'border-border bg-primary/45 text-white/90 hover:border-border-strong hover:bg-primary/80',
+                      ? 'border-accent bg-[rgb(var(--tint-violet))]/50 text-white'
+                      : 'border-border bg-primary/40 text-white/90 hover:border-border-strong hover:bg-primary/70',
                   )}
                 >
                   <span className={cn('mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-montserrat text-[12px] font-bold uppercase', active ? 'border-accent bg-accent text-accent-on' : 'border-border-strong bg-surface text-calm')}>
@@ -266,11 +255,11 @@ export default function Psychometric() {
             </Button>
             {sjtIndex < SJT_SCENARIOS.length - 1 ? (
               <Button disabled={!picked} rightIcon={<ArrowRight size={15} />} onClick={() => setSjtIndex((i) => i + 1)}>
-                Next scenario
+                Next
               </Button>
             ) : (
               <Button loading={submitAction.busy} disabled={sjtDone < SJT_SCENARIOS.length} onClick={submitSjt}>
-                Finish & see rationales
+                Finish &amp; review
               </Button>
             )}
           </div>
@@ -279,110 +268,95 @@ export default function Psychometric() {
     );
   }
 
-  // Hub Mode
+  // Hub Mode — matches Interviews format cards 1:1
   const attempts = home.data?.attempts ?? [];
   return (
-    <Shell title="Psychometric Prep">
+    <Shell title="Psychometric prep">
       <PageTitle
         back={{ to: '/test', label: 'Written test' }}
-        note="Built for SIMS/ESM (16PF), Anglo-Eastern, GEIMS, MSC, and Fleet Management sponsorship screening."
+        note="Practice for SIMS/ESM (16PF), Anglo-Eastern, GEIMS, MSC, and Fleet Management sponsorship screening."
       >
-        Psychometric Prep (16PF & SJT)
+        Psychometric prep
       </PageTitle>
 
       {pending(home) ?? (
         <>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {/* 16PF Card */}
-            <div className="flex flex-col overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
-              <div className={cn('art-stage relative border-b p-5 sm:p-6 after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW.violet)}>
-                <div className="relative z-10 flex items-start justify-between gap-3">
-                  <IconTile icon={Brain} tone="violet" size="md" />
-                  <Pill tone="violet">48 statements · ~10 min</Pill>
-                </div>
-                <h2 className="relative z-10 mt-3.5 font-montserrat text-[19px] font-bold text-white">16PF Maritime Personality Profile</h2>
-                <p className="relative z-10 mt-1.5 text-[13.5px] leading-[1.5] text-calm">
-                  Measures 8 core sea-readiness dimensions plus built-in consistency and impression-management (&ldquo;faking-good&rdquo;) checks — just like SIMS/ESM and Anglo-Eastern.
-                </p>
+          <div className="settle settle-1 mt-6 grid gap-4 sm:grid-cols-2">
+            {/* 16PF Studio Card */}
+            <div className="group flex flex-col overflow-hidden rounded-[16px] border border-border bg-surface p-2.5 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+              <div className={cn('art-stage relative flex h-[138px] items-center justify-center overflow-hidden rounded-[12px] border after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW.violet)}>
+                <span className="absolute left-3 top-3 z-10 inline-flex items-center rounded-full border border-border bg-surface/90 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm">
+                  48 statements
+                </span>
+                <BannerArt kind="psychometric" className="relative z-10 h-[92px] w-[92px] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-[1.05]" />
               </div>
-              <div className="flex flex-1 flex-col justify-between p-5">
-                <ul className="space-y-1.5 text-[13px] text-calm">
-                  <li className="flex items-center gap-2"><CheckCircle2 size={14} className="shrink-0 text-[rgb(var(--hue-violet))]" />Emotional Stability, SOP Discipline & Safety Speak-Up</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 size={14} className="shrink-0 text-[rgb(var(--hue-violet))]" />Cross-checks contradictory answers automatically</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 size={14} className="shrink-0 text-[rgb(var(--hue-violet))]" />Warns if you over-polish (&ldquo;never make a mistake&rdquo;)</li>
-                </ul>
-                <Button className="mt-5 w-full" rightIcon={<ArrowRight size={15} />} onClick={start16pf}>
-                  Start 16PF Assessment
-                </Button>
+              <div className="flex flex-1 flex-col px-2 pb-2 pt-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="text-[17px] font-semibold text-white">16PF Personality Profile</h2>
+                  <Pill tone="slate" icon={Clock} className="tnum shrink-0">10 min</Pill>
+                </div>
+                <p className="mt-1.5 text-[13.5px] leading-[1.5] text-calm">
+                  Eight sea-readiness traits with automatic consistency and over-polishing checks, in the style of SIMS and Anglo-Eastern.
+                </p>
+                <div className="mt-auto flex justify-end pt-4">
+                  <Button size="sm" rightIcon={<ArrowRight size={14} aria-hidden />} onClick={start16pf}>Start</Button>
+                </div>
               </div>
             </div>
 
-            {/* SJT Card */}
-            <div className="flex flex-col overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--lift)]">
-              <div className={cn('art-stage relative border-b p-5 sm:p-6 after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW.blue)}>
-                <div className="relative z-10 flex items-start justify-between gap-3">
-                  <IconTile icon={Compass} tone="blue" size="md" />
-                  <Pill tone="blue">12 scenarios · ~12 min</Pill>
-                </div>
-                <h2 className="relative z-10 mt-3.5 font-montserrat text-[19px] font-bold text-white">Shipboard Situational Judgement (SJT)</h2>
-                <p className="relative z-10 mt-1.5 text-[13.5px] leading-[1.5] text-calm">
-                  Realistic deck, bridge, and engine-room dilemmas testing Stop Work Authority, MARPOL ethics, chain of command, and watchkeeping composure.
-                </p>
+            {/* Shipboard SJT Studio Card */}
+            <div className="group flex flex-col overflow-hidden rounded-[16px] border border-border bg-surface p-2.5 shadow-[var(--lift)] transition-colors hover:border-border-strong">
+              <div className={cn('art-stage relative flex h-[138px] items-center justify-center overflow-hidden rounded-[12px] border after:pointer-events-none after:absolute after:inset-0', STAGE_GLOW.blue)}>
+                <span className="absolute left-3 top-3 z-10 inline-flex items-center rounded-full border border-border bg-surface/90 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm">
+                  12 scenarios
+                </span>
+                <BannerArt kind="sjt" className="relative z-10 h-[92px] w-[92px] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-[1.05]" />
               </div>
-              <div className="flex flex-1 flex-col justify-between p-5">
-                <ul className="space-y-1.5 text-[13px] text-calm">
-                  <li className="flex items-center gap-2"><CheckCircle2 size={14} className="shrink-0 text-[rgb(var(--hue-blue))]" />Enclosed space entry, SOPEP oil spill & fatigue scenarios</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 size={14} className="shrink-0 text-[rgb(var(--hue-blue))]" />Flags unsafe decisions immediately with STCW/SOLAS rationale</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 size={14} className="shrink-0 text-[rgb(var(--hue-blue))]" />Great warm-up for HR & behavioural sponsorship panels</li>
-                </ul>
-                <Button variant="secondary" className="mt-5 w-full" rightIcon={<ArrowRight size={15} />} onClick={startSjt}>
-                  Start Shipboard SJT
-                </Button>
+              <div className="flex flex-1 flex-col px-2 pb-2 pt-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="text-[17px] font-semibold text-white">Shipboard SJT</h2>
+                  <Pill tone="slate" icon={Clock} className="tnum shrink-0">12 min</Pill>
+                </div>
+                <p className="mt-1.5 text-[13.5px] leading-[1.5] text-calm">
+                  Bridge, deck, and engine dilemmas testing safety speak-up, MARPOL ethics, and chain of command with officer rationales.
+                </p>
+                <div className="mt-auto flex justify-end pt-4">
+                  <Button size="sm" variant="secondary" rightIcon={<ArrowRight size={14} aria-hidden />} onClick={startSjt}>Start</Button>
+                </div>
               </div>
             </div>
           </div>
 
-          <Section title="Your past reports" note={attempts.length ? `${attempts.length} completed` : undefined}>
+          <Section title="Past reports">
             {attempts.length ? (
-              <ul className="space-y-2.5">
+              <ul className="space-y-2">
                 {attempts.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
-                    <div className="flex items-center gap-3">
-                      <IconTile icon={a.kind === '16pf' ? Brain : Compass} tone={a.kind === '16pf' ? 'violet' : 'blue'} size="sm" />
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => { setSelected(a); setMode('result'); }}
+                      className="flex w-full items-center gap-3.5 rounded-[12px] border border-border bg-surface p-4 text-left shadow-[var(--lift)] transition-colors hover:border-border-strong"
+                    >
+                      <IconTile art={a.kind === '16pf' ? 'psychometric' : 'sjt'} size="sm" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
                           <span className="text-[14.5px] font-semibold text-white">
                             {a.kind === '16pf' ? '16PF Maritime Profile' : 'Shipboard SJT'}
                           </span>
-                          <Pill tone={a.overall >= 75 ? 'emerald' : a.overall >= 55 ? 'blue' : 'amber'} className="tnum">
-                            {a.overall}%
-                          </Pill>
-                          {a.consistency !== null && <Pill tone={a.consistency >= 70 ? 'emerald' : 'amber'} className="tnum">{a.consistency}% consistent</Pill>}
-                          {a.desirabilityFlag && (
-                            <Pill tone="amber" icon={AlertTriangle}>
-                              {a.kind === '16pf' ? 'Over-polished' : 'Unsafe choice'}
-                            </Pill>
-                          )}
-                        </div>
-                        <p className="mt-0.5 line-clamp-1 text-[12.5px] text-calm">{a.summary}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[12px] text-calm-faint">{day(a.createdAt)}</span>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        leftIcon={<History size={13} />}
-                        onClick={() => { setSelected(a); setMode('result'); }}
-                      >
-                        View
-                      </Button>
-                    </div>
+                          {a.desirabilityFlag && <Pill tone="amber" icon={AlertTriangle}>{a.kind === '16pf' ? 'Check validity' : 'Unsafe choice'}</Pill>}
+                        </span>
+                        <span className="tnum block text-[12.5px] text-calm">
+                          {day(a.createdAt)}
+                          {a.consistency !== null ? ` · ${a.consistency}% consistent` : ''}
+                        </span>
+                      </span>
+                      <span className="tnum shrink-0 text-[15px] font-bold text-white">{a.overall}%</span>
+                    </button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <Quiet>No psychometric assessments taken yet. Start with the 16PF profile or Shipboard SJT above.</Quiet>
+              <Quiet>Your profiles and scenario reviews will appear here after your first run.</Quiet>
             )}
           </Section>
         </>
@@ -394,59 +368,58 @@ export default function Psychometric() {
 function PfReportView({ attempt, result, onRetake }: { attempt: PsychometricAttemptView; result: PfResult; onRetake: () => void }) {
   return (
     <div className="mt-6 space-y-6">
-      <div className="rounded-[18px] border border-border bg-surface p-5 shadow-[var(--lift)] sm:p-6">
-        <div className="flex flex-wrap items-center gap-6">
+      <Stage>
+        <div className="flex flex-wrap items-center gap-5">
           <RadialRing
             value={result.overall}
             max={100}
-            size={88}
-            stroke={8}
+            size={80}
+            stroke={7}
             tone={result.overall >= 75 ? 'emerald' : result.overall >= 55 ? 'blue' : 'amber'}
-            center={<span className="text-[20px]">{result.overall}%</span>}
+            center={<span className="text-[18px]">{result.overall}%</span>}
             label="Maritime trait alignment"
           />
-          <div className="min-w-0 flex-1 space-y-2.5">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone={result.consistency >= 70 ? 'emerald' : 'amber'} icon={result.consistency >= 70 ? ShieldCheck : ShieldAlert} className="tnum">
                 Consistency {result.consistency}%
               </Pill>
-              <Pill tone={result.desirabilityFlag ? 'amber' : 'emerald'} icon={result.desirabilityFlag ? AlertTriangle : Sparkles}>
-                {result.desirabilityFlag ? 'Faking-good alert' : 'Authentic responses'}
-              </Pill>
+              {result.desirabilityFlag && (
+                <Pill tone="amber" icon={AlertTriangle}>Over-polished answers</Pill>
+              )}
             </div>
             <p className="text-[14px] leading-[1.6] text-calm">{attempt.summary}</p>
           </div>
         </div>
-      </div>
+      </Stage>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {result.traits.map((t) => (
-          <div key={t.id} className="rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[14.5px] font-semibold text-white">{t.name}</h3>
-              <div className="flex items-center gap-1.5">
-                <span className="tnum text-[12px] font-semibold text-calm">STEN {t.sten}/10</span>
-                <Pill tone={t.band === 'strong' ? 'emerald' : t.band === 'balanced' ? 'blue' : 'amber'} className="tnum">
-                  {t.percent}%
-                </Pill>
+      <div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+        <ul className="divide-y divide-border">
+          {result.traits.map((t) => (
+            <li key={t.id} className="p-4 sm:px-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-[14.5px] font-semibold text-white">{t.name}</h3>
+                <span className="tnum text-[13px] text-calm">
+                  STEN <strong className="text-white">{t.sten}/10</strong> · {t.percent}%
+                </span>
               </div>
-            </div>
-            <div className="mt-2.5">
-              <SegmentedBar
-                value={t.percent}
-                max={100}
-                segments={10}
-                tone={t.band === 'strong' ? 'emerald' : t.band === 'balanced' ? 'blue' : 'amber'}
-                label={t.name}
-              />
-            </div>
-            <p className="mt-2.5 text-[12.5px] leading-[1.5] text-calm">{t.tip}</p>
-          </div>
-        ))}
+              <div className="mt-2">
+                <SegmentedBar
+                  value={t.percent}
+                  max={100}
+                  segments={10}
+                  tone={t.band === 'strong' ? 'emerald' : t.band === 'balanced' ? 'blue' : 'amber'}
+                  label={t.name}
+                />
+              </div>
+              <p className="mt-2 text-[13px] leading-[1.55] text-calm">{t.tip}</p>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="flex justify-end">
-        <Button variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={onRetake}>Retake 16PF</Button>
+        <Button variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={onRetake}>Take again</Button>
       </div>
     </div>
   );
@@ -455,55 +428,55 @@ function PfReportView({ attempt, result, onRetake }: { attempt: PsychometricAtte
 function SjtReportView({ attempt, result, onRetake }: { attempt: PsychometricAttemptView; result: SjtResult; onRetake: () => void }) {
   return (
     <div className="mt-6 space-y-6">
-      <div className="rounded-[18px] border border-border bg-surface p-5 shadow-[var(--lift)] sm:p-6">
-        <div className="flex flex-wrap items-center gap-6">
+      <Stage>
+        <div className="flex flex-wrap items-center gap-5">
           <RadialRing
             value={result.overall}
             max={100}
-            size={88}
-            stroke={8}
+            size={80}
+            stroke={7}
             tone={result.unsafeCount > 0 ? 'amber' : result.overall >= 75 ? 'emerald' : 'blue'}
-            center={<span className="text-[20px]">{result.overall}%</span>}
+            center={<span className="text-[18px]">{result.overall}%</span>}
             label="SJT score"
           />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="emerald" className="tnum">{result.bestCount}/{result.items.length} best choices</Pill>
-              <Pill tone="slate" className="tnum">{result.points}/{result.maxPoints} pts</Pill>
+              <span className="tnum text-[13.5px] font-semibold text-white">{result.bestCount} of {result.items.length} best choices</span>
               {result.unsafeCount > 0 ? (
-                <Pill tone="rose" icon={ShieldAlert} className="tnum">{result.unsafeCount} unsafe response{result.unsafeCount === 1 ? '' : 's'}</Pill>
+                <Pill tone="rose" icon={ShieldAlert} className="tnum">{result.unsafeCount} unsafe</Pill>
               ) : (
-                <Pill tone="emerald" icon={ShieldCheck}>Zero unsafe decisions</Pill>
+                <Pill tone="emerald" icon={ShieldCheck}>No unsafe choices</Pill>
               )}
             </div>
             <p className="text-[14px] leading-[1.6] text-calm">{attempt.summary}</p>
           </div>
         </div>
+      </Stage>
+
+      <div className="rounded-[16px] border border-border bg-surface shadow-[var(--lift)]">
+        <ol className="divide-y divide-border">
+          {result.items.map((item, idx) => (
+            <li key={item.id} className="p-4 sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[14.5px] font-semibold text-white">
+                  <span className="tnum mr-1.5 text-calm-faint">{idx + 1}.</span>
+                  {item.title}
+                </span>
+                <Pill tone={item.points === 3 ? 'emerald' : item.points === 2 ? 'blue' : item.points === 1 ? 'amber' : 'rose'}>
+                  {item.points === 3 ? 'Best' : item.points === 2 ? 'Good' : item.points === 1 ? 'Weak' : 'Unsafe'}
+                </Pill>
+              </div>
+              <p className="mt-1.5 text-[13px] text-calm">
+                Your answer: <strong className="uppercase text-white">{item.chosen ?? '—'}</strong> · Best: <strong className="uppercase text-white">{item.best}</strong>
+              </p>
+              <p className="mt-1.5 text-[13.5px] leading-[1.55] text-calm">{item.feedback}</p>
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <ol className="space-y-3">
-        {result.items.map((item, idx) => (
-          <li key={item.id} className="rounded-[14px] border border-border bg-surface p-4 shadow-[var(--lift)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="tnum text-[12px] font-semibold text-calm-faint">#{idx + 1}</span>
-                <span className="text-[14.5px] font-semibold text-white">{item.title}</span>
-                <Pill tone="slate">{item.category}</Pill>
-              </div>
-              <Pill tone={item.points === 3 ? 'emerald' : item.points === 2 ? 'blue' : item.points === 1 ? 'amber' : 'rose'}>
-                {item.points === 3 ? 'Best (3/3)' : item.points === 2 ? 'Good (2/3)' : item.points === 1 ? 'Weak (1/3)' : 'Unsafe (0/3)'}
-              </Pill>
-            </div>
-            <p className="mt-2 text-[13px] text-calm">
-              You chose <strong className="uppercase text-white">{item.chosen ?? '—'}</strong> · Best answer: <strong className="uppercase text-[rgb(var(--hue-emerald))]">{item.best}</strong>
-            </p>
-            <p className="mt-1.5 rounded-lg border border-border bg-primary/40 px-3 py-2 text-[13px] leading-[1.55] text-calm">{item.feedback}</p>
-          </li>
-        ))}
-      </ol>
-
       <div className="flex justify-end">
-        <Button variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={onRetake}>Retake SJT</Button>
+        <Button variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={onRetake}>Take again</Button>
       </div>
     </div>
   );
