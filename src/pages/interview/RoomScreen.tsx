@@ -158,7 +158,7 @@ export function RoomScreen({ room, people, faces, gear, camera, watch, moods, pa
     <div className="flex min-h-dvh flex-col bg-primary lg:h-dvh lg:overflow-hidden">
       <header className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-1 px-4 pb-3 pt-4 text-[14px] sm:px-6">
         <h1 className="font-montserrat text-[17px] font-bold tracking-[-0.01em]">{v.title}</h1>
-        <p className="text-calm">{part.of > 1 && `Round ${part.at} of ${part.of}, `}{v.questions > 0 && (v.at === 0 ? 'Introduction' : `question ${Math.min(v.at, v.questions)} of ${v.questions}`)}</p>
+        {part.of > 1 && <p className="text-calm">Round {part.at} of {part.of}</p>}
         <p className={cn('tnum ml-auto font-medium', left < 60_000 && v.since !== null ? 'text-warning' : 'text-calm')}>
           <span className="sr-only">Time used </span>{clock(used)}{v.limitMs > 0 && left < 60_000 && v.since !== null && ' (nearly time)'}
         </p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Rhythm, isEcho, isNod, isRepeatRequest, patience, sameAnswer } from './listening';
+import { Rhythm, isClarificationRequest, isEcho, isNod, isRepeatRequest, patience, sameAnswer } from './listening';
 
 describe('patience', () => {
   it('waits longest for someone who stopped part way', () => {
@@ -65,6 +65,25 @@ describe('what was said', () => {
   it('spots a request to repeat, not an answer about repeating', () => {
     for (const t of ['Could you repeat that?', 'Sorry sir, I did not hear the question.', 'phir se boliye', 'फिर से बोलिए', 'Can you say that again please']) expect(isRepeatRequest(t), t).toBe(true);
     for (const t of ['I would say that safety comes first.', 'I repeat the drill every week so that everyone on board knows their muster station and duties well.', '']) expect(isRepeatRequest(t), t).toBe(false);
+  });
+  it('spots a request to clarify or explain the question, without catching real answers', () => {
+    for (const t of [
+      'Please clarify more.',
+      'Can you explain it to me?',
+      'Could you explain the question?',
+      'What do you mean by that?',
+      "Sorry, I didn't understand the question.",
+      'Could you rephrase that please?',
+      'Samajh nahi aaya, thoda aur explain kijiye.',
+      'समझा दीजिए थोड़ा।',
+    ]) expect(isClarificationRequest(t), t).toBe(true);
+    for (const t of [
+      'Let me explain why a steel ship floats on water.',
+      'I would explain the fire drill procedure to the new cadet.',
+      'That explains why pressure rises with depth.',
+      'It floats because the ship displaces water equal to its own weight.',
+      '',
+    ]) expect(isClarificationRequest(t), t).toBe(false);
   });
   it('tells a nod from an answer', () => {
     for (const t of ['Okay sir.', 'Yes.', 'Hmm', 'Haan ji', 'हाँ जी']) expect(isNod(t), t).toBe(true);

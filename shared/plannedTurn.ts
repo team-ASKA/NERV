@@ -20,12 +20,13 @@ import { blankStreak, estimateAnswerQuality } from './answers.js';
 import { companyById } from './companies.js';
 import { formText } from './form.js';
 import type { PanelStyle, PlanSlot, SessionPlan } from './learning.js';
+import { isClarificationRequest } from './listening.js';
 import { SIGNS, type Mood, type MoodKind } from './mood.js';
 import { PANEL, type Panelist } from './panel.js';
 import { courseById } from './syllabus.js';
 
 /** Why the interviewer stayed on a question, or came back to it at the end ('return'). */
-export type Purpose = 'probe' | 'hint' | 'deeper' | 'return';
+export type Purpose = 'probe' | 'hint' | 'deeper' | 'return' | 'clarify';
 
 export interface StoredTurn {
   turnId: string;
@@ -44,7 +45,7 @@ export type NextMove =
   /** Open the interview by asking the student to introduce themselves before Question 1. */
   | { type: 'intro' }
   /** Ask slot `slot` for the first time. `mayFollowUp` and `mayGoDeeper` let the model stay on the previous one. */
-  | { type: 'ask'; slot: number; mayFollowUp: boolean; mayGoDeeper?: true; /** Everything has been asked: put this earlier question once more. */ back?: number }
+  | { type: 'ask'; slot: number; mayFollowUp: boolean; mayGoDeeper?: true; /** The student asked to clarify or rephrase the question. */ clarify?: true; /** Everything has been asked: put this earlier question once more. */ back?: number }
   /** The last question was never answered: say it again. */
   | { type: 'replay'; turn: StoredTurn }
   | { type: 'round_over' };
@@ -71,17 +72,24 @@ export function nextMove(round: { maxTurns: number; slots: readonly PlanSlot[]; 
   // The second try at an earlier question ends there, whatever comes of it.
   if (asked[asked.length - 1]!.purpose === 'return') return back === null ? { type: 'round_over' } : { type: 'ask', slot: next, mayFollowUp: false, back };
   const remaining = round.slots.length - next;
-  // Going deeper is on top of the plan, so it never costs anybody a second chance later.
-  const extra = asked.filter((t) => t.purpose === 'deeper').length;
+  // Going deeper and clarifying a question are on top of the plan, so they never cost anybody a second chance later.
+  const extra = asked.filter((t) => t.purpose === 'deeper' || t.purpose === 'clarify').length;
   const spare = round.maxTurns - (asked.length - extra) - remaining;
   const here = asked.filter((t) => t.slot === current && t.kind === 'followup');
+  const clarifies = asked.filter((t) => t.purpose === 'clarify').length;
+  const slotClarifies = here.filter((t) => t.purpose === 'clarify').length;
+  if (isClarificationRequest(last.text) && slotClarifies < 2 && clarifies < 4) {
+    return { type: 'ask', slot: next, mayFollowUp: true, clarify: true, ...again };
+  }
+  const nonClarifyHere = here.filter((t) => t.purpose !== 'clarify');
   const quality = estimateAnswerQuality(last.text).label;
   // One second chance for each question. After a deeper one only for somebody who got lost in it.
   const lost = quality === 'blank' || last.mood?.kind === 'unsure' || last.mood?.kind === 'tense';
-  const untried = !here.length || (lost && here.every((t) => t.purpose === 'deeper'));
+  const untried = !nonClarifyHere.length || (lost && nonClarifyHere.every((t) => t.purpose === 'deeper'));
   // Two blanks running: move on instead of grinding.
   const mayFollowUp = spare > 0 && untried && blankStreak(turns) < 2;
-  const mayGoDeeper = roomy && extra < DEEPER.round && here.length < DEEPER.each && here.every((t) => t.purpose === 'deeper') && wantsMore(last.mood, quality, here.length);
+  const deeperCount = asked.filter((t) => t.purpose === 'deeper').length;
+  const mayGoDeeper = roomy && deeperCount < DEEPER.round && nonClarifyHere.length < DEEPER.each && nonClarifyHere.every((t) => t.purpose === 'deeper') && wantsMore(last.mood, quality, nonClarifyHere.length);
   const more = mayGoDeeper ? { mayGoDeeper: true as const } : {};
 
   if (over) {
@@ -114,12 +122,12 @@ function wantsMore(mood: Mood | null | undefined, quality: string, already: numb
   return mood.kind === 'keen' || (mood.kind === 'sure' && !already && quality !== 'thin');
 }
 
-type Tag = 'F' | 'N' | 'H' | 'D';
+type Tag = 'F' | 'N' | 'H' | 'D' | 'C';
 /** At the start, also the way the model writes it when it forgets the brackets: "D I love how". */
-const TAG = /^\s*(?:[[(]\s*([FNHDfnhd])\s*[\])]|([FNHD])(?:\s*[:.]\s*|\s+)(?=["'“[(]?[A-Z]))\s*/;
+const TAG = /^\s*(?:[[(]\s*([FNHDCfnhdc])\s*[\])]|([FNHDC])(?:\s*[:.]\s*|\s+)(?=["'“[(]?[A-Z]))\s*/;
 /** What may still become one. */
-const MAYBE_TAG = /^\s*(?:(?:[[(][^\])]{0,4}[\])]?)?|[FNHD][\s:.]*["'“[(]?)$/;
-const ANY_TAG = /\[\s*[FNHD]\s*\]\s*/gi;
+const MAYBE_TAG = /^\s*(?:(?:[[(][^\])]{0,4}[\])]?)?|[FNHDC][\s:.]*["'“[(]?)$/;
+const ANY_TAG = /\[\s*[FNHDC]\s*\]\s*/gi;
 
 /**
  * Reads the model's streamed reply. Control tags never get through, wherever
@@ -132,7 +140,7 @@ export class ReplyReader {
   private spoken = '';
   tag: Tag | null = null;
 
-  constructor(private readonly mayFollowUp: boolean, private readonly mayGoDeeper = false) {}
+  constructor(private readonly mayFollowUp: boolean, private readonly mayGoDeeper = false, private readonly clarify = false) {}
 
   /** Text safe to show and speak, possibly empty while more is needed to decide. */
   push(delta: string): string {
@@ -158,7 +166,7 @@ export class ReplyReader {
   }
   /** Why it stays on the subject, so that the approved question waits. Null when it moves on. */
   get purpose(): Purpose | null {
-    return this.stays && (this.tag !== null || this.spoken.includes('?')) ? this.stays : null;
+    return this.stays && (this.clarify || this.tag !== null || this.spoken.includes('?')) ? this.stays : null;
   }
   get followedUp(): boolean {
     return this.purpose !== null;
@@ -166,7 +174,9 @@ export class ReplyReader {
 
   /** What staying would be, given the tag and what is allowed. */
   private get stays(): Purpose | null {
+    if (this.clarify) return this.tag === 'N' ? null : 'clarify';
     if (this.tag === 'N') return null;
+    if (this.tag === 'C' && this.mayFollowUp) return 'clarify';
     // Now and then the tag is forgotten. Where a deeper question was the first choice, that is what it was.
     if ((this.tag === 'D' || this.tag === null) && this.mayGoDeeper) return 'deeper';
     if (this.mayFollowUp) return this.tag === 'H' ? 'hint' : 'probe';
@@ -275,12 +285,13 @@ ${STYLE[style]}${room ? `\nThis is practice for the selection of ${room.short}. 
 RULES:
 - You only react to the answer the student just gave. The next planned question is added after your words by the system, so never announce it, guess it or ask a new topic.
 - Sound like a real ship-management panelist in a live back-and-forth conversation, not a teacher, not a scripted examiner, and not an overly warm cheerleader. React to a specific detail THEY just said, using natural spoken English with contractions ("that's", "you're", "it's", "don't") and natural openings ("Fair enough,", "Right,", "Hold on,", "Wait a second,", "Okay,"), without slang like "vibe", "awesome" or "cool".
-- Vary your openings and rhythm from turn to turn: check what you said earlier in the conversation and never repeat the same opener or cadence twice in a row.
+- Vary your openings and rhythm from turn to turn: check what you said earlier in the conversation and never repeat the same opener, filler, or stock phrase (like "Right, noted") twice in a row.
+- If the student asks you to clarify, rephrase, or explain what a question means, treat it like a real discussion: clarify what you are asking in plain, concrete terms (without giving away the answer or any marking point) and invite them to answer, rather than brushing past it with "noted".
 - Never teach, lecture, correct, or explain the right answer — NOT during a follow-up ([F]/[H]) and NOT when moving on ([N]). The written report shows them what was right or wrong afterwards. Pointing out mistakes or lecturing aloud discourages candidates and breaks the feel of a real interview.
 - Never list what was missing, never say they were wrong, and never talk like a grader. Forbidden: "that's not quite right", "that's wrong", "you mixed up", "no, that's off", "you did not", "you didn't", "you failed to", "you forgot", "you mentioned X but", "your answer was", "that is incomplete", "vague".
 - Judge the last answer ONLY against its marking points, and stay honest: never call a wrong answer right, and never flatter a weak answer.
   - When an answer is wrong, unsafe, incomplete, or sounds memorised and you stay on the subject ([F] or [H]): pick up on a specific claim or detail inside THEIR own answer and ask ONE natural, non-judgmental follow-up question so they can think it through and spot it themselves (for example: "You mentioned sea water makes the ship sit deeper — what changes about the water when a ship leaves a river for the sea?"). Never give the answer away, and never use a key word from the marking points before they have used it.
-  - When you move on ([N]) after a wrong, incomplete, or weak answer: keep it brief, neutral, and composed (for example: "Right, noted." or "Okay, thank you.") without saying they were wrong and without explaining the correct answer.
+  - When you move on ([N]) after a wrong, incomplete, or weak answer: keep it brief, neutral, and composed (for example: "Got it, thank you." or "Understood." or "Fair enough.") without saying they were wrong, without explaining the correct answer, and without repeating the same stock phrase every turn.
 - Keep praise brief, specific and earned: name the exact point that worked rather than handing out soft praise like "Great answer", "Wonderful" or "Good job".
 - You may call back to something they said earlier to test consistency, but never invent a figure, a rule or a claim about a company that is not in the marking points.
 - Be composed and high-standard without being sarcastic, discouraging, or robotic. If a student genuinely struggles or looks shaken, steady them fairly and move smoothly.
@@ -312,9 +323,9 @@ const PROBE = 'without saying they were wrong and without giving away the answer
 const HELP = 'stay calm and non-judgmental without saying they were wrong. Pick up on what they just said or offer one small, concrete starting point, and ask one simpler question that lets them work out the idea themselves. Never give away the answer.';
 
 /** What each mood makes of the four choices. Where nothing is said here, the usual wording stands. */
-const CHOICE: Record<Tag, Partial<Record<MoodKind, string>> & { usual: string }> = {
+const CHOICE: Record<Exclude<Tag, 'C'>, Partial<Record<MoodKind, string>> & { usual: string }> = {
   N: {
-    usual: '[N] if the answer was good enough or it is better to move forward: start with [N] and give a brief, neutral acknowledgement in one short sentence (note a solid point if they made one, or just a calm "Right, noted." / "Okay, thank you."). Never say they were wrong and never explain the right answer. Ask nothing.',
+    usual: '[N] if the answer was good enough or it is better to move forward: start with [N] and give a brief, natural acknowledgement in one short sentence (react to a solid point if they made one, or use a fresh, composed transition like "Got it, thank you." or "Fair enough." — never repeat the same stock phrase). Never say they were wrong and never explain the right answer. Ask nothing.',
     keen: '[N] only if there is nothing more in it to test: start with [N] and react in one crisp, genuine sentence without explaining the answer. Ask nothing.',
     unsure: '[N] if moving on: start with [N] and give a steady, brief acknowledgement — if a point held up, note it calmly; otherwise keep it neutral without pointing out mistakes or explaining the answer. Ask nothing.',
     tense: '[N] if moving on: start with [N] and give a calm, brief acknowledgement without pointing out mistakes or explaining the answer. Ask nothing.',
@@ -338,8 +349,8 @@ const CHOICE: Record<Tag, Partial<Record<MoodKind, string>> & { usual: string }>
 
 /** The choices that are open, best first for this mood. `calmed`: they have heard already that there is no hurry. */
 function choices(move: Extract<NextMove, { type: 'ask' }>, mood: MoodKind, hasNext: boolean, calmed: boolean): string[] {
-  const repair: Tag[] = !move.mayFollowUp ? [] : mood === 'unsure' || mood === 'tense' ? ['H'] : ['F'];
-  const tags: Tag[] = [...(move.mayGoDeeper ? ['D' as const] : []), ...repair, ...(hasNext || !repair.length ? ['N' as const] : [])];
+  const repair: Exclude<Tag, 'C'>[] = !move.mayFollowUp ? [] : mood === 'unsure' || mood === 'tense' ? ['H'] : ['F'];
+  const tags: Exclude<Tag, 'C'>[] = [...(move.mayGoDeeper ? ['D' as const] : []), ...repair, ...(hasNext || !repair.length ? ['N' as const] : [])];
   return tags.map((t) => (calmed && t === 'H' ? undefined : CHOICE[t][mood]) ?? CHOICE[t].usual);
 }
 
@@ -400,7 +411,9 @@ export function plannedUserPrompt(input: {
   const blank = estimateAnswerQuality(last?.text ?? '').label === 'blank';
   const ask = introAnswer
     ? 'The student just introduced themselves. Start with [N]. Give one brief, composed interviewer acknowledgement in one short sentence (6 to 15 words), referencing a concrete detail if they shared one. No flattery, no question, and do not say "let\'s begin" or "let\'s get started" because the next line opens the questions.'
-    : move.mayFollowUp && blank
+    : move.clarify
+      ? 'The student asked you to clarify or explain the question. Start with [C]. Like a real panelist in a conversation, briefly clarify or rephrase what the question is asking in plain, concrete terms (1 to 2 natural sentences) without giving away the answer or any marking point, and end by inviting them to answer it.'
+      : move.mayFollowUp && blank
       ? 'They could not answer. Start your reply with [H]. Keep it steady and non-judgmental — without giving away the answer, offer one small, concrete starting point and ask one simpler question on the SAME subject.'
       : move.mayFollowUp && !next && !move.mayGoDeeper
         ? 'Start your reply with [F]. Without saying they were wrong or giving away the answer, pick up on a detail from what they just said and ask one short follow-up on the same subject so they can improve that answer. Do not say goodbye.'

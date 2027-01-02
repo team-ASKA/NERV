@@ -42,7 +42,7 @@ export type Outcome =
   | { type: 'broken' };
 
 /** The last sentence asks for something without a question mark. */
-const REQUEST = /(?:^|[.!]\s+)(?:now |please |so |then |but |and )*(?:explain|describe|tell|give|name|state|think|try|say|list|show|walk|talk|compare|imagine|consider|start|begin|go on|continue)\b[^.!?]*[.!]?\s*$/i;
+const REQUEST = /(?:^|[.!]\s+)(?:now |please |so |then |but |and )*(?:explain|describe|tell|give|name|state|think|try|say|list|show|walk|talk|compare|imagine|consider|start|begin|go on|go ahead|have a go|continue)\b[^.!?]*[.!]?\s*$/i;
 
 export const clean = (t: string): string => t.replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/[\u2010\u2011]/g, '-').replace(/[*_#`]/g, '');
 
@@ -148,7 +148,7 @@ export async function* respond(
     // Nothing to react to, so no model and no wait.
     yield piece(leadIn(st.order[0] === st.round, st.title, plan.kind, nextBy), true, plan.kind === 'panel' ? 'hr' : nextBy)!;
   } else {
-    const reply = new ReplyReader(move.mayFollowUp, move.mayGoDeeper);
+    const reply = new ReplyReader(move.mayFollowUp, move.mayGoDeeper, Boolean(move.clarify));
     try {
       const prompt = plannedUserPrompt({ plan, round: st.round, courseId: st.interview.course ?? undefined, turns, move });
       for await (const delta of model.stream(plannedSystemPrompt(plan.style, by, plan.company), prompt, { maxTokens: 180, temperature: 0.78, signal: o.signal, payer: o.payer })) {
@@ -167,7 +167,9 @@ export async function* respond(
 
   if (purpose) {
     // Some follow-ups are requests: "Explain that once more."
-    if (!full.includes('?') && !REQUEST.test(full)) yield piece(' Can you tell me more about that?', true)!;
+    if (!full.includes('?') && !REQUEST.test(full)) {
+      yield piece(purpose === 'clarify' ? ' Does that make sense? Go ahead whenever you are ready.' : ' Can you tell me more about that?', true)!;
+    }
     return { type: 'said', text: full.trim(), slot: last?.slot ?? Math.max(0, move.slot - 1), kind: 'followup', purpose, degraded };
   }
   if (!next) return { type: 'over' };

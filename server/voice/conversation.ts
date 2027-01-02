@@ -54,7 +54,7 @@ export interface Deps {
 const END_ROUND = 'Alright, that wraps up this round. Thank you.';
 const END_INTERVIEW = "That's all we have for today. Thank you for coming in, and your report will be ready in a moment.";
 const NUDGE = "Take a moment if you need it, then give me your best answer.";
-const FILLERS = ['Right.', 'Mm-hm.', 'I see.', 'Okay.'];
+const FILLERS = ['Mm-hm.', 'Hmm.'];
 /** What anybody at the table may say at any time. */
 export const STOCK_LINES = [NUDGE, ...FILLERS];
 

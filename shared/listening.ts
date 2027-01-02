@@ -94,6 +94,19 @@ export function isRepeatRequest(text: string): boolean {
   return Boolean(clean) && clean.split(/\s+/).length <= 14 && REPEAT.test(clean) && !BARE_SAY.test(clean);
 }
 
+/**
+ * Spots a request to clarify, rephrase, or explain what the question is asking
+ * (English or Hinglish), without mistaking a student's real explanation for one.
+ */
+const CLARIFY =
+  /\b(clarify|rephrase|elaborate|break\s+(?:that|it)\s+down)\b|\b(?:can|could|would|will|please)?\s*(?:you\s+)?explain\s+(?:that|it|this|the\s+question|what\s+you\s+mean|a\s+bit\s+more|more|again)\b|\bwhat\s+(?:do\s+you\s+mean|does\s+(?:that|this|it)\s+mean|are\s+you\s+asking)\b|\b(?:i\s+)?(?:don'?t|do\s+not|didn'?t|did\s+not|couldn'?t|could\s+not)\s+(?:understand|get|follow)\s*(?:that|it|this|the\s+question|what\s+you\s+(?:mean|asked))?\b|\bput\s+(?:that|it)\s+(?:another|a\s+different)\s+way\b|\b(samajh\s+nahi|samjha\s+dijiye|samjha\s+do|thoda\s+aur\s+(?:explain|bata)|matlab\s+kya)\b|समझ\s*नहीं|समझा\s*(?:दीजिए|दो)|मतलब\s*क्या/iu;
+const SELF_EXPLAIN = /\b(let\s+me|i\s+will|i'?ll|i\s+can|to|that)\s+explain\b/i;
+
+export function isClarificationRequest(text: string): boolean {
+  const clean = text.trim();
+  return Boolean(clean) && clean.split(/\s+/).length <= 18 && CLARIFY.test(clean) && !SELF_EXPLAIN.test(clean);
+}
+
 const NODS = new Set('yes yeah yep ya ok okay okey sure right hmm hm mm mhm haan ha ji sir madam maam ma\'am thank thanks you understood fine alright all good morning afternoon evening hello hi हाँ हां जी ठीक नमस्ते'.split(' '));
 
 /** "Okay sir" said over the question is a nod, not the answer to it. */

@@ -13,7 +13,7 @@ import { Section, lower } from './parts';
 const listed = (v: readonly string[]) => (v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} and ${v[v.length - 1]}`);
 /** "questions 2 and 5", as they are numbered in the list of answers. */
 const questions = (at: readonly number[]) => `${at.length === 1 ? 'question' : 'questions'} ${listed(at.map((i) => String(i + 1)))}`;
-const STAYED: Record<Purpose, string> = { probe: 'asked once more', hint: 'gave a hint', deeper: 'went deeper', return: 'came back to it later' };
+const STAYED: Record<Purpose, string> = { probe: 'asked once more', hint: 'gave a hint', deeper: 'went deeper', return: 'came back to it later', clarify: 'clarified the question' };
 
 function said(f: Finding, r: ReportView, teacher: boolean): { title: string; text: ReactNode } {
   if (f.type === 'bold') {

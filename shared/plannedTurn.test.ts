@@ -42,6 +42,18 @@ describe('nextMove', () => {
     expect(nextMove(round, [...base, a(2, 'yes')])).toMatchObject({ type: 'ask', mayFollowUp: true });
     expect(nextMove(round, [...base, a(2, 'yes'), q(2, 'followup'), a(2, 'ok')])).toEqual({ type: 'round_over' });
   });
+  it('stays on the same question to clarify when the student asks to clarify or explain it, without burning follow-ups', () => {
+    const clarifyReq = a(0, 'Could you please clarify more?');
+    expect(nextMove(round, [q(0), clarifyReq])).toEqual({ type: 'ask', slot: 1, mayFollowUp: true, clarify: true });
+    // After clarifying, the student still gets their normal follow-up budget on their real answer.
+    expect(nextMove(round, [q(0), clarifyReq, stay(0, 'clarify'), a(0)])).toEqual({ type: 'ask', slot: 1, mayFollowUp: true });
+    // Even on the final question, asking for clarification does not end the round.
+    const lastSlot = [q(0), a(0), q(1), a(1), q(2), a(2, 'Can you explain what you mean?')];
+    expect(nextMove(round, lastSlot)).toEqual({ type: 'ask', slot: 3, mayFollowUp: true, clarify: true });
+    // Bounded to 2 clarifications per slot so nobody can loop forever.
+    const twice = [q(0), clarifyReq, stay(0, 'clarify'), clarifyReq, stay(0, 'clarify'), clarifyReq];
+    expect(nextMove(round, twice)).not.toHaveProperty('clarify');
+  });
 });
 
 const mood = (kind: MoodKind, why: Mood['why'] = []): Mood => ({ kind, trust: 0.7, energy: 0, sureness: 0, calm: 0, why });
@@ -170,6 +182,12 @@ describe('ReplyReader', () => {
     // The tag was forgotten.
     expect(why('Good. And if water comes in?', true, true)).toEqual(['deeper', 'Good. And if water comes in?']);
     expect(why('Good. That is right.', true, true)).toEqual([null, 'Good. That is right.']);
+    // Clarification tag [C] and forced clarify mode stay on the same slot.
+    const r1 = new ReplyReader(true, false, true);
+    expect([(r1.push('[C] I mean what happens when a ship moves from fresh water to salt water. Have a go.') + r1.end()).trim(), r1.purpose]).toEqual([
+      'I mean what happens when a ship moves from fresh water to salt water. Have a go.',
+      'clarify',
+    ]);
   });
 });
 

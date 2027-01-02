@@ -41,7 +41,7 @@ export interface AnswerItem {
 }
 
 /** Why the interviewer stayed on it. How the student came across is not the marker's business. */
-const STAYED: Record<Purpose, string> = { probe: '', hint: ' (a hint)', deeper: ' (a bonus question, beyond the marking points)', return: ' (coming back to it at the end of the interview)' };
+const STAYED: Record<Purpose, string> = { probe: '', hint: ' (a hint)', deeper: ' (a bonus question, beyond the marking points)', return: ' (coming back to it at the end of the interview)', clarify: ' (clarifying the question)' };
 
 /** One item per question that was asked and answered. */
 export function answeredItems(plan: SessionPlan, turns: ReadonlyArray<StoredTurn & { round: Round }>): AnswerItem[] {
