@@ -192,10 +192,15 @@ describe('a reply somebody is waiting for', () => {
     provider.does = { fast: 'keyless', main: 'keyless', spare: 'keyless' };
     await expect(a.hear()).rejects.toThrow('Amazon Bedrock refused us');
     expect(a.told[0]).toMatch(/^AWS refused this server/);
-    const b = client({}, 1);
-    provider.does.fast = 'good';
-    await b.hear();
-    await expect(b.hear()).rejects.toThrow();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+    try {
+      const b = client({}, 1);
+      provider.does.fast = 'good';
+      await b.hear();
+      await expect(b.hear()).rejects.toThrow();
+    } finally {
+      now.mockRestore();
+    }
     await expect(client({ awsRegion: '' }).hear()).rejects.toThrow('No model provider');
   });
 });
