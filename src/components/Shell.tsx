@@ -97,7 +97,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
   return (
     <div className="min-h-dvh bg-primary">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-black">Skip to the page</a>
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md print:hidden">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface md:bg-surface/95 md:backdrop-blur-md print:hidden">
         {/* As wide as most pages of this kind, so the edges line up and the menu never moves. */}
         <div className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:px-6 lg:gap-4', student || !items.length ? WIDTH.page : teaching ? WIDTH.wide : WIDTH.broad)}>
           <Link to={homeOf(me)} className="inline-flex shrink-0 items-center gap-2 rounded font-montserrat text-[18px] font-bold tracking-[-0.02em] text-white"><img src="/favicon.svg" alt="" width={22} height={22} />NERV</Link>
@@ -172,7 +172,7 @@ export function Shell({ children, width = 'page', title }: { children: ReactNode
       )}
       <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 pt-7 outline-none sm:px-6 sm:pt-9', student ? 'pb-28 md:pb-16' : 'pb-16', WIDTH[width])}>{children}</main>
       {student && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-primary/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden" aria-label="Main">
+        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden print:hidden" aria-label="Main">
           {PHONE.map((i) => {
             const here = i.to === '/more' ? UNDER_MORE.test(pathname) : i.to === '/interviews' && pathname.startsWith('/form') ? false : active(i);
             return (

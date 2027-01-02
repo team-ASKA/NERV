@@ -44,7 +44,7 @@ export function Section({ title, note, action, children, className, id }: { titl
 
 /** The one lit panel of a page. */
 export const Stage = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cn('stage settle settle-1 overflow-hidden rounded-[14px] p-4 sm:p-8', className)}>{children}</div>
+  <div className={cn('stage settle settle-1 overflow-x-clip rounded-[14px] p-4 sm:p-8', className)}>{children}</div>
 );
 
 export const Rows = ({ children, className }: { children: ReactNode; className?: string }) => (

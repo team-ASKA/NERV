@@ -388,9 +388,9 @@ function MissionGrid({ items, busy }: { items: Mission[]; busy: boolean }) {
           <div
             key={m.key}
             className={cn(
-              'flex min-w-0 items-center gap-3 overflow-hidden rounded-[14px] border p-3 transition-all sm:gap-3.5 sm:p-3.5',
+              'flex min-w-0 items-center gap-3 overflow-x-clip rounded-[14px] border p-3 transition-colors sm:gap-3.5 sm:p-3.5',
               m.done
-                ? 'border-border bg-primary/40 opacity-85'
+                ? 'border-border bg-primary/40'
                 : isNext
                   ? 'border-accent/45 bg-[rgb(var(--tint-violet))]/35 shadow-sm'
                   : 'border-border bg-surface hover:border-border-strong',
